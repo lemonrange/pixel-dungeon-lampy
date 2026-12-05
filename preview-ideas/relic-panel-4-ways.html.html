@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PIXEL DUNGEON — 四種聖物面板機制呈現方式</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  /* ===== 全域嚴守零圓角、像素硬邊與指定色票 ===== */
+  * {
+    box-sizing: border-box;
+    border-radius: 0 !important;
+    image-rendering: pixelated;
+    -webkit-font-smoothing: none;
+  }
+
+  :root {
+    --ink: #0b4375;
+    --ink-dark: #062542;
+    --red: #d6253d;
+    --blue: #2f88c4;
+    --ice: #a5d8ff;
+    --gold: #f59f00;
+    --gold-bright: #ffd43b;
+    --green: #2b8a3e;
+    --panel: #ffffff;
+    --bg-soft: #eef5fc;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 18px 14px 32px;
+    color: var(--ink);
+    font-family: 'DotGothic16', 'MS Gothic', monospace;
+    background: #141f2d;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 16px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .page-header {
+    width: min(1140px, 96vw);
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 6px 6px 0 var(--ink);
+    padding: 12px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .page-title {
+    font-size: 20px;
+    font-weight: bold;
+    color: var(--red);
+    letter-spacing: 2px;
+  }
+
+  .page-sub {
+    font-size: 13px;
+    color: var(--ink);
+    margin-top: 2px;
+  }
+
+  button.px-btn {
+    cursor: pointer;
+    font-family: 'DotGothic16', monospace;
+    font-size: 12px;
+    font-weight: bold;
+    color: var(--ink);
+    background: #ffffff;
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    padding: 5px 11px;
+  }
+
+  button.px-btn:hover {
+    background: var(--ice);
+    transform: translate(-1px, -1px);
+  }
+
+  button.px-btn.is-on {
+    background: var(--ink);
+    color: var(--gold-bright);
+  }
+
+  /* 2x2 展示網格 */
+  .grid-2x2 {
+    width: min(1140px, 96vw);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  @media (max-width: 860px) {
+    .grid-2x2 {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .demo-card {
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 6px 6px 0 var(--ink);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .demo-head {
+    background: var(--ink);
+    color: #ffffff;
+    padding: 8px 12px;
+    border-bottom: 3px solid var(--ink);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 15px;
+    font-weight: bold;
+  }
+
+  .demo-badge {
+    background: var(--red);
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    padding: 1px 7px;
+    font-size: 12px;
+  }
+
+  .demo-body {
+    padding: 14px;
+    background: #f7fbff;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+  }
+
+  .demo-desc {
+    background: #ffffff;
+    border: 2px solid var(--ink);
+    padding: 7px 10px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* 模擬遊戲右側聖物欄容器（寬度貼近實機側欄 250px） */
+  .stage-box {
+    background: #233345;
+    border: 2px solid var(--ink);
+    padding: 16px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 215px;
+    position: relative;
+  }
+
+  .relic-widget {
+    width: 256px;
+    background: #eef5fc;
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink-dark);
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: relative;
+  }
+
+  .widget-title {
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--ink);
+    border-bottom: 2px solid #b8cde0;
+    padding-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .relic-row {
+    background: #ffffff;
+    border: 2px solid var(--ink);
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .relic-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: bold;
+  }
+
+  .relic-name-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* =========================================================
+     方式 1：名下極簡公式小字 ＋ 條件達標即時亮燈
+     ========================================================= */
+  .sub-formula {
+    font-size: 11px;
+    color: #495057;
+    padding-left: 20px;
+    line-height: 1.3;
+  }
+
+  .state-pill {
+    font-size: 10px;
+    padding: 1px 5px;
+    border: 1px solid var(--ink);
+    background: #dee2e6;
+    color: #495057;
+    white-space: nowrap;
+  }
+
+  .state-pill.active {
+    background: var(--green);
+    color: #ffffff;
+    border-color: var(--ink-dark);
+  }
+
+  /* =========================================================
+     方式 2：懸停 / 點擊彈出硬邊浮動說明卡（Tooltip）
+     ========================================================= */
+  .hover-row {
+    cursor: pointer;
+    position: relative;
+  }
+
+  .hover-row:hover,
+  .hover-row.selected {
+    background: #fff9db;
+    border-color: var(--red);
+  }
+
+  .tooltip-pop {
+    background: var(--ink-dark);
+    color: #ffffff;
+    border: 2px solid var(--gold-bright);
+    box-shadow: 3px 3px 0 var(--ink);
+    padding: 7px 9px;
+    font-size: 12px;
+    line-height: 1.45;
+    margin-top: 4px;
+  }
+
+  .tooltip-pop strong {
+    color: var(--gold-bright);
+  }
+
+  /* =========================================================
+     方式 3：單行手風琴展開（點擊切換細節、不佔平時高度）
+     ========================================================= */
+  .acc-row {
+    cursor: pointer;
+  }
+
+  .acc-detail {
+    display: none;
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px dashed var(--ink);
+    font-size: 11px;
+    color: var(--ink-dark);
+    line-height: 1.4;
+  }
+
+  .acc-row.open .acc-detail {
+    display: block;
+  }
+
+  /* =========================================================
+     方式 4：右側「數值角標」＋ 頂部總覽小按鈕
+     ========================================================= */
+  .value-tag {
+    background: var(--ink);
+    color: var(--gold-bright);
+    font-size: 11px;
+    padding: 1px 6px;
+    border: 1px solid var(--ink-dark);
+    white-space: nowrap;
+  }
+
+  .value-tag.off {
+    background: #e9ecef;
+    color: #868e96;
+    border-color: #adb5bd;
+  }
+</style>
+</head>
+<body>
+
+  <header class="page-header">
+    <div>
+      <div class="page-title">右側「聖物」面板 — 四種機制說明呈現方式</div>
+      <div class="page-sub">模擬滿編狀態（1 起手聖物 ＋ 2 局內聖物），支援切換「條件達成 / 未達成」觀察即時狀態變化</div>
+    </div>
+    <button class="px-btn is-on" id="toggle-cond-btn" onclick="toggleCondition()">模擬條件：牌庫 9 張（已達標）</button>
+  </header>
+
+  <main class="grid-2x2">
+
+    <!-- ==================== 方式 1 ==================== -->
+    <section class="demo-card">
+      <div class="demo-head">
+        <span>方式 1：名下極簡公式小字 ＋ 即時生效亮燈</span>
+        <span class="demo-badge">推薦 · 戰鬥最直覺</span>
+      </div>
+      <div class="demo-body">
+        <div class="demo-desc">
+          在聖物名稱下方加一行 11px 精簡條件＋數值，右側附一顆小狀態標籤（<strong>生效中 / 未觸發</strong>）。戰鬥中不用滑鼠移過去就能直接看懂觸發條件與當前是否有效。
+        </div>
+        <div class="stage-box">
+          <div class="relic-widget">
+            <div class="widget-title"><span>💎 聖物</span><span>3 / 6</span></div>
+
+            <div class="relic-row">
+              <div class="relic-top">
+                <span class="relic-name-wrap">📿 空明念珠</span>
+                <span class="state-pill active" id="m1-pill-1">生效 ×1.25</span>
+              </div>
+              <div class="sub-formula">牌庫 ≤ 10 張時，全傷害 ×1.25</div>
+            </div>
+
+            <div class="relic-row">
+              <div class="relic-top">
+                <span class="relic-name-wrap">🔥 餘燼火鉗</span>
+                <span class="state-pill active">常駐 +2</span>
+              </div>
+              <div class="sub-formula">每次戰地熔合真傷濺射額外 +2</div>
+            </div>
+
+            <div class="relic-row">
+              <div class="relic-top">
+                <span class="relic-name-wrap">⚖️ 貪婪天平</span>
+                <span class="state-pill" id="m1-pill-3">目前 +1</span>
+              </div>
+              <div class="sub-formula">每持有 50G，基礎點數 +1（上限 +6）</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 方式 2 ==================== -->
+    <section class="demo-card">
+      <div class="demo-head">
+        <span>方式 2：極簡列表 ＋ 懸停/點擊浮出硬邊說明框</span>
+        <span class="demo-badge">版面最乾淨</span>
+      </div>
+      <div class="demo-body">
+        <div class="demo-desc">
+          平時只顯示圖示與聖物名稱（即使拿滿 6 個聖物也不會拉長側欄），滑鼠移過或點擊任一聖物時，下方即時浮出黑底金邊完整機制卡。
+        </div>
+        <div class="stage-box">
+          <div class="relic-widget">
+            <div class="widget-title"><span>💎 聖物</span><span style="font-size:11px; color:#495057;">[懸停/點擊看詳情]</span></div>
+
+            <div class="relic-row hover-row selected" onmouseenter="showTooltip(0)" onclick="showTooltip(0)">
+              <div class="relic-top"><span>📿 空明念珠</span><span>▶</span></div>
+            </div>
+            <div class="relic-row hover-row" onmouseenter="showTooltip(1)" onclick="showTooltip(1)">
+              <div class="relic-top"><span>🔥 餘燼火鉗</span><span>▶</span></div>
+            </div>
+            <div class="relic-row hover-row" onmouseenter="showTooltip(2)" onclick="showTooltip(2)">
+              <div class="relic-top"><span>⚖️ 貪婪天平</span><span>▶</span></div>
+            </div>
+
+            <div class="tooltip-pop" id="m2-tip">
+              <strong>空明念珠（起手聖物）</strong><br/>
+              當總牌庫 ≤ 10 張時，所有攻擊與真傷額外 ×1.25。（目前牌庫：9 張 · 已生效）
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 方式 3 ==================== -->
+    <section class="demo-card">
+      <div class="demo-head">
+        <span>方式 3：點擊手風琴展開（支援多條同時展開）</span>
+        <span class="demo-badge">兼顧簡潔與對照</span>
+      </div>
+      <div class="demo-body">
+        <div class="demo-desc">
+          預設維持緊湊單行，點擊想看的聖物列就會原地向下展開虛線說明（再點一次收起），方便同時對照兩件聖物的連攜條件。
+        </div>
+        <div class="stage-box">
+          <div class="relic-widget">
+            <div class="widget-title"><span>💎 聖物</span><span style="font-size:11px; color:#495057;">[點擊展開]</span></div>
+
+            <div class="relic-row acc-row open" onclick="this.classList.toggle('open')">
+              <div class="relic-top"><span>📿 空明念珠</span><span>▾</span></div>
+              <div class="acc-detail">牌庫總數 ≤ 10 張時，所有傷害額外 ×1.25（目前 9 張）。</div>
+            </div>
+
+            <div class="relic-row acc-row" onclick="this.classList.toggle('open')">
+              <div class="relic-top"><span>🔥 餘燼火鉗</span><span>▸</span></div>
+              <div class="acc-detail">每次觸發戰地熔合時，全場真傷濺射額外 +2。</div>
+            </div>
+
+            <div class="relic-row acc-row" onclick="this.classList.toggle('open')">
+              <div class="relic-top"><span>⚖️ 貪婪天平</span><span>▸</span></div>
+              <div class="acc-detail">每持有 50G，所有攻擊基礎點數 +1（上限 +6，目前 65G → +1）。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 方式 4 ==================== -->
+    <section class="demo-card">
+      <div class="demo-head">
+        <span>方式 4：右側「即時數值角標」＋ 頂部「？」總覽鈕</span>
+        <span class="demo-badge">高度固定 · 零膨脹</span>
+      </div>
+      <div class="demo-body">
+        <div class="demo-desc">
+          保持單行高度不變，只在聖物名稱右側掛一枚深藍金字數值角標（如 <code>×1.25</code>、<code>+2真傷</code>、<code>+1點</code>），點右上角 <code>[?]</code> 可一次切換顯示完整文字。
+        </div>
+        <div class="stage-box">
+          <div class="relic-widget">
+            <div class="widget-title">
+              <span>💎 聖物</span>
+              <button class="px-btn" style="padding:1px 6px; font-size:11px;" onclick="toggleM4All()">?</button>
+            </div>
+
+            <div class="relic-row">
+              <div class="relic-top">
+                <span>📿 空明念珠</span>
+                <span class="value-tag" id="m4-tag-1">≤10牌 ×1.25</span>
+              </div>
+              <div class="sub-formula m4-extra" style="display:none; padding-left:0;">牌庫總數 ≤ 10 張時，所有傷害額外 ×1.25</div>
+            </div>
+
+            <div class="relic-row">
+              <div class="relic-top">
+                <span>🔥 餘燼火鉗</span>
+                <span class="value-tag">熔合 +2真傷</span>
+              </div>
+              <div class="sub-formula m4-extra" style="display:none; padding-left:0;">每次戰地熔合的真傷濺射額外 +2</div>
+            </div>
+
+            <div class="relic-row">
+              <div class="relic-top">
+                <span>⚖️ 貪婪天平</span>
+                <span class="value-tag">每50G +1點</span>
+              </div>
+              <div class="sub-formula m4-extra" style="display:none; padding-left:0;">每持有 50G，所有攻擊基礎點數 +1（上限 +6）</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+<script>
+  let condMet = true;
+
+  const tips = [
+    "<strong>空明念珠（起手聖物）</strong><br/>當總牌庫 ≤ 10 張時，所有攻擊與真傷額外 ×1.25。（目前牌庫：9 張 · 已生效）",
+    "<strong>餘燼火鉗（起手聖物）</strong><br/>每次觸發戰地熔合時，全場真傷濺射額外 +2（不受敵方減傷影響）。",
+    "<strong>貪婪天平（起手聖物）</strong><br/>每持有 50G，所有攻擊基礎點數 +1（上限 +6）。目前持有 65G → 提供 +1 點。"
+  ];
+
+  function showTooltip(idx) {
+    document.querySelectorAll(".hover-row").forEach((el, i) => {
+      el.classList.toggle("selected", i === idx);
+    });
+    document.getElementById("m2-tip").innerHTML = tips[idx];
+  }
+
+  function toggleM4All() {
+    document.querySelectorAll(".m4-extra").forEach((el) => {
+      el.style.display = el.style.display === "none" ? "block" : "none";
+    });
+  }
+
+  function toggleCondition() {
+    condMet = !condMet;
+    const btn = document.getElementById("toggle-cond-btn");
+    btn.classList.toggle("is-on", condMet);
+    btn.textContent = condMet
+      ? "模擬條件：牌庫 9 張（已達標）"
+      : "模擬條件：牌庫 12 張（未達標）";
+
+    const p1 = document.getElementById("m1-pill-1");
+    p1.textContent = condMet ? "生效 ×1.25" : "未達標 (12張)";
+    p1.classList.toggle("active", condMet);
+
+    const t4 = document.getElementById("m4-tag-1");
+    t4.textContent = condMet ? "≤10牌 ×1.25" : "12牌 未啟動";
+    t4.classList.toggle("off", !condMet);
+  }
+</script>
+</body>
+</html>

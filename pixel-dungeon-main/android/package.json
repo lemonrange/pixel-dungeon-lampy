@@ -1,0 +1,17 @@
+{
+  "name": "pixel-dungeon-android",
+  "private": true,
+  "version": "1.4.0",
+  "description": "PIXEL DUNGEON Android（Capacitor 包裝：根目錄網頁版 → APK）",
+  "scripts": {
+    "sync": "node tools/sync-www.js",
+    "add": "npx cap add android",
+    "sync:android": "npx cap sync android",
+    "open": "npx cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/android": "^6.2.0"
+  }
+}

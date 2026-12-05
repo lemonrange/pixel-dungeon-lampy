@@ -1,0 +1,200 @@
+# 驗證守則：各輪單次指定 filter --quiet → 單次全量 --quiet。
+version: 1
+summary: { total: 28, passed: 27, failed: 0, blocked: 1 }
+checks:
+  - id: C1
+    assert: "修改檔語法正確"
+    run: "tools/node-v22.23.5-win-x64/node.exe --check js/map.js && tools/node-v22.23.5-win-x64/node.exe --check test/run-tests.js; echo ALLCHECK_OK"
+    expect: "ALLCHECK_OK（exit 0）"
+    measured: "ALLCHECK_OK"
+    result: pass
+    source: "E5"
+  - id: C2
+    assert: "新增「地圖頂列」測試全數通過"
+    run: "tools/node-v22.23.5-win-x64/node.exe test/run-tests.js --filter=地圖頂列 --quiet"
+    expect: "13 通過 / 0 失敗、exit 0"
+    measured: "13 通過 / 0 失敗（57.70s）"
+    result: pass
+    source: "E1,E3,E4"
+  - id: C3
+    assert: "全量回歸零失敗"
+    run: "tools/node-v22.23.5-win-x64/node.exe test/run-tests.js --quiet"
+    expect: "1618 通過 / 0 失敗、exit 0"
+    measured: "1618 通過 / 0 失敗（57.67s；1605＋13）"
+    result: pass
+    source: "E2"
+  - id: C4
+    assert: "頂列新欄位與兩個查閱彈窗節點齊備"
+    run: "grep -c \"hud-vitals\\|hud-loadout-btn\\|deck-overview\\|loadout-details\" index.html"
+    expect: "8（4 個 id 各 2 次：標記＋關閉鈕／容器）"
+    measured: "8"
+    result: pass
+    source: "E1"
+  - id: C5
+    assert: "HUD 與查閱彈窗樣式齊備且零圓角"
+    run: "grep -c \".hud-btn\" css/style.css; grep -c \".hud-popup-box\" css/style.css; sed -n '/地圖頂列：HP／流派聖物與唯讀查閱彈窗/,/^#deck-overview-close/p' css/style.css | grep -c border-radius"
+    expect: "2、1、0"
+    measured: "2、1、0"
+    result: pass
+    source: "E7"
+  - id: C6
+    assert: "updateHud 寫入新欄位、兩個開啟函式與關閉函式存在；index 仍未含 hud-hp（相容既有斷言）"
+    run: "grep -c \"openDeckOverview\\|openLoadoutDetails\\|closeHudPopup\\|hud-vitals\" js/map.js; grep -c hud-hp index.html"
+    expect: "10 與 0"
+    measured: "10 與 0"
+    result: pass
+    source: "E2"
+  - id: C7
+    assert: "聖物面板相關 JavaScript 語法正確"
+    run: "tools/node-v22.23.5-win-x64/node.exe --check js/battle-ui.js; tools/node-v22.23.5-win-x64/node.exe --check test/run-tests.js"
+    expect: "兩檔 exit 0"
+    measured: "NODE_CHECK_OK"
+    result: pass
+    source: "E10"
+  - id: C8
+    assert: "聖物面板公式與即時狀態回歸通過"
+    run: "tools/node-v22.23.5-win-x64/node.exe test/run-tests.js --filter=聖物面板： --quiet"
+    expect: "0 失敗"
+    measured: "21 通過 / 0 失敗（62.40s）"
+    result: pass
+    source: "E8"
+  - id: C9
+    assert: "全量回歸零失敗"
+    run: "tools/node-v22.23.5-win-x64/node.exe test/run-tests.js --quiet"
+    expect: "0 失敗"
+    measured: "1627 通過 / 0 失敗（59.71s）"
+    result: pass
+    source: "E10"
+  - id: C10
+    assert: "九列滿編聖物面板無水平溢出或列間重疊"
+    run: "瀏覽器檢查 #side-relic-body 的 scrollWidth/clientWidth 與各 .relic-row 邊界"
+    expect: "水平溢出 false、垂直重疊 false"
+    measured: "212/212px；9 列；水平溢出 false、垂直重疊 false"
+    result: pass
+    source: "E9"
+  - id: C11
+    assert: "狀態列與詳情聖物資料口徑回歸通過"
+    run: "tools/node-v22.23.5-win-x64/node.exe test/run-tests.js --filter=資料口徑 --quiet"
+    expect: "0 失敗"
+    measured: "16 通過 / 0 失敗（62.10s）"
+    result: pass
+    source: "E12"
+  - id: C12
+    assert: "狀態列／聖物修改檔語法正確"
+    run: "tools/node-v22.23.5-win-x64/node.exe --check js/map.js; tools/node-v22.23.5-win-x64/node.exe --check test/run-tests.js"
+    expect: "兩檔 exit 0"
+    measured: "NODE_CHECK_OK"
+    result: pass
+    source: "E13"
+  - id: C13
+    assert: "全量回歸零失敗"
+    run: "tools/node-v22.23.5-win-x64/node.exe test/run-tests.js --quiet"
+    expect: "0 失敗"
+    measured: "1630 通過 / 0 失敗（58.60s）"
+    result: pass
+    source: "E13"
+  - id: C14
+    assert: "頂列顯示獨立 HP 而非行動值"
+    run: "檢查附件允許範圍內的 map.js、screens.js、loadouts.js 與 test/run-tests.js"
+    expect: "可用的當前 HP／最大 HP 欄位"
+    measured: "未找到 run.hp／run.maxHp；loadouts.js 只將 lo.hp 寫入 run.act／run.maxAct"
+    result: blocked
+    source: "E11"
+  - id: C15
+    assert: "起手小卡修改檔語法正確"
+    run: "tools/node-v22.23.5-win-x64/node.exe --check js/loadouts.js; tools/node-v22.23.5-win-x64/node.exe --check js/map.js; tools/node-v22.23.5-win-x64/node.exe --check test/run-tests.js"
+    expect: "三檔 exit 0"
+    measured: "NODE_CHECK_OK"
+    result: pass
+    source: "E15"
+  - id: C16
+    assert: "起手小卡改版後全量回歸零失敗"
+    run: "tools/node-v22.23.5-win-x64/node.exe test/run-tests.js --quiet"
+    expect: "0 失敗"
+    measured: "1635 通過 / 0 失敗（57.51s）"
+    result: pass
+    source: "E15"
+  - id: C17
+    assert: "縮略小卡名稱與標籤分列、無圖示角標重疊"
+    run: "瀏覽器檢查開局配置與牌組詳情中的卡片尺寸、溢出及重疊"
+    expect: "純文字卡名／標籤清楚，無溢出與重疊"
+    measured: "開局配置 28 張、6 欄；牌組詳情 9 張、44px 高；溢出 0、重疊 false"
+    result: pass
+    source: "E14,E15"
+  - id: C18
+    assert: "不限放牌數修改檔語法正確"
+    run: "tools/node-v22.23.5-win-x64/node.exe --check js/loadouts.js; tools/node-v22.23.5-win-x64/node.exe --check js/battle.js; tools/node-v22.23.5-win-x64/node.exe --check js/battle-flow.js; tools/node-v22.23.5-win-x64/node.exe --check js/state.js; tools/node-v22.23.5-win-x64/node.exe --check test/run-tests.js"
+    expect: "五檔 exit 0"
+    measured: "NODE_CHECK_OK"
+    result: pass
+    source: "E18"
+  - id: C19
+    assert: "不限放牌數與裂隙沙漏專項回歸通過"
+    run: "tools/node-v22.23.5-win-x64/node.exe test/run-tests.js --filter=無放牌限制： --quiet"
+    expect: "0 失敗"
+    measured: "28 通過 / 0 失敗（57.76s）"
+    result: pass
+    source: "E18"
+  - id: C20
+    assert: "不限放牌數修改後全量回歸零失敗"
+    run: "tools/node-v22.23.5-win-x64/node.exe test/run-tests.js --quiet"
+    expect: "0 失敗"
+    measured: "1640 通過 / 0 失敗（57.51s）"
+    result: pass
+    source: "E18"
+  - id: C21
+    assert: "一次性物品卡修改檔語法正確"
+    run: "tools/node-v22.23.5-win-x64/node.exe --check js/battle.js; tools/node-v22.23.5-win-x64/node.exe --check js/battle-flow.js; tools/node-v22.23.5-win-x64/node.exe --check js/cards.js; tools/node-v22.23.5-win-x64/node.exe --check js/tutorial.js; tools/node-v22.23.5-win-x64/node.exe --check js/lang-en.js; tools/node-v22.23.5-win-x64/node.exe --check test/run-tests.js"
+    expect: "六檔 exit 0"
+    measured: "六個檔案 node --check 全數通過"
+    result: pass
+    source: "E22"
+  - id: C22
+    assert: "一次性物品卡消耗與熔合回歸通過"
+    run: "tools/node-v22.23.5-win-x64/node.exe test/run-tests.js --filter=一次性物品： --quiet"
+    expect: "0 失敗"
+    measured: "21 通過 / 0 失敗（59.15s）"
+    result: pass
+    source: "E20,E21,E22"
+  - id: C23
+    assert: "一次性物品卡修改後全量回歸零失敗"
+    run: "tools/node-v22.23.5-win-x64/node.exe test/run-tests.js --quiet"
+    expect: "0 失敗"
+    measured: "1654 通過 / 0 失敗（58.21s）"
+    result: pass
+    source: "E22"
+  - id: C24
+    assert: "測試暫存檔已清理"
+    run: "檢查 test 目錄是否有測試輸出暫存檔"
+    expect: "無暫存檔"
+    measured: "test 目錄僅有 run-tests.js"
+    result: pass
+    source: "E22"
+  - id: C25
+    assert: "棋盤死亡特效修改檔語法正確"
+    run: "tools/node-v22.23.5-win-x64/node.exe --check js/battle-ui.js; tools/node-v22.23.5-win-x64/node.exe --check js/enemy-board.js; tools/node-v22.23.5-win-x64/node.exe --check test/run-tests.js"
+    expect: "三檔 exit 0"
+    measured: "三個檔案 node --check 全數通過"
+    result: pass
+    source: "E23"
+  - id: C26
+    assert: "棋盤死亡漣漪與 BOSS 超載浪回歸通過"
+    run: "tools/node-v22.23.5-win-x64/node.exe test/run-tests.js --filter=BOARD_KILL_FX --quiet"
+    expect: "0 失敗"
+    measured: "6 通過 / 0 失敗（58.62s）"
+    result: pass
+    source: "E23"
+  - id: C27
+    assert: "棋盤死亡特效修改後全量回歸零失敗"
+    run: "tools/node-v22.23.5-win-x64/node.exe test/run-tests.js --quiet"
+    expect: "0 失敗"
+    measured: "1711 通過 / 0 失敗（58.57s）"
+    result: pass
+    source: "E23"
+  - id: C28
+    assert: "棋盤死亡特效測試暫存檔已清理"
+    run: "檢查專案根目錄及 test 目錄的測試輸出暫存檔"
+    expect: "無測試暫存檔"
+    measured: "專案根目錄及 test 目錄無測試輸出暫存檔"
+    result: pass
+    source: "E23"

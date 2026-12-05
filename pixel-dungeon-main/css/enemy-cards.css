@@ -1,0 +1,137 @@
+/* ============================================================
+ * css/enemy-cards.css — 敵方紫色卡牌（v1.6.0，AI 3）
+ * ------------------------------------------------------------
+ * 檔案隔離：舞台佈局與棋盤幾何全部留在 style.css（AI 1），
+ * 這裡只負責「敵棋格子裡面長什麼樣」，不改 .cell / .board-stage / .ep-fig 的定位。
+ *
+ * 雙態切換（純 CSS，不靠 JS 判斷）：
+ *   拿起棋盤（佈陣）        → 顯示 .ep-card：與玩家手牌同規格的紫色卡面
+ *   放下棋盤（.board-down／.is-gauntlet）→ 隱藏卡面，只留 .ep-fig 立繪跳出站定
+ * 兩份內容由 js/enemy-board.js enemyPieceInnerHtml() 一次產生，切換不重繪、不掉動畫。
+ * ============================================================ */
+
+/* ---------- 一、紫色卡面（與玩家 .card 同規格：3px 像素邊框＋內陰影＋角標） ---------- */
+.cell.enemy-pawn .ep-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 3px solid #a855f7;                 /* 亮紫像素邊框 */
+  background: #2a1746;                        /* 深紫底 */
+  color: #f5d0fe;
+  font-weight: bold;
+  line-height: 1;
+  overflow: hidden;
+  box-shadow:
+    inset 2px 2px 0 #6d28d9,                  /* 左上亮紫 */
+    inset -2px -2px 0 #180a2b,                /* 右下深紫 */
+    2px 2px 0 rgba(11, 67, 117, .55);         /* 落影（與玩家卡同一組像素陰影語彙） */
+  cursor: help;                               /* 拿起狀態可滑過／點擊看說明（data-desc） */
+}
+
+/* 紫色角標：右上角的小三角，與玩家卡上的星等角標同一位置語彙 */
+.cell.enemy-pawn .ep-card .ep-card-corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0;
+  height: 0;
+  border-top: 9px solid #f0abfc;
+  border-left: 9px solid transparent;
+  pointer-events: none;
+}
+
+/* 敵方數字卡：卡面中央的大號點數 */
+.cell.enemy-pawn .ep-card-num .ep-num-value {
+  font-size: 22px;
+  letter-spacing: .5px;
+  color: #ffffff;
+  text-shadow:
+    1px 1px 0 #6d28d9,
+    0 0 6px rgba(192, 132, 252, .75);
+}
+
+/* 敵方機制卡：圖示＋角標（右上）＋名稱（底部），與玩家機制卡同一組語彙 */
+.cell.enemy-pawn .ep-card-mech {
+  background: #241140;                        /* 機制卡比數字卡再深一階 */
+}
+.cell.enemy-pawn .ep-card-mech .ep-mech-icon { margin-top: -5px; }
+.cell.enemy-pawn .ep-card-mech .ep-mech-icon svg,
+.cell.enemy-pawn .ep-card-mech .ep-mech-icon .px-icon {
+  width: 20px;
+  height: 20px;
+  image-rendering: pixelated;
+  opacity: 1;                                 /* 蓋掉 style.css 對敵格 svg 的 .9 淡化 */
+}
+.cell.enemy-pawn .ep-card-mech .ep-mech-badge {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  padding: 0 2px;
+  font-size: clamp(8px, calc(9px * var(--font-scale, 1)), 11px);
+  color: #180a2b;
+  background: #d8b4fe;
+  border: 1px solid #a855f7;
+  box-shadow: 1px 1px 0 rgba(11, 67, 117, .45);
+  white-space: nowrap;
+}
+.cell.enemy-pawn .ep-card-mech .ep-mech-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  font-size: clamp(7px, calc(8px * var(--font-scale, 1)), 9px);
+  letter-spacing: .3px;
+  text-align: center;
+  color: #e9d5ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 二、雙態：拿起＝卡面，放下＝立繪 ---------- */
+/* 拿起（預設）：立繪收起來，只在格子裡顯示紫色卡面 */
+.cell.enemy-pawn .ep-fig { display: none; }
+
+/* 放下（交鋒）：卡面隱藏，立繪由 style.css 的 .ep-fig 規則跳出站定 */
+#battle-view.is-gauntlet .cell.enemy-pawn .ep-card,
+#battle-view.board-down .cell.enemy-pawn .ep-card {
+  display: none;
+}
+#battle-view.is-gauntlet .cell.enemy-pawn .ep-fig,
+#battle-view.board-down .cell.enemy-pawn .ep-fig {
+  display: flex;
+}
+
+/* 拿起狀態的敵格：紫卡自己扛視覺，格子退成深色空槽（不搶卡面焦點） */
+.cell.enemy-pawn:not(.aura-hit) {
+  background: #1a1030;
+}
+
+/* 光環波及（aura-hit）：紫卡邊框轉紅，數字跟著紅 */
+.cell.enemy-pawn.aura-hit .ep-card {
+  border-color: #ff3b3b;
+  box-shadow:
+    inset 2px 2px 0 #7f1d1d,
+    inset -2px -2px 0 #180a2b,
+    0 0 10px rgba(255, 59, 59, .55);
+}
+.cell.enemy-pawn.aura-hit .ep-card .ep-num-value {
+  color: #ffd9d9;
+  text-shadow: 0 0 7px rgba(255, 59, 59, .9);
+}
+
+/* 拖曳光環預覽的紅色警告脈動（style.css 的 .cell.enemy-warning 仍會作用在格子上，
+   這裡只讓紫卡跟著一起呼吸，避免「格子閃紅、卡面不動」的撕裂感） */
+.cell.enemy-pawn.enemy-warning .ep-card {
+  border-color: #ff3b3b;
+  animation: epCardWarn 1.1s ease-in-out infinite;
+}
+@keyframes epCardWarn {
+  0%, 100% { box-shadow: 0 0 0 rgba(255, 59, 59, .0), inset 2px 2px 0 #6d28d9; }
+  50%      { box-shadow: 0 0 12px rgba(255, 59, 59, .75), inset 2px 2px 0 #7f1d1d; }
+}

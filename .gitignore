@@ -1,0 +1,20 @@
+# --- 建置產物（可用指令重建，不進倉庫） ---
+desktop/src-tauri/target/    # Rust/Tauri 編譯快取與 exe（>1GB，用 npm run build 重建）
+desktop/node_modules/        # npm install 重建
+desktop/dist/                # 遊戲靜態檔同步副本（node desktop/tools/sync-dist.js 重建）
+
+# --- 開發暫存／一次性腳本 ---
+__pycache__/
+*.pyc
+analyze.py
+neon_fix.py
+pngtool.py
+neon.png
+neon_x4.png
+css/*.bak
+
+# --- 作業系統／編輯器雜物 ---
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log

@@ -1,0 +1,1135 @@
+﻿"use strict";
+
+
+/* ============================================================
+ * 【商店】
+ * ============================================================ */
+let shopStock = [];
+
+/* ============================================================
+ * 【通用確認列】不可逆動作（購買、升級、熔合、領獎）先彈出確認
+ * 掛在 body 底部，顯示訊息與「確定／取消」；確定才執行 onConfirm
+ * ============================================================ */
+function showConfirm(message, onConfirm, okText) {
+  const old = document.getElementById("confirm-bar");
+  if (old && old.remove) old.remove();
+  const bar = document.createElement("div");
+  bar.id = "confirm-bar";
+  const msg = document.createElement("span");
+  msg.className = "cb-msg";
+  msg.textContent = message;
+  bar.appendChild(msg);
+  const ok = document.createElement("button");
+  ok.textContent = okText || "確定";
+  ok.onclick = () => { bar.remove(); onConfirm(); };
+  bar.appendChild(ok);
+  const no = document.createElement("button");
+  no.textContent = "取消";
+  no.onclick = () => bar.remove();
+  bar.appendChild(no);
+  document.body.appendChild(bar);
+}
+
+// 商店商品的名稱（確認列訊息用）
+function shopItemLabel(item) {
+  if (item.kind === "card") {
+    const c = makeCard({ ...item.tpl });
+    return c.type === "number" ? `骰子 ${c.min}~${c.max}` : cardName(c);
+  }
+  if (item.kind === "upgrade") return "升級一張卡";
+  if (item.kind === "remove") return "刪除一張卡";
+  if (item.kind === "merge") return "熔合兩張卡";
+  if (item.kind === "star") return "★+2 直升一張卡";
+  return `回復 ${item.amount} 行動值`;
+}
+
+// 商店的卡：數字卡顯示骰子範圍（cardHtml 需要已擲出的 value）
+function shopCardHtml(tpl) {
+  const card = makeCard({ ...tpl });
+  if (card.type === "number") {
+    return `<div class="card number big">${card.dice === "mirror" ? "🪞" : `${card.min}~${card.max}`}</div>`;
+  }
+  return cardHtml(card);
+}
+
+// 商店商品的懸浮說明
+function shopItemDesc(item) {
+  if (item.kind === "card") {
+    const card = makeCard({ ...item.tpl });
+    if (card.type === "number") return `🎲 骰子 ${card.min}~${card.max}：每回合抽到時重新擲出數值`;
+    return cardDesc(card);
+  }
+  if (item.kind === "upgrade")
+    return "⬆️ 升級一張卡：從牌組挑一張升級（數字卡上下限 +2，機制卡效果變強）";
+  if (item.kind === "star")
+    return "🌟 ★+2 直升：從牌組挑一張卡直接升 2 級（數字卡上下限 +4，機制卡效果連升兩級）——不限次數，錢多就買";
+  if (item.kind === "remove")
+    return `🗑️ 刪除一張卡：從牌組永久移除一張卡（牌組至少保留 ${CONFIG.minDeckSize} 張）`;
+  if (item.kind === "merge")
+    return "🔗 熔合兩張卡：同卡升 ★+1；同類型不同卡依配方合成進階卡（無配方時取較強的一張升 ★1）；跨類型奇蹟配方需金幣或行動值";
+  return `💊 回復 ${item.amount} 行動值：立即補充（不可超過最大行動值）`;
+}
+
+// 服務類商品（升級／★+2 直升／刪牌／熔合）：購買後進牌組畫面選卡，取消退款
+const SERVICE_MODES = { upgrade: "shop-upgrade", star: "shop-star", remove: "shop-remove", merge: "shop-merge" };
+
+// 服務是否可用（刪牌要保底牌數、熔合至少要 2 張）
+function serviceAvailable(kind) {
+  if (kind === "remove") return run.deck.length > CONFIG.minDeckSize;
+  if (kind === "merge") return run.deck.length >= 2;
+  return true;
+}
+
+// 商品卡面
+function shopItemHtml(item) {
+  if (item.kind === "card") return shopCardHtml(item.tpl);
+  if (item.kind === "upgrade")
+    return `<div class="card mech big">${pxSvg("boost")}<div class="card-name">升級一張卡</div></div>`;
+  if (item.kind === "star")
+    return `<div class="card mech big">${pxSvg("peak")}<div class="card-name">★+2 直升一張卡</div></div>`;
+  if (item.kind === "remove")
+    return `<div class="card service remove big">${pxSvg("remove")}<div class="card-name">刪除一張卡</div></div>`;
+  if (item.kind === "merge")
+    return `<div class="card service merge big">${pxSvg("merge")}<div class="card-name">熔合兩張卡</div></div>`;
+  return `<div class="card func big">${pxSvg("heal")}<div class="card-name">回復 ${item.amount} 行動值</div></div>`;
+}
+
+function openShop() {
+  shopStock = [];
+  shopRefreshCount = 0;   // 重新進貨的遞增價從本店初始值起跳
+  rollShopStock();
+  renderShopItems();
+  updateHud();
+  sfx.play("mystery");   // 商店懸疑音
+  showScreen("shop");
+}
+
+// 商店進貨（首次與「重新進貨」共用）：3 張卡＋4 種服務
+function rollShopStock() {
+  shopStock = [];
+  shuffle(CARD_POOL).slice(0, 3).forEach(tpl => {
+    shopStock.push({ kind: "card", tpl, price: randBetween(22, 30) });
+  });
+  shopStock.push({ kind: "upgrade", price: 28 });
+  shopStock.push({ kind: "star", price: CONFIG.starUpgradePrice });   // 金幣回收站：不限次數
+  shopStock.push({ kind: "heal", amount: 15, price: 18 });
+  shopStock.push({ kind: "remove", price: CONFIG.shopRemovePrice });
+  shopStock.push({ kind: "merge", price: CONFIG.shopMergePrice });
+}
+
+/* ----- 金幣回收站 1：重新進貨（本店每次 +10 遞增，無上限） ----- */
+let shopRefreshCount = 0;
+function shopRefreshPrice() {
+  return CONFIG.shopRefreshBase + CONFIG.shopRefreshStep * shopRefreshCount;
+}
+function buyShopRefresh() {
+  const price = shopRefreshPrice();
+  if (run.gold < price) return;
+  run.gold -= price;
+  shopRefreshCount++;
+  rollShopStock();
+  log(`🔄 商店重新進貨（花費 ${price} 金幣）`);
+  updateHud();
+  renderShopItems();
+}
+
+/* ----- 金幣回收站 2：永久被動（每次回購 +25 遞增，效果終局保留） ----- */
+const PASSIVE_GOODS = [
+  { key: "hand",    icon: "🃏", name: "手牌上限 +1",  desc: "每回合多抽 1 張手牌（戰鬥全程生效）", base: 45 },
+  { key: "recover", icon: "🔋", name: "戰後恢復 +3", desc: "戰後行動值恢復量 +3（仍受最大行動值 30% 上限約束）", base: 40 },
+  { key: "shield",  icon: "🛡️", name: "開局護盾 +5",  desc: "每場戰鬥開場獲得 5 點護盾，先吸收怪物攻擊", base: 40 },
+];
+function shopPassivePrice(g) {
+  return g.base + CONFIG.shopPassiveStep * ((run.passives && run.passives[g.key]) || 0);
+}
+function buyShopPassive(key) {
+  const g = PASSIVE_GOODS.find(x => x.key === key);
+  if (!g || run.gold < shopPassivePrice(g)) return;
+  const price = shopPassivePrice(g);
+  run.gold -= price;
+  if (!run.passives) run.passives = { hand: 0, recover: 0, shield: 0 };
+  run.passives[key] = (run.passives[key] || 0) + 1;
+  log(`💎 永久強化：${g.name}（第 ${run.passives[key]} 次購買，花費 ${price} 金幣）`);
+  updateHud();
+  renderShopItems();
+}
+
+// 繪製商店商品列（openShop / openShopRefresh 共用）
+function renderShopItems() {
+  const row = document.getElementById("shop-items");
+  row.innerHTML = "";
+  shopStock.forEach((item, i) => {
+    const div = document.createElement("div");
+    div.className = "shop-item";
+    div.innerHTML = shopItemHtml(item);
+    // 懸浮顯示商品說明
+    const itemEl = div.firstChild;
+    if (itemEl && itemEl.setAttribute) itemEl.setAttribute("data-desc", shopItemDesc(item));
+    const price = document.createElement("div");
+    price.className = "price";
+    price.textContent = `🪙 ${item.price}`;
+    div.appendChild(price);
+    const btn = document.createElement("button");
+    btn.textContent = "購買";
+    btn.disabled = run.gold < item.price ||
+      (SERVICE_MODES[item.kind] && !serviceAvailable(item.kind));
+    btn.addEventListener("click", () => {
+      showConfirm(`確定購買「${shopItemLabel(item)}」（🪙 ${item.price}）？`, () => buyShopItem(i, btn), "確定購買");
+    });
+    div.appendChild(btn);
+    row.appendChild(div);
+  });
+
+  // 永久強化區（金幣回收站）：效果終局保留，每次回購 +25 漲價
+  const passRow = document.getElementById("shop-passives");
+  if (passRow) {
+    passRow.innerHTML = "";
+    PASSIVE_GOODS.forEach(g => {
+      const price = shopPassivePrice(g);
+      const bought = (run.passives && run.passives[g.key]) || 0;
+      const div = document.createElement("div");
+      div.className = "shop-item passive";
+      div.innerHTML = `<div class="passive-icon">${g.icon}</div>` +
+        `<div class="passive-name">${g.name}${bought ? `（已有 ×${bought}）` : ""}</div>` +
+        `<div class="passive-desc">${g.desc}</div>`;
+      const btn = document.createElement("button");
+      btn.textContent = `🪙 ${price}`;
+      btn.disabled = run.gold < price;
+      btn.addEventListener("click", () => {
+        showConfirm(`確定購買「${g.name}」（🪙 ${price}）？效果永久保留，之後回購會漲價。`,
+          () => buyShopPassive(g.key), "確定購買");
+      });
+      div.appendChild(btn);
+      passRow.appendChild(div);
+    });
+  }
+  // 重新進貨按鈕（本店遞增價）
+  const refreshBtn = document.getElementById("shop-refresh-btn");
+  if (refreshBtn) {
+    refreshBtn.textContent = `🔄 重新進貨（🪙 ${shopRefreshPrice()}）`;
+    refreshBtn.disabled = run.gold < shopRefreshPrice();
+  }
+}
+
+function buyShopItem(i, btn) {
+  const item = shopStock[i];
+  if (!item || run.gold < item.price) return;
+  // v1.4.6：行動值無上限 → 治療類商品不再因「滿血」被擋
+
+  if (SERVICE_MODES[item.kind]) {
+    // 服務類：可用性再擋一次，先扣錢，選完卡才算完成；取消會退款
+    if (!serviceAvailable(item.kind)) return;
+    run.gold -= item.price;
+    run.pendingShopItem = i;
+    updateHud();
+    openDeckScreen(SERVICE_MODES[item.kind]);
+    return;
+  }
+
+  run.gold -= item.price;
+  if (item.kind === "card") {
+    run.deck.push(makeCard({ ...item.tpl }));
+    log(`🛒 購買了 ${cardName(run.deck[run.deck.length - 1])}`);
+  } else {
+    run.act += item.amount;   // v1.4.6：行動值無上限，治療商品不再封頂
+  }
+  shopStock.splice(i, 1);
+  updateHud();
+  openShopRefresh();
+}
+
+function openShopRefresh() {
+  // 重建商店畫面（保留剩餘庫存）
+  renderShopItems();
+  showScreen("shop");
+}
+
+/* ============================================================
+ * 【休息點】營火三選一（v1.4.12）：戰地熔合已全盤同步化，不再需要手動
+ *   熔合服務——每次造訪只能擇一執行：① 休整（回復 40% 最大行動值，
+ *   滿血改最大行動值 +5）② 鍛造（任一張卡 ★+1）③ 淨化（刪 1 張＋10 金幣）。
+ * ============================================================ */
+function openRest() {
+  run.restVisits = (run.restVisits || 0) + 1;
+  run.restUsed = { heal: false, forge: false, purify: false };
+  sfx.play("inn");     // 休息點客棧音
+  renderRest();
+}
+
+function renderRest() {
+  const used = run.restUsed || {};
+  const anyUsed = !!(used.heal || used.forge || used.purify);
+  const apEl = document.getElementById("rest-ap");
+  if (apEl) apEl.innerHTML = anyUsed
+    ? "營火已熄：本次已擇一執行，按「出發」繼續旅程"
+    : "🔥 營火燒得正旺：本次休息只能擇一行動";
+
+  const healBtn = document.getElementById("rest-heal-btn");
+  if (healBtn) {
+    healBtn.disabled = anyUsed;
+    healBtn.onclick = () => restChoose("heal");
+  }
+  const forgeBtn = document.getElementById("rest-forge-btn");
+  if (forgeBtn) {
+    forgeBtn.disabled = anyUsed;
+    forgeBtn.onclick = () => restChoose("forge");
+  }
+  const purifyBtn = document.getElementById("rest-purify-btn");
+  if (purifyBtn) {
+    purifyBtn.disabled = anyUsed || run.deck.length <= CONFIG.minDeckSize;
+    purifyBtn.onclick = () => restChoose("purify");
+  }
+  const dpBtn = document.getElementById("rest-depart-btn");
+  if (dpBtn) dpBtn.onclick = () => finishNode();
+  activateScreen("rest");   // 同步切換（本來就在休息點，不重播轉場）
+}
+
+// 營火擇一：已選過（防連點）或條件不符直接擋下；鍛造／淨化借既有選卡流程
+function restChoose(kind) {
+  const used = run.restUsed || (run.restUsed = {});
+  if (used.heal || used.forge || used.purify) return;
+  if (kind === "purify" && run.deck.length <= CONFIG.minDeckSize) return;
+  if (kind === "heal") {
+    const base = run.maxAct || CONFIG.playerMaxAct || 50;
+    if (run.act >= base) {
+      run.maxAct = base + 5;   // 滿血：最大行動值 +5
+      log(`🔥 營火休整：行動值已滿，最大行動值 +5（${base} → ${run.maxAct}）`);
+    } else {
+      const gain = Math.max(1, Math.round(base * 0.4));
+      run.act += gain;
+      flashHpGreen();
+      log(`🔥 營火休整：回復 ${gain} 行動值（目前 ${run.act}）`);
+    }
+    updateHud();
+    used.heal = true;
+    renderRest();
+  } else if (kind === "forge") {
+    used.forge = true;
+    openDeckScreen("rest");        // 既有升星選卡流程（免費 ★+1）
+  } else if (kind === "purify") {
+    used.purify = true;
+    openDeckScreen("rest-remove"); // 既有刪牌選卡流程（完成時 +10 金幣）
+  }
+}
+
+/* ===== 地圖特殊節點 ===== */
+// 鍛造爐：免費升級一張卡（不扣行動點，選完離開）
+function openForgeNode() {
+  openDeckScreen("forge");
+}
+
+// 聖泉：回復「血條參考值 40%」的行動值（v1.4.6 行動值無上限，固定補量）
+function openShrineNode() {
+  const before = run.act;
+  const gain = Math.max(1, Math.round((CONFIG.playerMaxAct || 50) * 0.4));
+  run.act += gain;
+  const healed = run.act - before;
+  flashHpGreen();
+  updateHud();
+  log(`⛲ 聖泉：回復 ${healed} 行動值（目前 ${run.act}）`);
+  showConfirm(`⛲ 聖泉洗去傷痛：回復 ${healed} 行動值（目前 ${run.act}）`,
+    () => finishNode(), "繼續旅程");
+}
+
+/* ============================================================
+ * 【牌組選擇畫面（升級／刪牌／熔合）】
+ * ============================================================ */
+let deckPickIndex = -1;   // remove/merge 模式選中的第一張卡
+let deckBusy = false;      // 刪牌／熔合動畫播放中，暫時鎖定點擊
+
+function openDeckScreen(mode) {
+  run.deckScreenMode = mode;
+  deckPickIndex = -1;
+  deckBusy = false;
+  const title = document.getElementById("deck-title");
+  if (isRemoveMode(mode)) title.textContent = "選擇要刪除的卡";
+  else if (isMergeMode(mode)) title.textContent = "選擇要熔合的兩張卡";
+  else if (mode === "forge") title.textContent = "鍛造爐：免費升級一張卡";
+  else title.textContent = "選擇要升級的卡";
+  if (isRemoveMode(mode)) deckMsg("點第一次選取（紅框），再點同一張確認刪除");
+  else if (isMergeMode(mode)) deckMsg("先點第一張＝主材料（金框），再點第二張＝副材料；點第二張後可先預覽產物");
+  else deckMsg("");
+  // 熔合模式提供配方一覽（v1.3.2）：材料順序會影響產物，查表不用猜
+  if (isMergeMode(mode)) ensureRecipeButton();
+  else hideRecipeButton();
+  renderDeckList();
+  showScreen("deck");
+}
+
+function isRemoveMode(mode) { return typeof mode === "string" && mode.indexOf("remove") >= 0; }
+function isMergeMode(mode) { return typeof mode === "string" && mode.indexOf("merge") >= 0; }
+
+function deckMsg(text) {
+  const m = document.getElementById("deck-msg");
+  if (m) m.textContent = text || "";
+}
+
+// 牌組清單第 i 張卡的元素（list 子項包一層 div，卡本體是 firstChild）
+function deckCardEl(i) {
+  const list = document.getElementById("deck-list");
+  const wrap = list && list.children ? list.children[i] : null;
+  return wrap && wrap.firstChild ? wrap.firstChild : null;
+}
+
+function renderDeckList() {
+  const mode = run.deckScreenMode || "";
+  const list = document.getElementById("deck-list");
+  list.innerHTML = "";
+  run.deck.forEach((card, i) => {
+    const div = document.createElement("div");
+    div.innerHTML = cardHtml({
+      ...card,
+      value: card.type !== "number" ? undefined : (card.dice === "mirror" ? "🪞" : `${card.min}~${card.max}`),
+    });
+    const el = div.firstChild;
+    let desc = cardDesc(card);
+    if (isRemoveMode(mode)) desc += deckPickIndex === i ? " ／ 再點一次確認刪除！" : " ／ 點擊選取要刪除的卡";
+    else if (isMergeMode(mode)) desc += deckPickIndex === i ? " ／ 已選為主材料，再點一張當副材料" : " ／ 點擊選為熔合材料";
+    else desc += " ／ 點擊升級";
+    el.setAttribute("data-desc", desc);
+    if (isRemoveMode(mode) && deckPickIndex === i && el.classList) el.classList.add("remove-pick");
+    if (isMergeMode(mode) && deckPickIndex === i && el.classList) el.classList.add("merge-pick");
+    el.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      deckCardClick(i);
+    });
+    // 熔合即時預覽（v1.4.0）：選了主材料後，滑鼠掃過其他卡＝點第二張前先看到產物
+    if (isMergeMode(mode)) {
+      el.addEventListener("mouseenter", () => showMergeHoverPreview(i));
+      el.addEventListener("mouseleave", hideMergeHoverPreview);
+    }
+    list.appendChild(div);
+  });
+}
+
+// 牌組畫面點擊：依模式分派到 升級／★+2 直升／刪牌／熔合
+function deckCardClick(i) {
+  if (deckBusy) return;
+  const mode = run.deckScreenMode || "";
+  if (!mode) return;
+  if (mode === "shop-star") {
+    showConfirm(`確定把「${cardName(run.deck[i])}」直升 ★+2？（一次跳兩級）`,
+      () => starUpgradeDeckCard(i), "確定直升");
+    return;
+  }
+  if (!isRemoveMode(mode) && !isMergeMode(mode)) {
+    showConfirm(`確定升級「${cardName(run.deck[i])}」？`, () => upgradeDeckCard(i), "確定升級");
+    return;
+  }
+  if (isRemoveMode(mode)) {
+    if (deckPickIndex === i) {
+      removeDeckCard(i);   // 第二次點同一張 → 確認刪除
+    } else {
+      deckPickIndex = i;
+      deckMsg(`已選取「${cardName(run.deck[i])}」——再點一次確認刪除`);
+      renderDeckList();
+    }
+    return;
+  }
+  // 熔合模式：第一點＝主材料、第二點＝副材料 → 開預覽面板
+  // （v1.3.2：產物先看清楚再確認；順序敏感配方可用「↻ 交換順序」切換產物）
+  if (deckPickIndex < 0 || deckPickIndex === i) {
+    deckPickIndex = (deckPickIndex === i) ? -1 : i;
+    deckMsg(deckPickIndex === i
+      ? `已選主材料「${cardName(run.deck[i])}」——順序會影響產物，再點一張當副材料`
+      : "");
+    renderDeckList();
+    return;
+  }
+  const a = deckPickIndex, b = i;
+  const res = findMerge(run.deck[a], run.deck[b]);
+  if (!res.ok) {
+    deckMsg(`「${cardName(run.deck[a])}」與「${cardName(run.deck[b])}」無法熔合：${res.reason || "需配方材料或同種卡"}`);
+    deckPickIndex = i;
+    renderDeckList();
+    const el = deckCardEl(i);
+    if (el) errorShake(el);
+    return;
+  }
+  showMergePreview(a, b, res);
+}
+
+// 完成牌組動作後的去向：shop-* → 扣商品回商店；cycle → 下一輪；
+// rest* → 回營火（v1.4.12：營火三選一，完成即封鎖其餘選項；淨化 +10 金幣）
+function finishDeckAction(mode) {
+  deckPickIndex = -1;
+  deckBusy = false;
+  if (typeof mode === "string" && mode.indexOf("shop-") === 0) {
+    if (typeof run.pendingShopItem === "number") shopStock.splice(run.pendingShopItem, 1);
+    run.pendingShopItem = null;
+    openShopRefresh();
+  } else if (mode === "cycle") {
+    nextCycle();    // 無盡模式：輪次成長完成，開下一輪
+  } else if (typeof mode === "string" && mode.indexOf("rest") === 0) {
+    if (mode === "rest-remove") {   // 淨化完成：刪 1 張＋10 金幣
+      run.gold += 10;
+      log("✨ 營火淨化：獲得 10 金幣");
+    }
+    updateHud();
+    renderRest();   // 回營火（已擇一 → 其餘選項自動封鎖）
+  } else {
+    finishNode();   // rest / reward 完成後結束節點
+  }
+}
+
+// 刪牌：先播燒毀動畫，動畫結束彈出「失去卡牌」全屏彈窗，確認後才離開牌組畫面
+function removeDeckCard(i) {
+  const card = run.deck[i];
+  if (!card) return;
+  deckBusy = true;
+  const el = deckCardEl(i);
+  if (el && el.classList) el.classList.add("burn-out");
+  run.deck.splice(i, 1);
+  log(`🗑️ 刪除了一張卡：${cardName(card)}（牌組剩 ${run.deck.length} 張）`);
+  updateHud();
+  const mode = run.deckScreenMode;
+  run.deckScreenMode = null;
+  deckPickIndex = -1;
+  setTimeout(() => {
+    showCardPopup(card, "失去卡牌", () => finishDeckAction(mode), "確定");
+  }, 380);
+}
+
+// 熔合：兩張材料閃金光＋合成光環，動畫結束再離開牌組畫面
+function mergeDeckCards(a, b, merged) {
+  deckBusy = true;
+  const hi = Math.max(a, b), lo = Math.min(a, b);
+  const elA = deckCardEl(lo), elB = deckCardEl(hi);
+  run.deck.splice(hi, 1);
+  run.deck.splice(lo, 1);
+  run.deck.push(merged);
+  log(`🔗 熔合成功：${cardName(merged)}（牌組剩 ${run.deck.length} 張）`);
+  relicsOnFusionSuccess();   // 局內聖物：融合成功鉤子（煉金術士坩堝）
+  updateHud();
+  if (elA && elA.classList) elA.classList.add("merge-flash");
+  if (elB && elB.classList) elB.classList.add("merge-flash");
+  const list = document.getElementById("deck-list");
+  if (list) fxMergeBurst(list);
+  deckMsg(`熔合成功：${cardName(merged)}`);
+  const mode = run.deckScreenMode;
+  run.deckScreenMode = null;
+  deckPickIndex = -1;
+  setTimeout(() => finishDeckAction(mode), 560);
+}
+
+/* ============================================================
+ * 【熔合預覽面板】（v1.3.2）點第二張後先看清產物再確認：
+ *   主材料（第一張）＋副材料 → 產物預覽卡＋代價。
+ *   順序敏感配方（同一組材料交換順序合出不同卡，目前有
+ *   獻祭⇄吞噬者、雙子骰⇄鏡像骰）提供「↻ 交換順序」直接切換
+ *   面板實例用模組變數追蹤（測試環境的 getElementById 不會搜 body 子節點）
+ * ============================================================ */
+let mergePreviewEl = null;   // 目前開著的預覽面板
+let mergeHoverEl = null;     // 目前開著的懸浮即時預覽面板（滑鼠掃過副材料時）
+
+function mergeCostText(cost) {
+  if (!cost) return "";
+  const parts = [];
+  if (cost.gold) parts.push(cost.gold + " 金幣");
+  if (cost.act) parts.push(cost.act + " 行動值");
+  return parts.length ? `（消耗 ${parts.join("＋")}）` : "";
+}
+
+// 懸浮即時預覽：移開滑鼠（或點擊轉正式面板）即收起
+function hideMergeHoverPreview() {
+  if (mergeHoverEl && mergeHoverEl.remove) mergeHoverEl.remove();
+  mergeHoverEl = null;
+}
+
+// 滑鼠掃過第 i 張卡：以「主材料＋這張」即時預覽產物（合不出來就不顯示）
+function showMergeHoverPreview(i) {
+  hideMergeHoverPreview();
+  if (deckBusy) return;
+  if (!isMergeMode(run.deckScreenMode || "")) return;
+  if (deckPickIndex < 0 || deckPickIndex === i) return;   // 未選主材料或掃到自己
+  const res = findMerge(run.deck[deckPickIndex], run.deck[i]);
+  if (!res.ok || (res.kind !== "recipe" && res.kind !== "upgrade")) return;
+  showMergePreview(deckPickIndex, i, res, { hover: true });
+}
+
+function showMergePreview(a, b, res, opts) {
+  const hover = !!(opts && opts.hover);
+  hideMergeHoverPreview();   // 開正式面板時收掉懸浮預覽
+  if (mergePreviewEl && mergePreviewEl.remove) mergePreviewEl.remove();
+  mergePreviewEl = null;
+  const cardA = run.deck[a], cardB = run.deck[b];
+  // 反序結果：順序敏感判定＝兩種順序都能合出「不同」卡
+  const rev = findMerge(cardB, cardA);
+  const canSwap = rev.ok && (rev.kind === "recipe" || rev.kind === "upgrade") &&
+    cardName(rev.card) !== cardName(res.card);
+  const cost = res.cost || {};
+  const affordable = (!cost.gold || run.gold >= cost.gold) && (!cost.act || run.act > cost.act);
+
+  const panel = document.createElement("div");
+  panel.id = hover ? "merge-hover-preview" : "merge-preview";
+  panel.className = "merge-preview";
+  const title = document.createElement("p");
+  title.className = "mp-title";
+  title.textContent = hover
+    ? "即時預覽（點擊副材料以確認熔合）"
+    : "熔合預覽（左＝主材料，順序決定產物）";
+  panel.appendChild(title);
+
+  const row = document.createElement("div");
+  row.className = "mp-row";
+  const mkSlot = (card, tag) => {
+    const slot = document.createElement("div");
+    slot.className = "mp-slot";
+    const tagEl = document.createElement("div");
+    tagEl.className = "mp-tag" + (tag === "主材料" ? " main" : "");
+    tagEl.textContent = tag;
+    slot.appendChild(tagEl);
+    const cardBox = document.createElement("div");
+    cardBox.innerHTML = cardHtml(card);
+    slot.appendChild(cardBox);
+    return slot;
+  };
+  row.appendChild(mkSlot(cardA, "主材料"));
+  const plus = document.createElement("div");
+  plus.className = "mp-op";
+  plus.textContent = "＋";
+  row.appendChild(plus);
+  row.appendChild(mkSlot(cardB, "副材料"));
+  const arrow = document.createElement("div");
+  arrow.className = "mp-op";
+  arrow.textContent = "→";
+  row.appendChild(arrow);
+  const out = document.createElement("div");
+  out.className = "mp-out";
+  out.innerHTML = cardHtml(res.card);
+  row.appendChild(out);
+  panel.appendChild(row);
+
+  const note = document.createElement("p");
+  note.className = "mp-note";
+  note.textContent =
+    (res.kind === "generic" ? "通用融合：留下較強的一張。" : "") +
+    ((cost.gold || cost.act) ? `代價${mergeCostText(cost)}。` : "") +
+    (!affordable ? "（代價不足，無法確認）" : "") +
+    (canSwap ? "　⇄ 順序敏感：交換順序會合出不同的卡！" : "");
+  panel.appendChild(note);
+
+  // 懸浮即時預覽不帶按鈕：點擊副材料才會開正式面板（含確認／交換順序）
+  if (!hover) {
+  const btns = document.createElement("div");
+  btns.className = "mp-btns";
+  if (canSwap) {
+    const swap = document.createElement("button");
+    swap.id = "merge-swap-btn";
+    swap.textContent = "↻ 交換順序";
+    swap.onclick = () => {
+      if (panel.remove) panel.remove();
+      showMergePreview(b, a, rev);
+    };
+    btns.appendChild(swap);
+  }
+  const okBtn = document.createElement("button");
+  okBtn.id = "merge-ok-btn";
+  okBtn.textContent = "確定熔合";
+  okBtn.disabled = !affordable;
+  okBtn.onclick = () => {
+    if (!affordable) return;
+    if (panel.remove) panel.remove();
+    commitMerge(a, b, res);
+  };
+  btns.appendChild(okBtn);
+  const noBtn = document.createElement("button");
+  noBtn.textContent = "取消";
+  noBtn.onclick = () => { if (panel.remove) panel.remove(); };
+  btns.appendChild(noBtn);
+  panel.appendChild(btns);
+  }
+  document.body.appendChild(panel);
+  if (hover) mergeHoverEl = panel;
+  else mergePreviewEl = panel;
+}
+
+// 確認熔合：扣代價 → 合併（可負擔與否已在預覽面板檢查）
+function commitMerge(a, b, res) {
+  const cost = res.cost || {};
+  if (cost.gold) run.gold -= cost.gold;
+  if (cost.act) run.act = Math.max(1, run.act - cost.act);
+  if (cost.gold || cost.act) updateHud();
+  mergeDeckCards(a, b, res.card);
+}
+
+/* ============================================================
+ * 【配方一覽】熔合畫面的「📖 配方一覽」：列出全部配方與代價，
+ *   順序敏感的配方標「⇄」（材料對調＝不同產物）
+ * ============================================================ */
+function materialLabel(m) {
+  if (!m) return "?";
+  if (m.type === "number") {
+    if (m.dice) return (DICE_TRAITS[m.dice] || {}).name || "特殊骰";
+    if (m.basic) return `任意純骰（下限≥${m.minAtLeast || 0}）`;
+    return `骰子 ${m.min}~${m.max}`;
+  }
+  if (m.type === "mech") return (MECHANISMS[m.mech] || {}).name || "?";
+  if (m.type === "func") return (FUNC_CARDS[m.func] || {}).name || "?";
+  return "?";
+}
+
+// 這個配方是否順序敏感：材料對調後合出「不同」卡
+function recipeOrderSensitive(r) {
+  const outName = cardName(makeCard({ ...r.out }));
+  for (const r2 of FUSION_RECIPES) {
+    if (r2 === r) continue;
+    if (materialLabel(r2.a) === materialLabel(r.b) && materialLabel(r2.b) === materialLabel(r.a)) {
+      if (cardName(makeCard({ ...r2.out })) !== outName) return true;
+    }
+  }
+  return false;
+}
+
+// 綠色秘術卡（翡翠藤蔓／荊棘之心／幸運草）的配方：產物屬於 GREEN_MECHS
+// 圖鑑用綠框標示，方便玩家在佈陣／熔合時查合成路徑（資料驅動，補了新配方就自動列出）
+function recipeIsGreen(r) {
+  return !!(r && r.out && r.out.type === "mech" &&
+    typeof GREEN_MECHS !== "undefined" && GREEN_MECHS.includes(r.out.mech));
+}
+
+let recipeModalEl = null;   // 目前開著的配方一覽彈窗
+
+// 熔合畫面的配方一覽按鈕（非熔合模式隱藏）
+function ensureRecipeButton() {  let btn = document.getElementById("recipe-btn");
+  if (!btn || !btn.appendChild) {
+    btn = document.createElement("button");
+    btn.id = "recipe-btn";
+    btn.className = "recipe-btn";
+    const host = document.getElementById("deck-msg");
+    if (host && host.parent) host.parent.appendChild(btn);
+    else if (document.body && document.body.appendChild) document.body.appendChild(btn);
+  }
+  btn.textContent = "📖 配方一覽";
+  if (btn.classList) btn.classList.remove("hidden");
+  btn.onclick = showRecipeList;
+  return btn;
+}
+
+function hideRecipeButton() {
+  const btn = document.getElementById("recipe-btn");
+  if (btn && btn.classList) btn.classList.add("hidden");
+}
+
+function showRecipeList() {
+  if (recipeModalEl && recipeModalEl.remove) recipeModalEl.remove();
+  recipeModalEl = null;
+  const modal = document.createElement("div");
+  modal.id = "recipe-modal";
+  modal.className = "recipe-modal";
+  const title = document.createElement("p");
+  title.className = "rm-title";
+  title.textContent = "融合配方一覽（同種卡相疊 → ★+1）";
+  modal.appendChild(title);
+  const list = document.createElement("div");
+  list.className = "rm-list";
+  // 綠卡配方排在最後並加綠框：其餘配方照原順序（sort 穩定）
+  const greenCount = FUSION_RECIPES.filter(recipeIsGreen).length;
+  if (greenCount > 0) {
+    const legend = document.createElement("p");
+    legend.className = "rm-legend";
+    legend.textContent = `🌿 綠框＝秘術卡（綠色特殊卡）配方，共 ${greenCount} 組`;
+    modal.appendChild(legend);
+  }
+  const ordered = FUSION_RECIPES.slice()
+    .sort((a, b) => (recipeIsGreen(a) ? 1 : 0) - (recipeIsGreen(b) ? 1 : 0));
+  ordered.forEach(r => {
+    const line = document.createElement("div");
+    const sens = recipeOrderSensitive(r);
+    const green = recipeIsGreen(r);
+    line.className = "rm-line" + (green ? " green" : "") + (sens ? " order-sensitive" : "");
+    line.textContent = (green ? "🌿 " : "") +
+      `${materialLabel(r.a)} ＋ ${materialLabel(r.b)} → ${cardName(makeCard({ ...r.out }))}` +
+      (r.cost ? mergeCostText(r.cost) : "") +
+      (sens ? "　⇄ 順序敏感" : "");
+    list.appendChild(line);
+  });
+  modal.appendChild(list);
+  const close = document.createElement("button");
+  close.textContent = "關閉";
+  close.onclick = () => {
+    if (modal.remove) modal.remove();
+    recipeModalEl = null;
+  };
+  modal.appendChild(close);
+  document.body.appendChild(modal);
+  recipeModalEl = modal;
+}
+
+function upgradeDeckCard(i) {
+  const card = run.deck[i];
+  if (!card) return;
+  upgradeCard(card);
+  log(`⬆️ 升級了 ${cardName(card)}（★${card.level}）`);
+  const mode = run.deckScreenMode;
+  run.deckScreenMode = null;
+  updateHud();
+  finishDeckAction(mode);   // shop-* → 回商店；cycle → 下一輪；其餘 → 結束節點
+}
+
+// 商店「★+2 直升」服務：一次升兩級（金幣回收站，不限次數）
+function starUpgradeDeckCard(i) {
+  const card = run.deck[i];
+  if (!card) return;
+  upgradeCard(card);
+  upgradeCard(card);
+  log(`🌟 直升了 ${cardName(card)}（★${card.level}）`);
+  const mode = run.deckScreenMode;
+  run.deckScreenMode = null;
+  updateHud();
+  finishDeckAction(mode);
+}
+
+/* ============================================================
+ * 【結束一局】
+ * ============================================================ */
+function endRun() {
+  battle.active = false;
+  setResolving(false);   // v1.4.3：敗北離場，解除結算鎖＋清殘留特效
+  clearBattleFx();
+  sfx.play("defeat");
+  const depth = Math.max(1, run.layer + 1);
+  document.getElementById("end-title").textContent = "💀 行動值耗盡…";
+  document.getElementById("end-detail").textContent =
+    `存活到第 ${run.cycle} 輪第 ${depth} 層 ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張`;
+  showScreen("end");
+}
+
+/* ============================================================
+ * 【開局】
+ * ============================================================ */
+// 只初始化 run 資料（不切畫面）：主畫面載入時先備妥牌組與地圖
+function initRunState() {
+  run.act = CONFIG.playerMaxAct;
+  run.slain = 0;   // 打倒的怪物數：戰後行動值恢復量隨此成長
+  run.passives = { hand: 0, recover: 0, shield: 0 };   // 商店永久被動（新局重置）
+  run.relics = [];   // 局內聖物（Run Relics，新局重置；精英／BOSS 掉落）
+  run.gold = 0;
+  run.cycle = 1;
+  run.layer = -1;
+  run.nodeIndex = -1;
+  run.restVisits = 0;
+  run.restActionsLeft = 0;
+  run.deck = [
+    makeCard({ type: "number", min: 1, max: 6 }),
+    makeCard({ type: "number", min: 2, max: 8 }),
+    makeCard({ type: "number", min: 3, max: 9 }),
+    // 開局組合（v1.3.0 前期爆發）：雙子骰放上去就複製一張，第一場就能體驗「一卡變兩卡」
+    makeCard({ type: "number", min: 1, max: 4, dice: "twin" }),
+    makeCard({ type: "mech", mech: "berserk" }),
+    makeCard({ type: "mech", mech: "chain" }),
+    // 開局組合：增幅＋周圍數字卡，第一場戰鬥內就能湊出第一組 Combo
+    makeCard({ type: "mech", mech: "boost" }),
+    makeCard({ type: "func", func: "block" }),
+    makeCard({ type: "func", func: "heal" }),
+  ];
+  run.map = generateMap();
+  run.reachable = run.map[0].map((_, i) => ({ layer: 0, index: i }));
+  run.path = [];
+  updateHud();
+  renderMap();
+}
+
+function newRun() {
+  initRunState();
+  showScreen("map");
+}
+
+/* ============================================================
+ * 【卡牌全屏彈窗】獲得／失去卡時的焦點演出
+ *   showCardPopup(card(s), title, onClose, btnText)
+ * ============================================================ */
+function showCardPopup(cards, title, onClose, btnText) {
+  const modal = document.getElementById("card-popup");
+  if (!modal) { if (typeof onClose === "function") onClose(); return; }
+  const list = Array.isArray(cards) ? cards : [cards];
+  document.getElementById("card-popup-title").textContent = title || "";
+  const host = document.getElementById("card-popup-cards");
+  host.innerHTML = "";
+  list.forEach(card => {
+    const div = document.createElement("div");
+    div.innerHTML = cardHtml(card);
+    host.appendChild(div.firstChild);
+  });
+  const desc = document.getElementById("card-popup-desc");
+  desc.textContent = list[0] ? cardDesc(list[0]) : "";
+  const btn = document.getElementById("card-popup-btn");
+  btn.textContent = btnText || "收下";
+  btn.onclick = () => {
+    modal.classList.add("hidden");
+    if (typeof onClose === "function") onClose();
+  };
+  modal.classList.remove("hidden");
+}
+
+/* ============================================================
+ * 【戰後商店】普通戰鬥勝利後從底部彈出：卡包抽卡（取代三選一獎勵）
+ *   4 個卡包不同金額，內容不可見，隨機開一張加入牌組
+ * ============================================================ */
+const POST_PACKS = [
+  { kind: "blue",    icon: "🃏", name: "戰士卡包", desc: "必出特殊骰，有機率超新星／重裝骰", price: 15 },
+  { kind: "red",     icon: "⚙",  name: "機關卡包", desc: "開 3 張紅卡挑 1 張（精準構築）", price: 25 },
+  { kind: "green",   icon: "🌿", name: "秘術卡包",
+    desc: "綠色特殊卡（第 2 層起必定上架，每店限購 1）",
+    tag: "含回復／護盾／追加傷稀有綠卡",
+    price: 25 },
+  { kind: "rainbow", icon: "✨", name: "奇蹟卡包", desc: "全卡池：含特殊骰與融合產物", price: 60 },
+  // v1.4.6：物品（白色）卡包——開 3 張挑 1；物品卡跟其他卡一起洗進牌堆、抽到手裡
+  { kind: "item",    icon: "🎒", name: "物品卡包",
+    desc: "開 3 張白色物品卡挑 1 張（每店限購 1）",
+    tag: "回復／護盾／增傷／控制",
+    price: 30 },
+];
+
+// 本店貨架狀態：每次開店重新上架（打破「永遠買得到」的憋錢預期）
+let postShopStock = [];          // 本店上架的卡包（綠包約 50% 機率出現）
+let postShopBought = new Set();  // 本店已結帳的卡包 kind（綠包限購 1）
+let postPackChoiceEl = null;     // 三選一選擇列（掛在 post-packs 內）
+
+// 各卡包的抽取池
+function postShopPool(kind) {
+  if (kind === "blue") {
+    // 必出特殊骰：基礎 4 種 + 商店限定高階骰（融合產物等級，外面撿不到）
+    return [
+      ...CARD_POOL.filter(t => t.type === "number" && t.dice),
+      { type: "number", min: 4, max: 8, dice: "precise" },
+      { type: "number", min: 6, max: 12, dice: "heavy" },
+      { type: "number", min: 5, max: 10, dice: "supernova" },
+    ];
+  }
+  if (kind === "red") return CARD_POOL.filter(t => t.type === "mech" && !GREEN_MECHS.includes(t.mech));
+  // 道具包：白色物品卡（融合產物的超級道具不列入，留給熔合／奇蹟包）
+  if (kind === "item") return CARD_POOL.filter(t => t.type === "func");
+  if (kind === "green") return GREEN_MECHS.map(m => ({ type: "mech", mech: m }));
+  // 奇蹟包：全池＋綠色特殊卡＋融合產物
+  return [
+    ...CARD_POOL,
+    ...GREEN_MECHS.map(m => ({ type: "mech", mech: m })),
+    ...FUSION_RECIPES.map(r => r.out),
+  ];
+}
+
+function openPostShop(goldEarned) {
+  const panel = document.getElementById("post-shop");
+  if (!panel) { finishNode(); return; }   // 沒有面板就照舊完成節點
+  panel.classList.remove("hidden");
+  sfx.play("mystery");   // 戰後商店開箱音
+  // 每店重新上架：第 2 層起秘術包必定上架（前期就能入手綠卡）；第 1 層維持機率刷出
+  postShopStock = POST_PACKS.filter(p =>
+    p.kind !== "green" || run.layer >= (CONFIG.greenPackFromLayer || 1) ||
+    rand(100) < CONFIG.greenPackChance);
+  postShopBought = new Set();
+  clearPostPackChoice();
+  document.getElementById("post-shop-earned").textContent = goldEarned || 0;
+  document.getElementById("post-shop-result").textContent = "挑一個卡包試試手氣（第 2 層起秘術包必定上架）";
+  renderPostPacks();
+}
+
+function renderPostPacks() {
+  const row = document.getElementById("post-packs");
+  if (!row) return;
+  row.innerHTML = "";
+  const goldEl = document.getElementById("post-shop-gold");
+  if (goldEl) goldEl.textContent = run.gold;
+  const stock = postShopStock.length ? postShopStock : POST_PACKS;
+  stock.forEach(p => {
+    const div = document.createElement("div");
+    div.className = "pack " + p.kind + (run.gold < p.price ? " disabled" : "");
+    // 價格一律取 POST_PACKS[].price（單一來源），不在別處硬寫數字
+    div.innerHTML =
+      `<div class="pack-icon">${p.icon}</div><div class="pack-name">${p.name}</div>` +
+      `<div class="pack-desc">${p.desc}</div>` +
+      (p.tag ? `<div class="pack-tag">${p.tag}</div>` : "") +
+      `<div class="pack-price">🪙 ${p.price}</div>`;
+    div.addEventListener("pointerdown", (e) => { e.preventDefault(); buyPostPack(p); });
+    row.appendChild(div);
+  });
+}
+
+function buyPostPack(p) {
+  // 秘術包／機關包每店限購 1：買過就下架（機關包是構築性三選一，不該有錢就能刷）
+  if (p.kind === "green" && postShopBought.has("green")) {
+    const res = document.getElementById("post-shop-result");
+    if (res) res.textContent = "本店秘術卡包限購 1 包，下間店再碰運氣吧";
+    return;
+  }
+  if (p.kind === "red" && postShopBought.has("red")) {
+    const res = document.getElementById("post-shop-result");
+    if (res) res.textContent = "機關卡包每店限購 1 包，下間店再進貨";
+    return;
+  }
+  if (p.kind === "item" && postShopBought.has("item")) {
+    const res = document.getElementById("post-shop-result");
+    if (res) res.textContent = "物品卡包每店限購 1 包，下間店再補貨";
+    return;
+  }
+  if (run.gold < p.price) {
+    const res = document.getElementById("post-shop-result");
+    if (res) res.textContent = `金幣不夠（需要 ${p.price}，持有 ${run.gold}）`;
+    return;
+  }
+  // 機關包／道具包三選一：先看貨再結帳（點卡才扣款，關店不虧錢）
+  if (p.kind === "red" || p.kind === "item") {
+    showPostPackChoice(p, shuffle(postShopPool(p.kind)).slice(0, 3));
+    return;
+  }
+  run.gold -= p.price;
+  postShopBought.add(p.kind);
+  if (p.kind === "green") postShopStock = postShopStock.filter(q => q.kind !== "green");   // 買完下架
+  let pool = postShopPool(p.kind);
+  // v1.4.x 彩虹包保底：50% 機率直接從「綠卡＋融合產物」開出，沒中才走全池
+  if (p.kind === "rainbow" && rand(100) < (CONFIG.rainbowGreenChance || 50)) {
+    pool = [
+      ...GREEN_MECHS.map(m => ({ type: "mech", mech: m })),
+      ...FUSION_RECIPES.map(r => r.out),
+    ];
+  }
+  const tpl = pool[rand(pool.length)];
+  const card = makeCard({ ...tpl });
+  run.deck.push(card);
+  updateHud();
+  sfx.play("pickup");   // 開包出卡（抽牌音）
+  log(`🎁 ${p.name}開出：「${cardName(card)}」`);
+  const res = document.getElementById("post-shop-result");
+  if (res) res.textContent = `🎁 ${p.name}開出：「${cardName(card)}」${cardDesc(card)}`;
+  renderPostPacks();
+  showCardPopup(card, "獲得卡牌", null, "收下");   // 全屏彈窗展示開到的卡
+}
+
+// 三選一卡包：開 3 張讓玩家挑 1（點卡結帳，跳過不扣款）
+//   v1.4.6：機關包（red）與道具包（item）共用這條流程，卡包種類一律用 pack.kind
+function showPostPackChoice(pack, picks) {
+  clearPostPackChoice();
+  const row = document.getElementById("post-packs");
+  if (!row) return;
+  const choiceEl = document.createElement("div");
+  choiceEl.className = "post-pack-choice";
+  postPackChoiceEl = choiceEl;
+  const label = document.createElement("div");
+  label.className = "choice-label";
+  label.textContent = `${pack.name}進貨了：挑 1 張帶走（🪙 ${pack.price}，點卡結帳）`;
+  choiceEl.appendChild(label);
+  picks.forEach(tpl => {
+    const card = makeCard({ ...tpl });
+    const wrap = document.createElement("div");
+    wrap.innerHTML = cardHtml(card);
+    const el = wrap.firstChild;
+    el.setAttribute("data-desc", cardDesc(card) + " ／ 點擊結帳購買");
+    el.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (run.gold < pack.price) {
+        const res = document.getElementById("post-shop-result");
+        if (res) res.textContent = `金幣不夠（需要 ${pack.price}，持有 ${run.gold}）`;
+        return;
+      }
+      run.gold -= pack.price;
+      postShopBought.add(pack.kind);
+      // 每店限購 1：結帳後下架，不能反覆開包刷同一種卡
+      postShopStock = postShopStock.filter(q => q.kind !== pack.kind);
+      const got = makeCard({ ...tpl });
+      run.deck.push(got);
+      updateHud();
+      sfx.play("pickup");
+      log(`🎁 ${pack.name}選購：「${cardName(got)}」`);
+      const res = document.getElementById("post-shop-result");
+      if (res) res.textContent = `🎁 ${pack.name}選購：「${cardName(got)}」${cardDesc(got)}`;
+      clearPostPackChoice();
+      renderPostPacks();
+      showCardPopup(got, "獲得卡牌", null, "收下");
+    });
+    choiceEl.appendChild(el);
+  });
+  row.appendChild(choiceEl);
+}
+
+function clearPostPackChoice() {
+  if (postPackChoiceEl) { postPackChoiceEl.remove(); postPackChoiceEl = null; }
+}
+
+function closePostShop() {
+  const panel = document.getElementById("post-shop");
+  if (panel) panel.classList.add("hidden");
+  clearPostPackChoice();   // 未結帳的三選一直接收起，不扣款
+  finishNode();
+}
+
+/* ============================================================
+ * 【無盡模式】
+ * ============================================================ */
+// 依輪數縮放怪物強度
+//   v1.3.3：BOSS 血量改「溫和指數」×1.6/輪（原 ×3~5 隨機——第 2 輪 450~750
+//   直接撞牆）：第1輪150／第2輪240／第3輪384／第4輪614；小怪維持 ×1.5~3 隨機
+//   powerMul（攻擊力）：「線性」成長 1 + 0.8×輪（每場 ±30% 浮動）——
+//   血量當無盡的天花板，每回合壓力不斷崖
+function scaledMonsterConfig(nodeType, cycle) {
+  const base = MONSTER_CONFIGS[nodeType];
+  const k = Math.max(0, (cycle || 1) - 1);
+  const hpFactor = nodeType === "boss" ? 1.6 : randFloat(1.5, 3);
+  const power = Math.pow(hpFactor, k);
+  return {
+    hp: Math.round(base.hp * power),
+    powerMul: Math.max(0.5, (1 + 0.8 * k) * randFloat(0.7, 1.3)),
+    cardsMin: base.cardsMin,
+    cardsMax: base.cardsMax + Math.floor(k / CONFIG.endlessCardGrowth),
+    mechChance: Math.min(0.85, base.mechChance + 0.05 * k),
+    goldMin: Math.round(base.goldMin * (1 + CONFIG.endlessGoldGrowth * k)),
+    goldMax: Math.round(base.goldMax * (1 + CONFIG.endlessGoldGrowth * k)),
+    diceMax: base.diceMax + CONFIG.endlessDiceGrowth * k,
+  };
+}
+
+// Boss 打完：輪次結算 + 三選一永久成長
+function showCycleClear() {
+  battle.active = false;
+  document.getElementById("cycle-title").textContent = `🏅 第 ${run.cycle} 輪完成！`;
+  document.getElementById("cycle-detail").textContent =
+    `行動值 ${run.act} ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張` +
+    ` ／ 下一輪怪物血量：小怪 ×1.5~3／Boss ×1.6（溫和指數）、攻擊力 +0.8 倍／輪、骰子 +${CONFIG.endlessDiceGrowth}` +
+    (run.cycle >= 2 ? ` ／ 第 ${run.cycle + 1} 輪起怪物帶雙特性` : "");
+  showScreen("cycle");
+}
+
+function applyCycleGrowth(choice) {
+  if (choice === "hp") {
+    run.act += 15;   // v1.4.6：行動值無上限 → 「體質強化」改為直接補行動值
+    log("💗 永久成長：行動值 +15");
+    nextCycle();
+  } else if (choice === "upgrade") {
+    openDeckScreen("cycle");
+  } else if (choice === "cards") {
+    const gained = [];
+    for (let i = 0; i < 2; i++) {
+      const card = makeCard({ ...CARD_POOL[rand(CARD_POOL.length)] });
+      gained.push(card);
+      run.deck.push(card);
+    }
+    log("🃏 永久成長：獲得 2 張隨機卡");
+    // 全屏彈窗一次展示兩張，確認後進下一輪
+    showCardPopup(gained, "獲得卡牌 ×2", () => nextCycle(), "收下");
+  }
+}
+
+function nextCycle() {
+  run.cycle = (run.cycle || 1) + 1;
+  run.layer = -1;
+  run.nodeIndex = -1;
+  run.path = [];   // 清掉上一輪的足跡：新地圖不殘留「已走過」樣式
+  run.map = generateMap();
+  run.reachable = run.map[0].map((_, i) => ({ layer: 0, index: i }));
+  updateHud();
+  renderMap();
+  showScreen("map");
+}
+
+function log(msg) {
+  const logEl = document.getElementById("log");
+  if (!logEl) return;
+  logEl.innerHTML += msg + "<br>";
+  logEl.scrollTop = logEl.scrollHeight;
+  // v1.3.5 日誌收折後：有新訊息時讓「📜 戰報」按鈕閃一下，不錯過關鍵資訊
+  const btn = document.getElementById("log-btn");
+  if (btn && btn.classList && !btn.classList.contains("ping")) {
+    btn.classList.add("ping");
+    setTimeout(() => { if (btn.classList) btn.classList.remove("ping"); }, 650);
+  }
+}

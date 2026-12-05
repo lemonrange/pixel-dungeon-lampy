@@ -1,0 +1,289 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>PIXEL DUNGEON ─ 肉鴿卡牌</title>
+<!-- 像素字體：DotGothic16（含 CJK）＋ Press Start 2P（拉丁數字） -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<!-- 背景：城市夜晚電梯（站在車廂裡透過玻璃看窗外大樓往上跑），純裝飾、不接任何事件 -->
+<div id="bg-lift" data-scene="city" data-tone="1" aria-hidden="true">
+  <div class="lift-sky"></div>
+  <div class="lift-scroll">
+    <div class="lift-far"></div>
+    <div class="lift-mid"></div>
+    <div class="lift-near"></div>
+    <div class="lift-dust"></div>
+  </div>
+  <div class="lift-glass"></div>
+  <div class="lift-car"></div>
+</div>
+<div id="app">
+<h1>◆ PIXEL DUNGEON ◆</h1>
+
+<div id="hud">
+  <span>GOLD <span class="val" id="hud-gold"></span></span>
+  <span>DECK <span class="val" id="hud-deck"></span></span>
+  <span>FLOOR <span class="val" id="hud-layer"></span></span>
+  <button id="sfx-btn" title="音效開關">🔊</button>
+  <button id="options-btn" title="選項">⚙</button>
+</div>
+
+<!-- ===== 主畫面（標題） ===== -->
+<div class="screen" id="screen-title">
+  <h1 class="title-logo">◆ PIXEL DUNGEON ◆</h1>
+  <p class="title-sub">肉鴿卡牌 · 無盡深淵</p>
+  <div class="title-scene">
+    <span class="avatar" id="title-player"></span>
+    <span class="title-vs">VS</span>
+    <span class="avatar" id="title-monster"></span>
+  </div>
+  <button id="title-start-btn">▶　開始遊戲</button>
+  <div class="title-guide">
+    <span class="avatar" id="title-mascot"></span>
+    <p class="title-guide-text">我是燈燈！第一次來的話，我先帶你打一場練習戰。</p>
+  </div>
+  <p class="title-hint">選擇路線、佈置陣型、擊敗怪物</p>
+</div>
+
+<!-- ===== 地圖 ===== -->
+<div class="screen active" id="screen-map">
+  <h2>選擇路線</h2>
+  <div id="map"></div>
+  <p class="hint">戰鬥　精英　鍛造爐　聖泉　競技場　休息　BOSS</p>
+</div>
+
+<!-- ===== 戰鬥 ===== -->
+<div class="screen" id="screen-battle">
+  <div class="battle-view view-stage" id="battle-view">
+
+    <!-- 玩家行動值：貼戰鬥畫面左緣的長直條（水位＝行動值），見 CSS #player-hp-wrap -->
+    <div class="hp-bar-wrap" id="player-hp-wrap">
+      <div class="hp-bar-ghost" id="player-hp-ghost"></div>
+      <div class="hp-bar" id="player-hp"></div>
+      <div class="hp-text" id="player-hp-label"></div>
+    </div>
+
+    <!-- 頂部：玩家（左）與怪物血量（中） -->
+    <div class="bv-top">
+      <div class="bv-side bv-player">
+        <div class="label">
+          <span><span class="avatar" id="player-avatar"></span> 玩家</span>
+          <span id="player-hp-text"></span>
+        </div>
+        <!-- 左側可熔合提示面板（v1.4.6）：與玩家資訊條同一個垂直 flex 容器（gap 10px），
+             所以一定落在白色資訊條「下方」，大字模式也不會往上壓到頭像或行動值數字。
+             滑過／點擊條目會讓棋盤或手牌上對應的材料卡發光（見 CSS #battle-fusion-hints） -->
+        <div id="battle-fusion-hints">
+          <p class="fh-title">🔮 本回合可熔合</p>
+          <div class="fh-list" id="fusion-hint-list"></div>
+          <p class="fh-empty" id="fusion-hint-empty">暫無可用配方</p>
+        </div>
+      </div>
+      <div class="bv-side bv-monster">
+        <div class="label">
+          <span>👹 <span id="monster-name">怪物</span></span>
+          <span id="monster-hp-text"></span>
+        </div>
+        <div class="hp-bar-wrap" id="monster-hp-wrap">
+          <div class="hp-bar-ghost" id="monster-hp-ghost"></div>
+          <div class="hp-bar" id="monster-hp"></div>
+          <div class="hp-text" id="monster-hp-label"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右側戰情面板（v1.3.6 排版整修）：戰報鈕在最上方，往下依序是怪物特性卡與聖物欄，
+         三塊等寬同欄，形成一整條垂直面板；日誌展開時往下推，不蓋住卡片 -->
+    <div id="battle-side">
+      <button id="log-btn" title="戰鬥日誌">📜 戰報</button>
+      <div id="log-wrap" class="collapsed">
+        <p class="log-title">戰鬥日誌</p>
+        <div id="log"></div>
+      </div>
+      <div class="side-card" id="side-trait-card">
+        <p class="side-title">👹 怪物特性</p>
+        <div class="side-trait-flex">
+          <!-- 怪物 3×3 陣型縮圖（迷你）：renderMonsterStrip() 繪製，只在這裡出現一次 -->
+          <div id="monster-strip"></div>
+          <!-- 全畫面唯一的怪物特性文字節點：renderMonsterInfo() 寫入 -->
+          <p class="monster-trait" id="monster-trait"></p>
+        </div>
+      </div>
+      <div class="side-card" id="side-relic-card">
+        <p class="side-title">💎 聖物</p>
+        <div id="side-relic-body"></div>
+      </div>
+    </div>
+
+    <!-- 圖一：聚光燈下的敵人（觀戰／結算鏡頭） -->
+    <div class="stage-scene" id="stage-scene">
+      <div class="spotlight"></div>
+      <div class="spotlight-pool"></div>
+      <div class="stage-floor"></div>
+      <div class="stage-enemy">
+        <span class="avatar stage-avatar" id="monster-avatar"></span>
+        <div id="monster-board"></div>
+      </div>
+      <div class="damage-panel" id="damage-panel">
+        <p class="dmg-label">DAMAGE</p>
+        <p class="dmg-value" id="damage-total">0</p>
+        <p class="dmg-note" id="damage-note">等待攻擊</p>
+      </div>
+    </div>
+
+    <!-- 棋盤：觀戰鏡頭躺在「地上」，出牌鏡頭立起來（切換時播撿起來的動畫） -->
+    <div class="board-stage" id="board-stage">
+      <div id="board"></div>
+      <div class="board-catcher" id="board-catcher"></div>
+    </div>
+
+    <!-- 圖二：出牌鏡頭（手牌 + 眼睛 + 確認攻擊） -->
+    <div class="play-tray" id="play-tray">
+      <p class="hint play-hint">點手牌，再點棋盤放置；拖曳可換位、拖回手牌區收回</p>
+      <div class="play-main">
+        <div id="hand">
+          <!-- 手牌分兩行：上行＝藍色數字卡、下行＝紅色機制卡＋白色物品卡＋詛咒卡 -->
+          <div class="hand-row hand-blue" id="hand-blue"></div>
+          <div class="hand-row hand-red" id="hand-red"></div>
+        </div>        <div class="play-side">
+          <button id="eye-btn" title="回到觀戰鏡頭">👁</button>
+          <button id="confirm-btn">確認攻擊</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 戰後商店：普通戰鬥勝利後從底部彈出的卡包抽卡面板（取代三選一獎勵） -->
+    <div id="post-shop" class="hidden">
+      <p class="post-shop-title">🏆 戰後商店</p>
+      <p class="post-shop-sub">戰利品 <span class="val" id="post-shop-earned">0</span> 金幣 ／ 持有 <span class="val" id="post-shop-gold">0</span> 金幣</p>
+      <div class="post-packs" id="post-packs"></div>
+      <p class="post-shop-result" id="post-shop-result">挑一個卡包試試手氣（內容隨機，買多少都可以）</p>
+      <button id="post-shop-close">結束購物，繼續冒險</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== 獎勵 ===== -->
+<div class="screen" id="screen-reward">
+  <h2>戰鬥勝利！</h2>
+  <p>獲得 <span class="val" id="reward-gold">0</span> 金幣</p>
+  <p class="hint">選擇一張卡加入牌組：</p>
+  <div class="card-row" id="reward-cards"></div>
+  <button id="reward-upgrade-btn">改為升級現有卡</button>
+</div>
+
+<!-- ===== 商店 ===== -->
+<div class="screen" id="screen-shop">
+  <h2>商店</h2>
+  <p class="hint">購買卡牌／服務／永久強化；錢太多就重新進貨或 ★+2 直升</p>
+  <div class="card-row" id="shop-items"></div>
+  <div class="passive-row" id="shop-passives"></div>
+  <button id="shop-refresh-btn">🔄 重新進貨（🪙 15）</button>
+  <button id="shop-leave-btn">離開商店</button>
+</div>
+
+<!-- ===== 休息 ===== -->
+<div class="screen" id="screen-rest">
+  <h2>休息點</h2>
+  <p class="rest-ap" id="rest-ap">🔥 營火燒得正旺：本次休息只能擇一行動</p>
+  <p class="hint">每個行動消耗 1 行動點；用完或按「出發」離開</p>
+  <div class="rest-choices">
+    <button id="rest-heal-btn" data-desc="休整：回復 40% 最大行動值；若行動值已滿，改為最大行動值 +5">🔥 休整（回復行動值）</button>
+    <button id="rest-forge-btn" data-desc="鍛造：從牌組挑一張卡直接 ★+1 升星">⬆️ 鍛造（★+1 一張卡）</button>
+    <button id="rest-purify-btn" data-desc="淨化：永久移除一張卡並獲得 10 金幣（牌組至少保留 4 張）">✨ 淨化（刪 1 張＋10 金幣）</button>
+  </div>
+  <button id="rest-depart-btn">🚶 出發（結束休息）</button>
+</div>
+
+<!-- ===== 牌組選擇（升級／刪牌／熔合用） ===== -->
+<div class="screen" id="screen-deck">
+  <h2 id="deck-title">選擇要升級的卡</h2>
+  <p class="hint" id="deck-msg"></p>
+  <div id="deck-list"></div>
+  <button id="deck-cancel-btn">取消</button>
+</div>
+
+<!-- ===== 輪次結算（無盡模式） ===== -->
+<div class="screen" id="screen-cycle">
+  <h2 id="cycle-title"></h2>
+  <p id="cycle-detail"></p>
+  <p class="hint">選一項永久成長，接著進入下一輪：</p>
+  <div class="cycle-choices">
+    <button id="cycle-hp">💗 最大行動值 +10（回滿）</button>
+    <button id="cycle-upgrade">⬆️ 升級一張卡</button>
+    <button id="cycle-cards">🃏 獲得 2 張隨機卡</button>
+  </div>
+</div>
+
+<!-- ===== 結束 ===== -->
+<div class="screen" id="screen-end">
+  <h2 id="end-title"></h2>
+  <p id="end-detail"></p>
+  <button id="end-restart-btn">重新開始一局</button>
+</div>
+
+<!-- ===== 吉祥物「燈燈」的引導提示框（在 #app 內，跟介面一起縮放，不蓋住右下角按鈕） ===== -->
+<div id="guide" class="hidden">
+  <div class="guide-head">
+    <span class="guide-mascot" id="guide-mascot"></span>
+    <p class="guide-name">燈燈</p>
+  </div>
+  <p class="guide-text" id="guide-text"></p>
+  <div class="guide-actions">
+    <button id="guide-btn" class="hidden">下一步</button>
+    <button id="guide-skip">跳過教學</button>
+  </div>
+</div>
+
+<!-- 教學箭頭：燈燈講到哪個元素，箭頭就指向哪個（位置由 tutorial.js 依目標換算） -->
+<div id="guide-arrow" class="hidden"></div>
+
+</div><!-- /#app -->
+
+<!-- ===== 選項面板（傷害呈現／結算方式） ===== -->
+<div id="options-modal" class="hidden">
+  <div class="options-box">
+    <h3>⚙ 選項</h3>
+    <div id="opt-groups"></div>
+    <p class="options-foot">設定會自動記住，下次開啟遊戲沿用。</p>
+    <button id="options-close-btn">關閉</button>
+  </div>
+</div>
+
+<!-- ===== 卡牌全屏彈窗：獲得／失去卡時顯示 ===== -->
+<div id="card-popup" class="hidden">
+  <div class="card-popup-box">
+    <p class="card-popup-title" id="card-popup-title"></p>
+    <div class="card-popup-cards" id="card-popup-cards"></div>
+    <p class="card-popup-desc" id="card-popup-desc"></p>
+    <button id="card-popup-btn">收下</button>
+  </div>
+</div>
+
+<!-- ===== 模組（依賴順序載入） ===== -->
+<script src="js/icons.js"></script>
+<script src="js/config.js"></script>
+<script src="js/state.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/options.js"></script>
+<!-- 英文語言包＋翻譯引擎：這兩行與 js/lang-en.js 一起刪掉，遊戲就回純中文 -->
+<script src="js/lang-en.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/map.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/drag.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/battle-ui.js"></script>
+<script src="js/battle-flow.js"></script>
+<script src="js/tutorial.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,647 @@
+﻿"use strict";
+
+
+/* ============================================================
+ * 【怪物陣型】與玩家相同規則
+ * ============================================================ */
+function buildMonsterFormation(cfg) {
+  const N = CONFIG.monsterGridSize;
+  battle.monsterBoard = Array.from({ length: N }, () => Array(N).fill(null));
+  const free = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) free.push([r, c]);
+
+  const count = randBetween(cfg.cardsMin, cfg.cardsMax);
+  const hasMech = Math.random() < cfg.mechChance;
+  const numberCount = hasMech ? Math.max(1, count - 1) : count;
+
+  const numberPositions = [];
+  for (let i = 0; i < numberCount && free.length > 0; i++) {
+    const [r, c] = free.splice(rand(free.length), 1)[0];
+    // 陣型卡點數隨 powerMul 指數膨脹（怪物攻擊力跟著輪次成長）
+    battle.monsterBoard[r][c] = {
+      type: "number", min: 1, max: cfg.diceMax,
+      value: Math.max(1, Math.round(randBetween(1, cfg.diceMax) * (cfg.powerMul || 1))),
+      level: 0,
+    };
+    numberPositions.push([r, c]);
+  }
+
+  if (hasMech && numberPositions.length > 0) {
+    const [nr, nc] = numberPositions[rand(numberPositions.length)];
+    const adj = free.filter(([r, c]) => Math.abs(r - nr) <= 1 && Math.abs(c - nc) <= 1);
+    if (adj.length > 0) {
+      const [r, c] = adj[rand(adj.length)];
+      const mechKeys = ["berserk", "peak", "corrode"];   // 怪物可用的機制卡
+      battle.monsterBoard[r][c] = { type: "mech", mech: mechKeys[rand(mechKeys.length)], level: 0 };
+    }
+  }
+
+  battle.monsterDmg = calculateDamage(battle.monsterBoard).total;
+  battle.monsterIntent = { icon: "🗡️", name: "攻擊", value: battle.monsterDmg };
+}
+
+/* ============================================================
+ * 【戰鬥：牌堆與抽牌】
+ * ============================================================ */
+function drawCards(n) {
+  if (n > 0) battle.selectedHandIndex = -1;   // 手牌集合變動：舊的選取索引立即失效
+  battle.pendingDeal = true;   // 讓 renderBattle 播放發牌動畫
+  for (let i = 0; i < n; i++) {
+    if (battle.drawPile.length === 0) {
+      if (battle.discardPile.length === 0) break;   // 牌全在手上
+      battle.drawPile = shuffle(battle.discardPile);
+      battle.discardPile = [];
+    }
+    const card = battle.drawPile.pop();
+    if (card.type === "number") {
+      card.value = rollCardValue(card);  // 抽到時重擲（幸運雙數骰只擲偶數）
+      // 過載的冷卻：下一次抽到時數值減半（血怒魔導砲免疫；過載保險絲聖物直接吸收）
+      if (battle.chilledUids && !(typeof hasRelic === "function" && hasRelic("fuse")) &&
+          battle.chilledUids.has(card.uid) && card.dice !== "blood_cannon") {
+        card.value = Math.max(1, Math.ceil(card.value / 2));
+        battle.chilledUids.delete(card.uid);
+      } else if (card.dice === "blood_cannon" && battle.chilledUids) {
+        battle.chilledUids.delete(card.uid);
+      }
+    }
+    battle.hand.push(card);
+  }
+}
+
+/* ============================================================
+ * 【物品卡：獨立於抽牌】（v1.4.6）
+ *   白色物品卡不進抽牌堆、也不佔抽牌名額：每回合開始把玩家牌組裡
+ *   所有 func 卡複製一份直接放進手牌，所以每回合都能拿到全部物品卡。
+ *   用掉的卡片只消失「這一回合」，下一回合照樣重新發回手上；
+ *   若被戰地熔合當材料吃掉（run.deck 已移除）才永久消失。
+ * ============================================================ */
+function refreshItemHand() {
+  if (!battle.hand || !run.deck) return;
+  for (const def of run.deck) {
+    if (!def || def.type !== "func") continue;
+    if (battle.hand.some(h => h.uid === def.uid)) continue;   // 本回合已經在手上
+    const copy = { ...def };
+    delete copy.consumed;
+    delete copy.anchor;
+    battle.hand.push(copy);
+  }
+}
+
+function newBoard() {
+  return Array.from({ length: CONFIG.gridSize }, () => Array(CONFIG.gridSize).fill(null));
+}
+
+// 目前的手牌上限：基礎 handSize，每完成一輪（打贏 BOSS）+1，無上限
+// 永久被動「手牌上限」每買一次再 +1
+function currentHandSize() {
+  return CONFIG.handSize + Math.max(0, (run.cycle || 1) - 1) +
+    ((run.passives && run.passives.hand) || 0);
+}
+
+function startBattle(nodeType) {
+  sfx.play("start");   // 進場開場音
+  const cfg = scaledMonsterConfig(nodeType, run.cycle || 1);
+  // 依節點類型抽怪物種類，套用血量倍率
+  const pool = MONSTER_POOLS[nodeType] || MONSTER_POOLS.normal;
+  battle.monsterType = pool[rand(pool.length)];
+  const mdef = MONSTER_TYPES[battle.monsterType];
+  const maxHp = Math.round(cfg.hp * (mdef.hpMul || 1));
+  // 雙特性：主特性跟隨種類；第 3 輪起隨機附加第二特性（全怪物適用，難度來自機制而非純數值）
+  battle.monsterExtraTrait = null;
+  if ((run.cycle || 1) >= 3) {
+    const extras = ["frost", "curse", "poison", "void", "warden", "swarm", "gargoyle"]
+      .filter(t => t !== mdef.trait);
+    battle.monsterExtraTrait = extras[rand(extras.length)];
+  }
+  // 「不屈」每場重置：行動值歸零後可打完該回合，但同場第二次歸零直接失敗
+  battle.lastStandUsed = false;
+  battle.lastStand = false;
+  // 行動值跨場保留（戰後依擊殺數恢復，見 battleVictory；治療道具／生命之泉等效果卡也能補）
+  updateHud();
+  document.getElementById("confirm-btn").disabled = false;
+  battle.active = true;
+  battle.nodeType = nodeType;
+  battle.monsterConfig = cfg;
+  battle.monsterMaxHp = maxHp;
+  battle.monsterHp = maxHp;
+  battle.frozenCells = new Set();
+  battle.placedThisRound = 0;
+  battle.placedThisRoundUids = new Set();
+  battle.board = newBoard();
+  battle.hand = [];
+  battle.discardPile = [];
+  // v1.4.6：物品卡不進抽牌堆（由 refreshItemHand 每回合直接發到手上，獨立於抽牌）
+  battle.drawPile = shuffle(run.deck.filter(c => c.type !== "func").map(c => ({ ...c })));
+  battle.roundPierceMult = 1;
+  battle.roundItemDouble = false;
+  battle.roundBlock = false;
+  battle.roundLifesteal = false;
+  battle.roundExpose = false;
+  // 護盾跨戰鬥繼承：保留上一場剩下的護盾，再加上永久被動的開場護盾
+  battle.shield = (battle.shield || 0) +
+    (run.passives && run.passives.shield ? run.passives.shield * 5 : 0);
+  // 永久被動「開局護盾」：護盾光環與開場提示
+  if (battle.shield > 0) {
+    addShieldAura();
+    log(`🛡️ 永久被動：開場護盾 ${battle.shield}`);
+  }
+  battle.warpActive = false;     // 空間摺疊：本回合所有機制卡全場判定
+  battle.warpAdd = 0;
+  battle.chilledUids = new Set(); // 過載冷卻中的數字卡
+  battle.roundBerserkStack = false; // 狂暴堆疊：該回合怪物攻擊 +50%（每回合重置）
+  battle.fieldMergeUsed = false;    // 戰地熔合：盤面上每組相鄰配方都會合成（每次結算重設）
+  battle.pendingMergeFx = null;     // 上一場沒播完的熔合演出不帶進新戰鬥
+  if (typeof announcedFusionPairs !== "undefined") announcedFusionPairs = new Set();   // 熔合預告：每場重置
+  battle.twinSpawnsThisRound = 0;   // 雙子骰複製：每回合限 1 張
+  battle.kaleidoSpawnsThisRound = 0; // 萬花筒複製：每回合限 1 張
+  battle.relicAdrenalineUsed = false; // 腎上腺素注射器：每回合限抽 1 張緊急牌
+  battle.chaosDrawPending = 0;       // 不穩定骰補償：上回合落空的奇數 → 本回合多抽
+  battle.selectedHandIndex = -1;
+  clearRoundMarks();             // 清掉上一場留下的破防標記
+  clearMonsterDeathMarks();      // 清掉上一場的擊破演出（怪物復活）
+  removeShieldAura();
+  battle.round = 0;
+  battle.animating = false;
+  setResolving(false);   // v1.4.3：防禦重置——上一場若在結算鎖中異常中斷，開新場不帶鎖
+  battle.phase = "PLANNING";                     // 新戰鬥一律從出牌狀態開始
+  battle.animGen = (battle.animGen || 0) + 1;   // 動畫世代：上一場殘留的結算計時器到此全部失效
+  battle.gameOver = false;
+  battle.damageShown = 0;
+  battle.damageNote = "等待攻擊";
+  buildMonsterFormation(cfg);
+  drawCards(currentHandSize());
+  refreshItemHand();   // 物品卡獨立於抽牌：開場就把牌組裡所有物品卡發到手上
+  document.getElementById("log").innerHTML = "";
+  const itemCount = battle.hand.filter(c => c.type === "func").length;
+  log(`⚔️ 戰鬥開始！（${NODE_NAMES[nodeType === "normal" ? "battle" : nodeType]}）手牌上限 ${currentHandSize()}` +
+    (itemCount ? `＋${itemCount} 張物品卡（每回合獨立發給）` : ""));
+  log(`👹 ${mdef.name}：${mdef.desc}`);
+  // 「下回合攻擊 N」不再重複寫進日誌：bv-top 意圖列與怪物縮圖條已常駐顯示（v1.3.5 去冗余）
+  applyMonsterRoundStart();   // 怪物回合開始機制（毒／冰凍／詛咒／虛空）
+  relicsOnTurnStart();        // 局內聖物：回合開始鉤子（破冰重錘在凍結後敲冰）
+  showScreen("battle");
+  // 進戰鬥預設看觀戰鏡頭（教學時直接開出牌鏡頭，手牌才看得到）
+  setBattleView((typeof tutorial !== "undefined" && tutorial.active) ? "play" : "stage", { silent: true });
+  renderBattle();
+  showRoundBanner(1);   // 回合彈窗：第一回合
+}
+
+// 目前怪物的機制 key（"none" 表示沒有特殊機制）
+function monsterTrait() {
+  const def = MONSTER_TYPES[battle.monsterType];
+  return def ? def.trait : "none";
+}
+
+// 怪物是否帶有某特性（雙特性：主特性跟隨種類，副特性存 battle.monsterExtraTrait）
+function hasMonsterTrait(t) {
+  if (monsterTrait() === t) return true;
+  return battle.monsterExtraTrait === t;
+}
+
+// 本回合最多可放置的張數（0 = 沒有限制；時鐘守衛特性適用——含雙特性的副特性）
+function monsterCardLimit() {
+  return hasMonsterTrait("warden") ? 3 : 0;
+}
+
+function updateBattleBars() {
+  const mPct = battle.monsterMaxHp > 0 ? (battle.monsterHp / battle.monsterMaxHp) * 100 : 0;
+  // 行動值無上限：血條以 CONFIG.playerMaxAct 當滿格刻度（超過就滿格），數字照實際顯示
+  const pPct = Math.min(100, (run.act / (CONFIG.playerMaxAct || 50)) * 100);
+  document.getElementById("monster-hp").style.width = mPct + "%";
+  document.getElementById("player-hp").style.height = pPct + "%";   // 直式水量條：水位＝行動值比例
+  // 玩家行動值偏低（<=30%）：行動值條紅色脈衝警告（歸零也亮：最後一擊狀態）
+  const pBar = document.getElementById("player-hp");
+  if (pBar && pBar.classList) pBar.classList.toggle("low", pPct <= 30);
+  // 延遲殘影血條：主條瞬間下降，殘影 0.3 秒後才跟上
+  const ghostM = document.getElementById("monster-hp-ghost");
+  if (ghostM) ghostM.style.width = mPct + "%";
+  const ghostP = document.getElementById("player-hp-ghost");
+  if (ghostP) ghostP.style.height = pPct + "%";
+  document.getElementById("monster-hp-label").textContent =
+    `👹 ${battle.monsterHp} / ${battle.monsterMaxHp}`;
+  document.getElementById("monster-hp-text").textContent =
+    battle.monsterIntent
+      ? `下回合：${battle.monsterIntent.name} ${battle.monsterIntent.value}`
+      : "";
+  // 意圖高危警示：怪物下回合攻擊 ≥ 剩餘行動值（會被打到歸零）→ 亮紅脈衝
+  const intentEl = document.getElementById("monster-hp-text");
+  if (intentEl && intentEl.classList) {
+    const deadly = !!battle.monsterIntent &&
+      battle.monsterIntent.value >= run.act && run.act > 0;
+    intentEl.classList.toggle("intent-danger", deadly);
+  }
+  // 不屈發動中：行動值條紅光脈衝，頭像數字前亮 🔥
+  const pWrap = document.getElementById("player-hp-wrap");
+  if (pWrap && pWrap.classList) pWrap.classList.toggle("last-stand", !!battle.lastStand);
+  document.getElementById("player-hp-label").textContent =
+    (battle.lastStand ? "🔥 " : "🧙 ") + `${run.act}`;
+  document.getElementById("player-hp-text").textContent =
+    `第 ${battle.round + 1} 回合` + (battle.shield > 0 ? `　🛡️ ${battle.shield}` : "");
+  updateMonsterMood();
+}
+
+/* ============================================================
+ * 【怪物／玩家表情與危險提示】
+ * ============================================================ */
+function setMoodMark(avatar, emoji) {
+  if (!avatar) return;
+  let mark = null;
+  if (avatar.children) {
+    mark = [...avatar.children].find(c => c && c.className === "mood-mark") || null;
+  }
+  if (!emoji) {
+    if (mark && mark.remove) mark.remove();
+    return;
+  }
+  if (!mark) {
+    mark = document.createElement("span");
+    mark.className = "mood-mark";
+    if (avatar.appendChild) avatar.appendChild(mark);
+  }
+  mark.textContent = emoji;
+}
+
+function updateMonsterMood() {
+  const mAv = document.getElementById("monster-avatar");
+  const mPct = battle.monsterMaxHp > 0 ? battle.monsterHp / battle.monsterMaxHp : 1;
+  const mHurt = mPct > 0 && mPct <= 0.3;
+  if (mAv && mAv.classList) mAv.classList.toggle("dying", mHurt);
+  setMoodMark(mAv, mHurt ? "💢" : "");
+
+  const pAv = document.getElementById("player-avatar");
+  if (pAv && pAv.classList) pAv.classList.toggle("dying", run.act <= (CONFIG.playerMaxAct || 50) * 0.3);   // 歸零也套用：最後一擊狀態
+
+  // 下一擊超過玩家目前行動值一半 → 陣型紅色脈衝警告
+  const mBoard = document.getElementById("monster-board");
+  const danger = battle.monsterDmg > 0 && battle.monsterDmg * 2 >= run.act;
+  if (mBoard && mBoard.classList) mBoard.classList.toggle("danger-pulse", danger);
+}
+
+function renderMonsterBoard() {
+  const el = document.getElementById("monster-board");
+  el.innerHTML = "";
+  for (let r = 0; r < CONFIG.monsterGridSize; r++) {
+    for (let c = 0; c < CONFIG.monsterGridSize; c++) {
+      const card = battle.monsterBoard[r] && battle.monsterBoard[r][c];
+      const cell = document.createElement("div");
+      cell.className = "mcell" + (card ? " filled" : "") +
+        (card && card.type === "mech" ? " mech-card" : "");
+      if (card) {
+        if (card.type === "number") cell.textContent = card.value;
+        else cell.innerHTML = pxSvg(MECHANISMS[card.mech].icon);
+        cell.setAttribute("data-desc", cardDesc(card));   // 懸浮顯示特性
+      }
+      el.appendChild(cell);
+    }
+  }
+}
+
+/* ============================================================
+ * 【多格強力卡：形狀、限制、放置】
+ * ============================================================ */
+// 卡的佔格尺寸（單格卡 = 1×1）
+function cardShape(card) {
+  const def = card && card.type === "mech" ? MECHANISMS[card.mech] : null;
+  return { w: (def && def.w) || 1, h: (def && def.h) || 1 };
+}
+
+// 以 (r, c) 為左上角展開佔用的座標
+function shapeCells(card, r, c) {
+  const { w, h } = cardShape(card);
+  const out = [];
+  for (let dr = 0; dr < h; dr++) for (let dc = 0; dc < w; dc++) out.push({ r: r + dr, c: c + dc });
+  return out;
+}
+
+// 這張卡在棋盤上實際佔用的所有格（以 uid 比對）
+function footprintOf(board, card) {
+  const out = [];
+  for (let r = 0; r < board.length; r++) {
+    for (let c = 0; c < board.length; c++) {
+      const cell = board[r][c];
+      if (!cell || !card) continue;
+      // 多格卡的多個格子指向同一個物件；怪物卡沒有 uid，用身分比對
+      if (cell === card || (cell.uid != null && cell.uid === card.uid)) out.push({ r, c });
+    }
+  }
+  return out;
+}
+
+// 佔用格旁邊（含斜角）是否有數字卡
+function adjacentNumberExists(card, r, c) {
+  const cells = shapeCells(card, r, c);
+  for (let rr = 0; rr < CONFIG.gridSize; rr++) {
+    for (let cc = 0; cc < CONFIG.gridSize; cc++) {
+      const cell = battle.board[rr][cc];
+      if (!cell || cell.type !== "number") continue;
+      if (cells.some(p => Math.abs(p.r - rr) <= 1 && Math.abs(p.c - cc) <= 1)) return true;
+    }
+  }
+  return false;
+}
+
+// 棋盤上是否已放著同一種「每場限 1 次」的卡
+function sameOnceMechOnBoard(card) {
+  for (let r = 0; r < CONFIG.gridSize; r++) {
+    for (let c = 0; c < CONFIG.gridSize; c++) {
+      const cell = battle.board[r][c];
+      if (cell && cell.type === "mech" && cell.mech === card.mech) return true;
+    }
+  }
+  return false;
+}
+
+// 檢查能不能放（回傳 { ok, msg }）
+function canPlaceAt(card, r, c) {
+  if (!card) return { ok: false, msg: "沒有選擇卡牌" };
+  const { w, h } = cardShape(card);
+  if (r < 0 || c < 0 || r + h > CONFIG.gridSize || c + w > CONFIG.gridSize) {
+    return { ok: false, msg: `「${cardName(card)}」需要 ${w}×${h} 格，這裡放不下` };
+  }
+  // 時鐘守衛：每回合最多放 N 張（上限由怪物資料的 cardLimit 決定）
+  const cardLimit = monsterCardLimit();
+  if (cardLimit && battle.placedThisRound >= cardLimit) {
+    return { ok: false, msg: `時鐘守衛：本回合最多只能放 ${cardLimit} 張卡` };
+  }
+  for (const p of shapeCells(card, r, c)) {
+    if (battle.board[p.r][p.c]) {
+      return { ok: false, msg: `${w}×${h} 的卡需要空出 ${w * h} 格，這裡有卡` };
+    }
+    if (battle.frozenCells && battle.frozenCells.has(p.r + "," + p.c)) {
+      return { ok: false, msg: "這個格子被冰霜法師凍結了，本回合不能放卡" };
+    }
+  }
+  const def = card.type === "mech" ? MECHANISMS[card.mech] : null;
+  const req = (def && def.req) || {};
+  if (req.oncePerBattle && sameOnceMechOnBoard(card)) {
+    return { ok: false, msg: `「${def.name}」每場戰鬥只能放 1 次` };
+  }
+  if (req.adjacentNumber && !adjacentNumberExists(card, r, c)) {
+    return { ok: false, msg: `「${def.name}」必須緊貼（含斜角）一張數字卡` };
+  }
+  if (req.cost && run.act <= req.cost) {
+    return { ok: false, msg: `「${def.name}」要付出 ${req.cost} 行動值，行動值不足` };
+  }
+  // 吞噬者防呆：正下方的數字卡太大吃不下（保護主力核彈不被手滑餵掉）
+  if (req.devourMax) {
+    const below = r + h < CONFIG.gridSize ? battle.board[r + h][c] : null;
+    if (below && below.type === "number" && (below.value || 0) > req.devourMax) {
+      return { ok: false, msg: `「${def.name}」吃不下 ${below.value} 點的卡（上限 ${req.devourMax}）` };
+    }
+  }
+  // 只能放在最左或最右的行
+  if (req.edgeCol && !(c === 0 || c + w === CONFIG.gridSize)) {
+    return { ok: false, msg: `「${def.name}」只能放在最左或最右行` };
+  }
+  // 只能放在四個角落（角岩王座）
+  if (req.corner) {
+    const cornerOk = (r === 0 || r + h === CONFIG.gridSize) && (c === 0 || c + w === CONFIG.gridSize);
+    if (!cornerOk) return { ok: false, msg: `「${def.name}」只能放在四個角落` };
+  }
+  // 左右兩側都必須有數字卡
+  if (req.bothSides) {
+    const leftCard = c > 0 ? battle.board[r][c - 1] : null;
+    const rightCard = c + w < CONFIG.gridSize ? battle.board[r][c + w] : null;
+    if (!leftCard || leftCard.type !== "number" || !rightCard || rightCard.type !== "number") {
+      return { ok: false, msg: `「${def.name}」左右兩側都要有數字卡` };
+    }
+  }
+  return { ok: true };
+}
+
+// 實際放置（限制請先用 canPlaceAt 檢查）
+function placeCardAt(card, r, c) {
+  if (battle.phase === "SETTLING") return;   // 結算中：棋盤歸結算管線所有，拒絕落子
+  shapeCells(card, r, c).forEach(p => { battle.board[p.r][p.c] = card; });
+  card.anchor = { r, c };
+  battle.placedThisRound = (battle.placedThisRound || 0) + 1;
+  if (card.uid != null) {
+    if (!battle.placedThisRoundUids) battle.placedThisRoundUids = new Set();
+    battle.placedThisRoundUids.add(card.uid);   // 時鐘守衛：這張卡是本回合放的
+  }
+  const def = card.type === "mech" ? MECHANISMS[card.mech] : null;
+  const req = (def && def.req) || {};
+  if (req.cost) {
+    const before = run.act;
+    run.act = Math.max(1, run.act - req.cost);
+    updateHud();
+    updateBattleBars();
+    floatNumber("player-avatar", "-" + (before - run.act), "hit");
+    log(`🩸 ${def.name}：付出 ${before - run.act} 行動值`);
+  }
+  // 特殊骰的被動：鏡像（複製正上方數值）、雙子（複製一張到手牌）
+  if (card.type === "number" && card.dice === "mirror") {
+    const up = r > 0 ? battle.board[r - 1][c] : null;
+    const src = up && up.type === "number" ? up.value : 1;
+    card.value = Math.round(src) + (DICE_TRAITS.mirror.addPerLevel || 2) * (card.level || 0);
+    log(`🪞 鏡像骰：複製正上方的 ${src} → ${card.value}`);
+  }
+  if (card.type === "number" && card.dice === "omni_mirror") {
+    // 全向鏡像：複製上下左右 4 格中最高數字卡的數值
+    let best = null;
+    for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const rr = r + dr, cc = c + dc;
+      if (rr < 0 || cc < 0 || rr >= CONFIG.gridSize || cc >= CONFIG.gridSize) continue;
+      const el = battle.board[rr][cc];
+      if (el && el.type === "number") best = Math.max(best == null ? -Infinity : best, el.value || 0);
+    }
+    card.value = Math.round(best == null ? 1 : best) + (DICE_TRAITS.omni_mirror.addPerLevel || 2) * (card.level || 0);
+    log(`🪞 全向鏡像骰：複製周圍最高 ${best == null ? 1 : best} → ${card.value}`);
+  }
+  if (card.type === "number" && card.dice === "dimension_mirror") {
+    // 次元魔鏡：複製全棋盤（含怪物陣型）最高數字卡
+    let best = null;
+    const scan = (bd) => {
+      if (!bd) return;
+      for (const row of bd) for (const el of row) {
+        if (el && el.type === "number") best = Math.max(best == null ? -Infinity : best, el.value || 0);
+      }
+    };
+    scan(battle.board);
+    scan(battle.monsterBoard);
+    card.value = Math.round(best == null ? 1 : best) + (DICE_TRAITS.dimension_mirror.addPerLevel || 5) * (card.level || 0);
+    log(`🪞 次元魔鏡：複製全場最高 ${best == null ? 1 : best} → ${card.value}`);
+  }
+  if (card.type === "number" && card.dice === "blood_cannon") {
+    // 血怒魔導砲：放置扣 5 行動值，本卡點數 ×2
+    const before = run.act;
+    run.act = Math.max(1, run.act - 5);
+    card.value = Math.round((card.value || 0) * 2);
+    updateHud();
+    updateBattleBars();
+    floatNumber("player-avatar", "-" + (before - run.act), "hit");
+    log(`🩸 血怒魔導砲：付出 ${before - run.act} 行動值，點數 ×2 → ${card.value}`);
+  }
+  if (card.type === "number" && card.dice === "kaleido") {
+    // 萬花筒：複製手牌中點數最高卡的臨時複製品（每回合限生 1 張，防連鎖無限複製）
+    if ((battle.kaleidoSpawnsThisRound || 0) >= 1) {
+      log("🎆 萬花筒骰：本回合的複製次數已用完");
+    } else if (battle.hand.length < currentHandSize()) {
+      let bestCard = null;
+      battle.hand.forEach(hc => {
+        if (hc.type === "number" && (!bestCard || (hc.value || 0) > (bestCard.value || 0))) bestCard = hc;
+      });
+      if (bestCard) {
+        battle.hand.push({ ...bestCard, uid: uidSeq++, temp: true });
+        battle.kaleidoSpawnsThisRound = 1;
+        log(`🎆 萬花筒骰：複製手牌最高點數卡（${bestCard.value}）的臨時複製品（每回合限 1 張）`);
+      }
+    }
+  }
+  // 雙子骰：複製一張同值臨時卡到手牌（每回合限生 1 張——
+  // 複製品也帶雙子特性，不限次的話會「放複製品→再複製」無限循環）
+  if (card.type === "number" && card.dice === "twin") {
+    if ((battle.twinSpawnsThisRound || 0) >= 1) {
+      log("👯 雙子骰：本回合的複製次數已用完");
+    } else if (battle.hand.length < currentHandSize()) {
+      battle.hand.push({ ...card, uid: uidSeq++, temp: true });
+      battle.twinSpawnsThisRound = 1;
+      log("👯 雙子骰：複製一張同值臨時卡到手牌（每回合限 1 張）");
+    }
+  }
+  // 過載蓄力骰（primed）：打出即引爆——數值 ×3，並成為引爆波的波源
+  if (card.type === "number" && card.dice === "charge" && card.primed) {
+    card.value = Math.round((card.value || 0) * 3);
+    log(`💥 過載蓄力骰引爆：數值 ×3 → ${card.value}`);
+    shockwave(cellEl(r, c), "berserk", 220);
+  }
+  sfx.play("place");
+  // v1.4.x 熔合預告：放卡後掃描相鄰組合，確認攻擊會自動合成的先講一聲
+  if (typeof previewFieldMerge === "function") previewFieldMerge();
+}
+
+// 抽牌／重擲時決定數字卡的數值（幸運雙數骰只擲偶數）
+function rollCardValue(card) {
+  if (card.dice === "lucky_even") {
+    const lo = Math.max(2, Math.ceil((card.min || 2) / 2) * 2);
+    const hi = Math.max(lo, Math.floor((card.max || 12) / 2) * 2);
+    const evens = [];
+    for (let v = lo; v <= hi; v += 2) evens.push(v);
+    return evens.length ? evens[rand(evens.length)] : lo;
+  }
+  return randBetween(card.min, card.max);
+}
+
+// 清掉某格上的卡（多格卡會整張一起移除）
+function clearCardAt(r, c) {
+  const card = battle.board[r][c];
+  if (!card) return null;
+  footprintOf(battle.board, card).forEach(p => { battle.board[p.r][p.c] = null; });
+  card.anchor = null;
+  // 時鐘守衛：這張卡是本回合放的 → 收回手牌要退還放置次數，玩家才能重新打出
+  // （前回合放的卡不退，否則撿舊卡重放可以無限刷新每回合上限）
+  if (card.uid != null && battle.placedThisRoundUids && battle.placedThisRoundUids.delete(card.uid)) {
+    battle.placedThisRound = Math.max(0, (battle.placedThisRound || 0) - 1);
+  }
+  return card;
+}
+
+/* ============================================================
+ * 【戰鬥：玩家操作】
+ * ============================================================ */
+function selectHandCard(i) {
+  // 手牌可能在渲染後被抽牌／融合／回手改動 → 索引失效時直接清空選取，
+  // 絕不能「將錯就錯」選到另一張卡（否則下一次點棋盤會放下玩家沒選的卡）
+  if (!(i >= 0 && i < battle.hand.length)) {
+    battle.selectedHandIndex = -1;
+    renderBattle();
+    return;
+  }
+  battle.selectedHandIndex = (battle.selectedHandIndex === i) ? -1 : i;
+  renderBattle();
+  tutorialEvent("select", battle.hand[battle.selectedHandIndex]);
+}
+
+function placeOnCell(r, c) {
+  if (battle.animating) return;
+  const card = battle.hand[battle.selectedHandIndex];
+  if (battle.selectedHandIndex < 0 || !card) {
+    battle.selectedHandIndex = -1;
+    log("請先點選手牌，再點空格放置。");
+    renderBattle();
+    return;
+  }
+  const chk = canPlaceAt(card, r, c);
+  if (!chk.ok) {
+    log(chk.msg);
+    errorShake(cellEl(r, c));   // 非法位置：格子紅閃抖動
+    return;
+  }
+  const handIdx = battle.hand.indexOf(card);
+  battle.hand.splice(handIdx, 1);
+  battle.selectedHandIndex = -1;
+  if (placeCardAt(card, r, c) === false) {
+    battle.hand.splice(handIdx, 0, card);   // 結算鎖擋下：卡片原封不動退回手牌
+    renderBattle();
+    return;
+  }
+  renderBattle();
+  popCell(r, c);
+  tutorialEvent("place", card);
+}
+
+function removeFromCell(r, c) {
+  if (battle.animating) return;
+  const card = clearCardAt(r, c);
+  if (!card) return;
+  battle.hand.push(card);
+  battle.selectedHandIndex = battle.hand.length - 1;
+  renderBattle();
+}
+
+function onDropCell(r, c, src) {
+  if (!src || battle.animating) return;
+  if (src.from === "hand") {
+    // 以「被拖的那張卡」為準：DOM 上的 index 可能在拖曳途中因抽牌／融合／回手而位移，
+    // 用舊 index 取牌會放下玩家根本沒選的另一張卡
+    const card = (src.card && battle.hand.indexOf(src.card) >= 0)
+      ? src.card
+      : battle.hand[src.index];
+    if (!card) { log("找不到這張手牌，請重新拖曳。"); return; }
+    const chk = canPlaceAt(card, r, c);
+    if (!chk.ok) {
+      log(chk.msg);
+      errorShake(cellEl(r, c));
+      return;
+    }
+    const handIdx = battle.hand.indexOf(card);
+    battle.hand.splice(handIdx, 1);
+    battle.selectedHandIndex = -1;
+    if (placeCardAt(card, r, c) === false) {
+      battle.hand.splice(handIdx, 0, card);   // 結算鎖擋下：卡片原封不動退回手牌
+      renderBattle();
+      return;
+    }
+    renderBattle();
+    popCell(r, c);
+    tutorialEvent("place", card);
+  } else {
+    const { r: sr, c: sc } = src;
+    if (sr === r && sc === c) return;
+    const moving = battle.board[sr][sc];
+    const target = battle.board[r][c];
+    if (!moving) return;
+    // 多格卡不做交換（形狀會重疊），請先拖回手牌
+    const ms = cardShape(moving);
+    const ts = target ? cardShape(target) : { w: 1, h: 1 };
+    if (ms.w > 1 || ms.h > 1 || ts.w > 1 || ts.h > 1) {
+      log("多格卡不能交換位置，請先拖回手牌再放置。");
+      errorShake(cellEl(r, c));
+      return;
+    }
+    battle.board[r][c] = moving;
+    battle.board[sr][sc] = target;
+    battle.board[r][c].anchor = { r, c };
+    if (target) battle.board[sr][sc].anchor = { r: sr, c: sc };
+    renderBattle();
+  }
+}
+
+function onDropHand(src) {
+  if (!src || src.from !== "board") return;
+  const card = clearCardAt(src.r, src.c);
+  if (card) {
+    battle.hand.push(card);
+    renderBattle();
+  }
+}

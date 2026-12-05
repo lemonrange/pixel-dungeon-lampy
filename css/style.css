@@ -1,0 +1,4998 @@
+/* ============================================================
+ * 16-BIT 復古像素風樣式表
+ * 規格：無圓角、無模糊、硬邊陰影（階梯漸層框／Bevel）、像素字體、
+ *       分段式血條、地下城背景 + CRT 掃描線
+ * ============================================================ */
+
+:root {
+  /* v1.3.6：文字比例由「選項 → 字體大小」控制。js/options.js 只負責把
+   * <html data-font-size="sm|md|lg"> 寫到根元素，--font-scale 的數值
+   * 由下方的 html[data-font-size="…"] 屬性表（1 / 1.08 / 1.16）提供；
+   * 這裡放預設值，讓 CSS 在 JS 還沒跑之前也不會壞掉。 */
+  --font-scale: 1;
+  /* ===== 主色（淺色主題）：深藍 #0b4375 / 紅 #d6253d / 白 #ffffff ===== */
+  --blue-deepest: #ffffff;
+  --blue-deep: #dfe9f4;
+  --blue-mid: #eef4fb;
+  --blue: #0b4375;
+  --blue-raised: #ffffff;
+  --blue-line: #b9cfe4;
+  --red: #d6253d;
+  --red-light: #e0364f;
+  --red-dark: #a1142a;
+  --white: #ffffff;
+
+  /* ===== 既有變數（沿用名字，值改成淺色配置） ===== */
+  --ink: #0b4375;          /* 輪廓／框線 */
+  --ink-soft: #a9c6e2;     /* 硬陰影 */
+  --bone: #0b4375;         /* 主要文字 */
+  --gold: #d6253d;         /* 強調色（紅） */
+  --gold-light: #e0364f;
+  --gold-dark: #8e1626;
+  --sky: #2f88c4;
+  --blood: #d6253d;
+  --blood-dark: #a1142a;
+  --moss: #2f88c4;         /* 玩家血條（藍） */
+  --moss-dark: #2a5c8a;
+  --stone: #ffffff;        /* 格子／面板底 */
+  --stone-light: #ffffff;  /* 內陰影上緣 */
+  --stone-dark: #dfe9f4;   /* 內陰影下緣 */
+  --bg-deep: #e6effa;      /* 頁面底色 */
+  --bg-mid: #f7fbff;
+  --mech: #d6253d;         /* 機制卡：紅 */
+  --mech-light: #e0364f;
+  --mech-dark: #a1142a;
+  --green: #2f9e44;        /* 綠色特殊卡：戰後商店獨家 */
+  --green-light: #51cf66;
+  --green-dark: #237032;
+  --func: #ffffff;         /* 功能卡：白底深藍字 */
+  --func-light: #ffffff;
+  --func-dark: #8fb6d6;
+}
+
+/* v1.4.1 字體大小三段基準：與 js/options.js 的 FONT_TEXT_FACTORS 完全一致
+ * （sm 1 / md 1.08 / lg 1.16）。options.js 會把 data-font-size 屬性寫到 <html>；
+ * 這裡同步定義屬性對應值——CSS 不依賴 JS 的行內變數也能拿到正確比例。 */
+html[data-font-size="sm"] { --font-scale: 1; }
+html[data-font-size="md"] { --font-scale: 1.08; }
+html[data-font-size="lg"] { --font-scale: 1.16; }
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  border-radius: 0 !important;   /* 全域直角 */
+}
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--bone);
+  font-family: "DotGothic16", "Press Start 2P", "Cubic 11", "MS Gothic", monospace;
+  font-size: 14px;
+  line-height: 1.45;
+  padding: 8px;
+    /* 像素字體：關閉平滑、保持銳利 */
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+  font-smooth: never;
+  image-rendering: pixelated;
+  background-color: var(--bg-deep);
+  /* v1.7.21：舊的 16px 細網格會透過 #bg-lift 的 .85 淡化層露出（看起來像殘留底圖），改為純漸層 */
+  background-image: linear-gradient(180deg, var(--bg-mid), var(--bg-deep));
+}
+
+  /* CRT 掃描線（不影響操作） */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 500;
+  background: repeating-linear-gradient(0deg, rgba(11,67,117,.06) 0 1px, transparent 1px 3px);
+}
+
+svg, img, canvas { image-rendering: pixelated; shape-rendering: crispEdges; }
+
+#app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* 固定設計寬度：內容變動（手牌換行、文字長短）不再改變整體比例 */
+  width: 1000px;
+  /* 固定最小設計高度：換畫面時縮放比例一致，不會忽大忽小 */
+  min-height: 640px;
+  transform-origin: top center;
+}
+
+h1 {
+  font-size: 16px;
+  letter-spacing: 2px;
+  /* v1.3.6：頂部標題列壓縮（原本 2px/8px），把垂直空間讓給棋盤與手牌 */
+  margin: 0 0 4px;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+h2 {
+  font-size: 15px;
+  letter-spacing: 1px;
+  margin: 8px 0;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+.screen {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  flex: 1 1 auto;
+}
+.screen.active { display: flex; }
+/* 內容較短的畫面在固定版面中垂直置中，避免下方留一大片空白 */
+#screen-title, #screen-end, #screen-cycle, #screen-rest, #screen-reward {
+  justify-content: center;
+}
+
+  /* ===== 像素溶解轉場（方形） ===== */
+.fx-px-sq { background: var(--ink); }
+
+  /* ===== 按鈕 ===== */
+button {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  color: var(--white);
+  background: var(--gold);
+  border: 3px solid var(--ink);
+  padding: 8px 18px;
+  margin: 4px;
+  cursor: pointer;
+  box-shadow:
+    inset 3px 3px 0 var(--gold-light),
+    inset -3px -3px 0 var(--gold-dark),
+    4px 4px 0 var(--ink-soft);
+}
+button:hover { background: #ef4a5f; }
+button:active {
+    transform: translate(2px, 2px);   /* 按下位移 */
+  box-shadow:
+    inset 3px 3px 0 var(--gold-dark),
+    inset -3px -3px 0 var(--gold-light),
+    2px 2px 0 var(--ink-soft);
+}
+button:disabled {
+  background: #eef4fb;
+  color: #0b4375;
+  cursor: not-allowed;
+  box-shadow:
+    inset 3px 3px 0 #2f88c4,
+    inset -3px -3px 0 #b9cfe4,
+    4px 4px 0 var(--ink-soft);
+}
+
+/* ===== 疊在背景上的文字：一律白底像素面板（夜空下保持可讀） ===== */
+h1, h2, .hint, .log-title, .title-sub, .title-hint,
+.rest-ap, #end-detail, #cycle-detail, #screen-reward > p {
+  display: inline-block;
+  background: var(--stone);
+  border: 2px solid var(--ink);
+  padding: 2px 10px;
+  box-shadow: 2px 2px 0 var(--ink-soft);
+}
+
+.hint {
+  color: #3f6f9b;
+  font-size: 11px;
+  margin: 4px;
+  letter-spacing: .5px;
+}
+
+/* ===== HUD ===== */
+#hud {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--bone);
+  background: var(--stone);
+  border: 3px solid var(--ink);
+  padding: 6px 16px;
+  margin-bottom: 6px;   /* v1.3.6：8px → 6px，收緊棋盤上方間距 */
+  box-shadow:
+    inset 2px 2px 0 var(--stone-light),
+    inset -2px -2px 0 var(--stone-dark),
+    4px 4px 0 var(--ink-soft);
+}
+#hud .val { color: var(--red-dark); font-weight: bold; }
+
+/* ===== SFX toggle ===== */
+#sfx-btn {
+  margin-left: auto;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 4px 8px;
+  cursor: pointer;
+  color: var(--bone);
+  background: var(--stone-light, var(--stone));
+  border: 2px solid var(--ink);
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255, 0.18),
+    inset -2px -2px 0 rgba(11,67,117,.12);
+}
+#sfx-btn:hover { color: var(--gold); }
+#sfx-btn.muted { opacity: 0.5; }
+
+  /* ===== 像素圖示 ===== */
+.px-icon {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+}
+.cell .px-icon { width: 34px; height: 34px; }
+.card .px-icon { width: 30px; height: 30px; }
+.mcell .px-icon { width: 20px; height: 20px; }
+.node .px-icon { width: 36px; height: 36px; }
+.avatar .px-icon { width: 42px; height: 42px; }
+.shop-item .px-icon { width: 30px; height: 30px; }
+
+  /* ===== 地圖 ===== */
+#map { position: relative; width: 470px; height: 440px; margin: 2px auto 0; }
+
+  /* 地圖文字：字體放大（原本 15px/8px 縮放太小） */
+#screen-map h2 { font-size: 24px; letter-spacing: 4px; margin: 4px 0 6px; }
+#screen-map .hint {
+  font-size: 15px;
+  letter-spacing: 2px;
+  word-spacing: 8px;
+  color: #2a5c8a;
+}
+
+.node {
+  position: absolute;
+  width: 66px;
+  height: 66px;
+  margin: -33px 0 0 -33px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--stone);
+  border: 3px solid #b9cfe4;
+  cursor: not-allowed;
+  box-shadow:
+    inset 2px 2px 0 var(--stone-light),
+    inset -2px -2px 0 var(--stone-dark),
+    3px 3px 0 var(--ink-soft);
+  transform-style: preserve-3d;
+  will-change: transform, box-shadow;
+}
+.node-front,
+.node-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  backface-visibility: hidden;
+}
+.node-front {
+  transform-style: preserve-3d;
+  transform: translateZ(1px);
+}
+.node-back {
+  gap: 4px;
+  background: #d6253d;
+  color: #fff;
+  font-size: 11px;
+  font-weight: bold;
+  border: 3px solid var(--gold);
+  transform: rotateY(180deg) translateZ(2px);
+}
+.node .nlabel {
+  font-size: 11px;
+  color: var(--bone);
+  margin-top: 1px;
+  letter-spacing: .5px;
+}
+.node.reachable {
+  border-color: var(--gold);
+  cursor: pointer;
+  animation: nodePulse 1.6s ease-in-out infinite;
+}
+.node.launching {
+  z-index: 20;
+  pointer-events: none;
+  animation: nodeFlipLock 500ms cubic-bezier(.22, 1, .36, 1) forwards;
+}
+@keyframes nodeFlipLock {
+  0% { transform: perspective(600px) rotateY(0) translateZ(12px) scale(1.04); }
+  35% { transform: perspective(600px) rotateY(-20deg) translateZ(-10px) scale(.95); }
+  72% {
+    transform: perspective(600px) rotateY(196deg) translateZ(36px) scale(1.1);
+    box-shadow: -8px 8px 0 #0b4375;
+  }
+  100% {
+    transform: perspective(600px) rotateY(180deg) translateZ(36px) scale(1.1);
+    box-shadow: -8px 8px 0 #0b4375;
+  }
+}
+.node.dimmed {
+  z-index: 1;
+  animation: none;
+  opacity: .5;
+  transform: translateZ(-16px) scale(.93);
+}
+.node.current { border-color: var(--sky); }
+
+.link {
+  position: absolute;
+  height: 3px;
+  background: #c7dbee;
+  transform-origin: 0 50%;
+}
+.link.active { background: var(--gold); }
+.link.flow {
+  background: none;
+  background-image: linear-gradient(90deg, var(--gold) 0 9px, transparent 9px 18px);
+  background-size: 18px 3px;
+  background-repeat: repeat-x;
+  animation: flowDash .6s ease-in-out infinite;
+}
+.link.launching {
+  z-index: 2;
+  background: #d6253d;
+  box-shadow: 0 0 0 2px rgba(11,67,117,.65);
+}
+.link.launching::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 28px;
+  height: 5px;
+  background: linear-gradient(90deg, transparent, #fff 42%, #d6253d 72%, transparent);
+  /* v1.7.24：第一道 500ms 衝過後，停留期間改成循環光束（後者接手 left／opacity） */
+  animation:
+    routeEnergyPulse 500ms cubic-bezier(.16, 1, .3, 1) forwards,
+    routeEnergyPulse 700ms 500ms linear infinite;
+}
+/* 節點進場停留期間：整張地圖不可再點，防止重複觸發 */
+#map.map-launching { pointer-events: none; }
+/* v1.8.x 流暢度：掃掠光束只走 transform（距離由 JS 一次量測寫入 --route-sweep） */
+@keyframes routeEnergyPulse {
+  from { transform: translateX(0); opacity: 1; }
+  to   { transform: translateX(var(--route-sweep, 260px)); opacity: 0; }
+}
+
+  /* ===== 分段式像素血條 ===== */
+.hp-bar-wrap {
+  width: 100%;
+  height: 26px;
+  background: #dfe9f4;
+  border: 3px solid var(--ink);
+  margin: 4px 0;
+  position: relative;
+  box-shadow:
+    inset 0 3px 0 rgba(11,67,117,.12),
+    inset 0 -3px 0 rgba(255,255,255, .05),
+    3px 3px 0 var(--ink-soft);
+}
+.hp-bar {
+  height: 100%;
+  width: 100%;
+    transition: width .25s ease-in-out;   /* 階梯式寬度過渡 */
+  box-shadow: inset 0 3px 0 rgba(255,255,255, .3);
+}
+#monster-hp {
+  background-color: var(--blood);
+  background-image:
+    repeating-linear-gradient(90deg, rgba(11,67,117,.12) 0 2px, transparent 2px 10px),
+    repeating-linear-gradient(0deg, rgba(255,255,255, .25) 0 3px, transparent 3px 6px);
+}
+#player-hp {
+  background-color: var(--moss);
+  /* 直式條：分段線改橫向（每 10px 一格）、光澤改直向 */
+  background-image:
+    repeating-linear-gradient(0deg, rgba(11,67,117,.12) 0 2px, transparent 2px 10px),
+    repeating-linear-gradient(90deg, rgba(255,255,255, .25) 0 3px, transparent 3px 6px);
+}
+.hp-text {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: bold;
+  color: var(--bone);
+  white-space: nowrap;
+  z-index: 5;
+  /* 淺色像素面板：文字疊在夜空背景上也要看得清楚 */
+  background: var(--stone);
+  border: 2px solid var(--ink);
+  padding: 1px 6px;
+  box-shadow: inset 1px 1px 0 var(--stone-light), inset -1px -1px 0 var(--stone-dark);
+}
+.label {
+  font-size: 12px;
+  color: var(--bone);
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  letter-spacing: .5px;
+}
+.avatar {
+  display: inline-flex;
+  position: relative;
+  width: 46px;
+  height: 46px;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  vertical-align: middle;
+}
+.avatar > .px-icon, .guide-mascot > .px-icon { filter: drop-shadow(2px 2px 0 rgba(11, 67, 117, .28)); }
+
+  /* ===== 怪物陣型（v1.5.0 已移除：敵方棋子直接站上 5×5 主棋盤） ===== */
+
+  /* ===== 橫向戰鬥佈局 ===== */
+/* 舊的三欄佈局已由下方「戰鬥：雙鏡頭」取代 */
+
+  /* ===== 玩家棋盤 ===== */
+#board {
+  display: grid;
+  grid-template-columns: repeat(5, 48px);
+  grid-template-rows: repeat(5, 48px);
+  gap: 6px;
+  margin: 4px 0;
+  padding: 8px;
+  background: #eef4fb;
+  border: 3px solid var(--ink);
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255, .04),
+    inset -2px -2px 0 rgba(11,67,117,.14),
+    4px 4px 0 var(--ink-soft);
+}
+.cell {
+  background: var(--stone);
+  border: 3px solid #b9cfe4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: bold;
+  color: var(--bone);
+  cursor: pointer;
+  box-shadow:
+    inset 2px 2px 0 var(--stone-light),
+    inset -2px -2px 0 var(--stone-dark),
+    inset 0 0 0 1px rgba(11,67,117,.10);
+}
+.cell:nth-child(even) { filter: brightness(1.05); }
+.cell:hover { border-color: var(--gold); }
+/* 冰霜法師：凍結格（本回合不能放卡） */
+.cell.frozen {
+  background: #dbeeff;
+  border-color: #6aa9d8;
+  color: #1d6fa8;
+  cursor: not-allowed;
+  box-shadow: inset 0 0 12px rgba(47,136,196,.45);
+  animation: frozenPulse 2.4s ease-in-out infinite;
+}
+@keyframes frozenPulse {
+  50% { box-shadow: inset 0 0 18px rgba(47,136,196,.6); }
+}
+/* 詛咒巫師：詛咒卡 */
+.card.curse {
+  background: #fbe0e4;
+  color: #a1142a;
+  border-color: #e0a6b0;
+  font-size: 22px;
+}
+.cell.curse-cell { color: #a1142a; }
+.cell.filled {
+  background: #ffffff;
+  border-color: #0b4375;
+  box-shadow: inset 0 0 10px rgba(11,67,117,.12);
+}
+.cell.drag-over { border-color: var(--gold); background: #cfe6fb; }
+.cell.mech-active {
+  border-color: #d6253d;
+  background: #fbe0e4;
+  box-shadow:
+    inset 0 0 0 1px rgba(255,107,122, .5),
+    0 0 0 2px rgba(255,107,122, .65),
+    0 0 14px rgba(214,37,61, .45);
+  animation: mechShimmer 1.6s ease-in-out infinite;
+}
+@keyframes mechShimmer {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 0 1px rgba(255,107,122, .5),
+      0 0 0 2px rgba(255,107,122, .65),
+      0 0 14px rgba(214,37,61, .45);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1px rgba(255,208,216, .8),
+      0 0 0 2px rgba(255,208,216, .9),
+      0 0 22px rgba(255,208,216, .7);
+  }
+}
+.cell.num-affected {
+  border-color: var(--gold);
+  background: #fbe0e4;
+  box-shadow:
+    inset 0 0 0 1px rgba(214,37,61, .4),
+    0 0 0 2px rgba(214,37,61, .55),
+    0 0 12px rgba(214,37,61, .35);
+}
+
+  /* ===== 手牌：分兩行（上行＝藍色數字卡、下行＝紅色機制卡＋詛咒卡） ===== */
+#hand {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  /* 固定兩行高度（60*2 + 4 + padding）：手牌 1 張或 14 張都不改變版面高度 */
+  height: 136px;
+  overflow: hidden;             /* v1.3.5：行內水平流動，框本身不捲不出原生捲軸 */
+  flex: 0 1 auto;               /* v1.3.5：fit-content 收框——手牌少時不再有一大片空底 */
+  width: fit-content;
+  min-width: 320px;
+  max-width: 752px;
+  margin: 0 auto;               /* v1.3.6：依張數收框後水平置中，牌少不再偏一邊 */
+  padding: 6px;
+  background: #dfe9f4;
+  border: 3px solid var(--ink);
+  box-shadow: inset 2px 2px 0 #d3e2f1, inset -2px -2px 0 #a9c6e2;
+}
+.hand-row {
+  display: flex;
+  gap: 4px;
+  justify-content: center;      /* v1.3.5：置中排列，右側不再留白 */
+  min-height: 60px;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;            /* v1.3.6：牌多只縮小卡寬，絕不換行 */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;        /* v1.3.5：藏原生捲軸（像素風沉浸感） */
+  -ms-overflow-style: none;
+}
+.hand-row::-webkit-scrollbar { display: none; width: 0; height: 0; }
+/* v1.3.5 自動縮放：牌多時縮小卡寬塞滿（--cw 由 fitHandRow 計算） */
+#hand .card { width: var(--cw, 60px); height: var(--cw, 60px); }
+#hand .hand-row.crowded .card.number { font-size: 16px; }
+#hand .hand-row.crowded .card .card-name { font-size: 8px; }
+#hand .hand-row.crowded .mech-badge { font-size: 8px; padding: 1px 2px; }
+#hand .card .card-name { font-size: 10px; }
+#hand.drag-over { outline: 3px dashed var(--gold); outline-offset: -3px; }
+
+.card {
+  width: 66px;
+  height: 66px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--ink);
+  cursor: pointer;
+  font-weight: bold;
+  position: relative;
+  overflow: hidden;   /* 卡名放大後最長的名字也不溢出卡框（可自然換行） */
+  box-shadow: 3px 3px 0 var(--ink-soft);
+  transition: transform .05s ease-in-out;
+}
+.card:hover { transform: translateY(-2px); box-shadow: 3px 5px 0 var(--ink-soft); }
+/* 選取框用白色＋深藍外環，紅卡、藍卡、白卡上都看得見 */
+.card.selected {
+  outline: 3px solid var(--white);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px rgba(11,67,117,.85);
+}
+.card.number {
+  background: #0b4375;
+  color: #ffffff;
+  font-size: 26px;
+  box-shadow:
+    inset 3px 3px 0 #6aa9d8,
+    inset -3px -3px 0 #06263f,
+    3px 3px 0 var(--ink-soft);
+}
+.card.mech {
+  background: var(--mech);
+  color: #ffffff;
+  box-shadow:
+    inset 3px 3px 0 var(--mech-light),
+    inset -3px -3px 0 var(--mech-dark),
+    3px 3px 0 var(--ink-soft);
+}
+/* 綠色特殊卡（戰後商店獨家）：綠卡面與紅色機制卡區隔 */
+.card.mech.green {
+  background: var(--green);
+  box-shadow:
+    inset 3px 3px 0 var(--green-light),
+    inset -3px -3px 0 var(--green-dark),
+    3px 3px 0 var(--ink-soft);
+}
+.card.func {
+  background: var(--func);
+  color: var(--ink);         /* 白卡配深藍字，維持可讀性 */
+  box-shadow:
+    inset 3px 3px 0 var(--func-light),
+    inset -3px -3px 0 var(--func-dark),
+    3px 3px 0 var(--ink-soft);
+}
+.card .card-name { font-size: 11px; font-weight: normal; margin-top: 1px; letter-spacing: .3px; }
+.card .lvl {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: 10px;
+  color: var(--gold-light);
+  text-shadow: 1px 1px 0 #ffffff;
+}
+.card.big { width: 76px; height: 76px; }
+
+  /* ===== 道具欄 ===== */
+  /* ===== 說明文字 ===== */
+  /* ===== 通用提示框：掛在 body，position: fixed 永遠以視窗為準（不受 #app 縮放影響） ===== */
+#tipbox {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, calc(-100% - 14px));
+  background: #ffffff;
+  color: var(--gold-light);
+  border: 3px solid var(--ink);
+  padding: 7px 11px;
+  font-size: 13px;
+  font-weight: normal;
+  line-height: 1.45;
+  text-align: center;
+  width: max-content;
+  max-width: 280px;
+  z-index: 450;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 3px 3px 0 var(--ink-soft);
+  transition: opacity .12s ease-in-out;
+}
+body.is-dragging #tipbox { display: none !important; }
+
+.drag-ghost {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 700;
+  opacity: .85;
+  /* v1.7.0：拖曳每幀只改 transform —— 直接跑在 GPU 合成層，不重排、不重繪鄰居 */
+  will-change: transform;
+  contain: layout paint style;
+}
+.card, .cell { touch-action: none; -webkit-user-drag: none; }
+
+  /* ===== 傷害飄浮數字（v1.3.4 分層：<15 白 400ms／15~49 金黃 650ms／>=50 核爆 800ms） ===== */
+.float-num {
+  position: absolute;
+  left: calc(50% + var(--fx-dx, 0px));
+  top: calc(-14px + var(--fx-dy, 0px));
+  font-size: 15px;
+  font-weight: bold;
+  padding: 1px 9px;
+  background: #ffffff;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink-soft);
+  animation: floatUp .4s ease-in-out forwards;
+  pointer-events: none;
+  z-index: 200;
+}
+  /* 一般傷害／治療的飄浮：彈出 → 上浮 → 淡出（原本缺這段 keyframes，數字只會呆在原地） */
+@keyframes floatUp {
+  0%   { transform: translate(-50%, 6px) scale(.82); opacity: 0; }
+  18%  { transform: translate(-50%, 0) scale(1.12); opacity: 1; }
+  55%  { transform: translate(-50%, -26px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -40px) scale(.96); opacity: 0; }
+}
+  /* v1.3.4 普通傷害：白色像素字＋黑描邊（透明底，速度感優先） */
+.float-num.damage {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0 2px;
+  color: #ffffff;
+  font-size: 17px;
+  text-shadow:
+    2px 0 0 var(--ink), -2px 0 0 var(--ink),
+    0 2px 0 var(--ink), 0 -2px 0 var(--ink),
+    2px 2px 0 var(--ink), -2px -2px 0 var(--ink),
+    2px -2px 0 var(--ink), -2px 2px 0 var(--ink);
+}
+.float-num.splash {
+  /* v1.8.x 高潮回饋包：真傷跳字改成「金底紅框」硬邊牌，一眼看出無視減傷 */
+  color: #0b4375;
+  background: #ffd166;
+  border: 2px solid #d6253d;
+  border-radius: 0;
+  box-shadow: 3px 3px 0 #0b4375;
+  text-shadow: none;
+  font-size: 16px;
+  padding: 1px 7px;
+}
+/* ============================================================
+ * v1.8.x【高潮回饋包】受擊三段分級＋合體方形像素衝擊波
+ *   輕擊 150ms／連熔真傷金框橫震 240ms／斬殺・高倍率反白頓幀＋紅框 340ms
+ *   全部零圓角、硬邊陰影、#0b4375／#d6253d／#ffd166 配色；
+ *   只動 transform／filter／box-shadow，不改版面高度。
+ * ============================================================ */
+.force-light {
+  border-radius: 0;
+  animation: forceLight .15s steps(2, end);
+}
+@keyframes forceLight {
+  0%   { transform: translate(0, 0); }
+  35%  { transform: translate(-3px, 1px); }
+  70%  { transform: translate(2px, -1px); }
+  100% { transform: translate(0, 0); }
+}
+.force-true {
+  border-radius: 0;
+  box-shadow: 0 0 0 3px #ffd166, inset 0 0 0 3px #ffd166;
+  animation: forceTrue .24s steps(2, end);
+}
+@keyframes forceTrue {
+  0%   { transform: translate(0, 0); }
+  20%  { transform: translate(-6px, 0); }
+  40%  { transform: translate(6px, 0); }
+  60%  { transform: translate(-4px, 0); }
+  80%  { transform: translate(3px, 0); }
+  100% { transform: translate(0, 0); box-shadow: none; }
+}
+.force-lethal {
+  border-radius: 0;
+  animation: forceLethal .34s steps(1, end);
+}
+@keyframes forceLethal {
+  0%   { filter: invert(1); transform: translate(0, 0); box-shadow: 0 0 0 4px #d6253d, inset 0 0 0 4px #d6253d; }
+  16%  { filter: none; transform: translate(-10px, 0); }
+  38%  { transform: translate(10px, 0); }
+  62%  { transform: translate(-6px, 0); }
+  84%  { transform: translate(4px, 0); }
+  100% { filter: none; transform: translate(0, 0); box-shadow: none; }
+}
+/* 合體撞擊：產物格原位爆出紅金方形像素衝擊波（4 塊像素向外彈開，硬邊、零圓角） */
+.fuse-shockwave {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 0;
+  background: transparent;
+  pointer-events: none;
+  z-index: 7;
+  box-shadow:
+    -18px -14px 0 0 #ffd166,
+    20px -10px 0 0 #d6253d,
+    -20px 14px 0 0 #d6253d,
+    18px 16px 0 0 #ffd166;
+  animation: fuseShockOut .36s steps(2, end) forwards;
+}
+@keyframes fuseShockOut {
+  0%   { opacity: .95; transform: translate3d(0, 0, 0) scale(.6); }
+  55%  { opacity: .85; transform: translate3d(0, 0, 0) scale(1.9); }
+  100% { opacity: 0;   transform: translate3d(0, 0, 0) scale(2.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .force-light, .force-true, .force-lethal, .fuse-shockwave { animation: none !important; }
+}
+.overload-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 640;   /* 低於結算鎖定層與教學提示框，只做紅光濾鏡 */
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 45, 45, .42), rgba(120, 0, 0, .28) 60%, transparent 78%);
+  animation: overloadFlash .34s ease-out forwards;
+}
+@keyframes overloadFlash {
+  0%   { opacity: 0; }
+  18%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+.float-num.hurt { color: #d6253d; }
+.float-num.heal { color: #2f88c4; }
+.float-num.blocked { color: var(--sky); font-size: 14px; }
+
+  /* ===== 記錄 ===== */
+#log {
+  width: 100%;
+  height: 104px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 3px solid #b0288a;   /* 深粉邊框：呼應怪物霓虹框 */
+  padding: 6px 10px;
+  font-size: 11px;
+  color: #2a5c8a;
+  letter-spacing: .3px;
+  box-shadow: inset 2px 2px 0 #d3e2f1, inset -2px -2px 0 #a9c6e2;
+  background-image: repeating-linear-gradient(0deg, rgba(11,67,117,.04) 0 1px, transparent 1px 3px);
+}
+#log::-webkit-scrollbar { width: 10px; }
+#log::-webkit-scrollbar-track { background: #dfe9f4; border-left: 2px solid #a9c6e2; }
+#log::-webkit-scrollbar-thumb { background: var(--gold-dark); border: 2px solid #a9c6e2; }
+
+#confirm-btn { padding: 8px 30px; font-size: 14px; }
+
+  /* ===== 獎勵 / 商店 ===== */
+.card-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 10px 0;
+}
+.shop-item { display: flex; flex-direction: column; align-items: center; margin: 6px; }
+.price {
+  font-size: 11px;
+  color: var(--gold);
+  margin-top: 4px;
+  text-shadow: 1px 1px 0 #ffffff;
+}
+#deck-list {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 620px;
+  margin: 10px 0;
+}
+#end-title {
+  font-size: 22px;
+  margin: 20px;
+  color: var(--gold);
+  text-shadow: 3px 3px 0 var(--ink);
+}
+
+/* ============================================================
+ * 【發牌】緩動曲線（ease-in-out / ease-out）比 linear 平滑，避免掉幀感
+ * ============================================================ */
+@keyframes dealCard {
+  from { opacity: 0; transform: translateX(46px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.card.deal { animation: dealCard .24s ease-in-out both; }
+
+@keyframes popIn {
+  0% { transform: scale(1.18); }
+  60% { transform: scale(.96); }
+  100% { transform: scale(1); }
+}
+.cell.pop { animation: popIn .18s ease-in-out; }
+
+@keyframes cellGlow {
+  0%, 100% {
+    box-shadow: inset 2px 2px 0 var(--stone-light), inset -2px -2px 0 var(--stone-dark);
+    border-color: #b9cfe4;
+  }
+  50% {
+    box-shadow:
+      inset 2px 2px 0 var(--stone-light),
+      inset -2px -2px 0 var(--stone-dark),
+      0 0 0 1px #2f88c4;
+    border-color: #2f88c4;
+  }
+}
+  /* 可放置提示：只做輕微的框線提亮、無彩色光環，速度放慢不搶眼 */
+.cell.targetable { animation: cellGlow 2s ease-in-out infinite; }
+
+@keyframes numPop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+.cell.num-pop { animation: numPop .2s ease-in-out; }
+
+  /* 能量球（方形像素版）：飛行中快速明滅，看起來像在充能 */
+.energy-orb {
+  position: fixed;
+  width: 16px;
+  height: 16px;
+  background: #ffffff;
+  border: 2px solid var(--sky);
+  pointer-events: none;
+  z-index: 800;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 3px var(--sky), 0 0 0 6px var(--ink-soft);
+  transition: transform .44s ease-in-out, opacity .44s ease-in-out;
+  animation: orbPulse .26s steps(2) infinite;
+}
+@keyframes orbPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.45); }
+}
+
+  /* 全畫面震動已移除（對整個戰鬥視窗做 transform 動畫會卡頓，回饋改由
+     怪物頭像局部抖動＋浮動數字分級承擔） */
+
+  /* 護盾（方形像素護罩） */
+.shield-aura {
+  position: absolute;
+  inset: -6px;
+  border: 3px solid var(--sky);
+  background: rgba(47,136,196,.15);
+  pointer-events: none;
+  box-shadow: 0 0 0 3px var(--ink-soft), inset 0 0 0 3px #2f88c4;
+}
+
+  /* 回血綠閃 */
+@keyframes hpFlashGreen {
+  0%, 100% { filter: none; }
+  50% { filter: brightness(1.9) saturate(2); }
+}
+.hp-flash-green { animation: hpFlashGreen .6s ease-in-out 2; }
+
+  /* 怪物受擊閃白 */
+@keyframes mFlash {
+  0%, 100% { filter: none; }
+  50% { filter: brightness(2); }
+}
+/* v1.5.0 舊 3×3 怪物陣型（.mcell／monster-board-flash／mcellDie）已隨敵我共用棋盤移除 */
+
+  /* 震動 / 抖動 / 受擊變色 */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
+.shake { animation: shake .5s ease-in-out; }
+
+@keyframes lunge {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(12px) scale(1.25); }
+  100% { transform: translateY(0) scale(1); }
+}
+.lunge { animation: lunge .5s ease-in-out; }
+
+@keyframes flashRed {
+  0%, 100% { filter: none; }
+  50% { filter: brightness(1.8) sepia(1) saturate(5) hue-rotate(-45deg); }
+}
+.flash-red { animation: flashRed .6s ease-in-out; }
+
+/* ================= 怪物死亡演出 ================= */
+/* 白閃 → 抖動 → 灰化下墜縮小消散；steps 讓它一格一格跳，維持像素感 */
+@keyframes monsterDeath {
+  0%   { filter: brightness(3.2) saturate(0); transform: translate(0, 0) scale(1.04); opacity: 1; }
+  15%  { filter: brightness(1.1) saturate(.4); transform: translate(-5px, 0) scale(1); }
+  30%  { transform: translate(5px, -2px); }
+  45%  { transform: translate(-4px, 2px); }
+  60%  { filter: brightness(1.5) saturate(0); transform: translate(3px, 0) scale(1.06); opacity: .92; }
+  80%  { filter: brightness(.7) saturate(0); transform: translate(0, 8px) scale(.7); opacity: .35; }
+  100% { filter: brightness(.3) saturate(0); transform: translate(0, 16px) scale(.32); opacity: 0; }
+}
+#monster-avatar.monster-death {
+  animation: monsterDeath .7s steps(1, end) forwards;
+  pointer-events: none;
+}
+
+/* v1.5.0 舊 3×3 陣型碎裂（mcellDie）已移除：擊破演出由 #monster-avatar.monster-death 接手 */
+
+/* 聚光燈熄滅（舞台暗掉） */
+#stage-scene .spotlight,
+#stage-scene .spotlight-pool,
+#stage-scene .stage-floor { transition: opacity .5s ease-out; }
+#stage-scene.stage-dark .spotlight { animation: none; opacity: .16; }
+#stage-scene.stage-dark .spotlight-pool { opacity: .18; }
+#stage-scene.stage-dark .stage-floor { opacity: .25; }
+
+/* 擊破時噴出的像素碎片（掛 body、fixed，跟血滴同一個做法） */
+.death-px {
+  position: fixed;
+  z-index: 810;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: transform .62s cubic-bezier(.15, .7, .3, 1), opacity .62s linear;
+}
+
+  /* 地圖節點呼吸（階梯式） */
+@keyframes nodePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+  /* 路線虛線流動 */
+@keyframes flowDash {
+  from { background-position: 0 0; }
+  to { background-position: 18px 0; }
+}
+
+  /* 減弱動態（無障礙） */
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+  /* 能量球本體 */
+.energy-orb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.energy-orb.large {
+  width: 20px;
+  height: 20px;
+}
+.orb-num {
+  font-size: 9px;
+  font-weight: bold;
+  color: #0b4375;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+/* ============================================================
+ * 【玩家強化卡】
+ * ============================================================ */
+  /* 佔用多格：外框相連，同一個多體卡（multi-body）只鋪深色底 */
+.cell.multi { border-color: #cfe6fb; }
+.cell.multi.multi-body { background: #d3e2f1; }
+.cell.multi.multi-body::after { content: ""; }
+.cell.multi .px-icon { width: 42px; height: 42px; }
+
+/* ============================================================
+ * 【輪次結算畫面（無盡模式）】
+ * ============================================================ */
+#screen-cycle { max-width: 480px; text-align: center; }
+#cycle-title {
+  font-size: 22px;
+  margin: 18px 0 8px;
+  color: var(--gold);
+  text-shadow: 3px 3px 0 var(--ink);
+}
+#cycle-detail {
+  font-size: 12px;
+  line-height: 1.9;
+  color: #2a5c8a;
+  margin: 4px 12px 10px;
+}
+.cycle-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  margin: 6px 0 20px;
+}
+.cycle-choices button { width: 280px; }
+/* ============================================================
+ * 【戰鬥特效層】fx.js 的衝擊波、閃電、光環、匯聚等特效
+ * ============================================================ */
+#board { position: relative; }
+.cell { position: relative; }
+
+  /* ===== 延遲殘影血條 ===== */
+.hp-bar-wrap .hp-bar { position: relative; z-index: 1; }
+.hp-bar-ghost {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 100%;
+  background: #ffffff;
+  background-image: repeating-linear-gradient(0deg, rgba(11,67,117,.12) 0 3px, transparent 3px 6px);
+  opacity: .85;
+    transition: width .45s ease .25s;   /* v1.3.4 白色殘影：扣血後原地停頓 250ms 再滑落追上 */
+  z-index: 0;
+}
+
+  /* ===== 機制卡衝擊波 / 貫穿特效 ===== */
+.fx-wave {
+  position: absolute;
+  width: var(--wave-size, 170px);
+  height: var(--wave-size, 170px);
+  transform: translate(-50%, -50%) scale(.06);
+  border: 3px solid var(--wave-color, #d6253d);
+  background: var(--wave-fill, rgba(214,37,61, .16));
+  pointer-events: none;
+  z-index: 100;
+  contain: layout style paint;
+  animation: waveExpand .48s ease-in-out forwards;
+}
+/* v1.8.x 流暢度：固定盒＋純 transform 縮放，不再逐幀動 width/height（時長曲線不變） */
+@keyframes waveExpand {
+  0%   { transform: translate(-50%, -50%) scale(.06); opacity: .95; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+.fx-beam-h {
+  position: absolute;
+  left: 0; width: 100%; height: 8px;
+  transform: translateY(-50%);
+  background: linear-gradient(90deg, transparent, var(--beam-color, #d6253d), transparent);
+  pointer-events: none;
+  z-index: 100;
+  animation: beamFade .52s ease-in-out forwards;
+}
+.fx-beam-v {
+  position: absolute;
+  top: 0; height: 100%; width: 8px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, transparent, var(--beam-color, #d6253d), transparent);
+  pointer-events: none;
+  z-index: 100;
+  animation: beamFade .52s ease-in-out forwards;
+}
+@keyframes beamFade {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+  /* ===== 閃電：鋸齒折線 + 白光核心 ===== */
+.fx-lightning {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 600;
+  animation: lightningFade .36s ease-in-out forwards;
+}
+.fx-lightning svg { width: 100%; height: 100%; }
+@keyframes lightningFade {
+  0% { opacity: 1; }
+  55% { opacity: .85; }
+  100% { opacity: 0; }
+}
+.fx-flash {
+  position: fixed;
+  inset: 0;
+  background: #eaf4ff;
+  pointer-events: none;
+  z-index: 500;
+  animation: flashFade .22s ease-out forwards;
+}
+  /* 淺色主題上原本 .8 的純白閃光太刺眼，降到 .42 並縮短 */
+@keyframes flashFade {
+  0% { opacity: .42; }
+  100% { opacity: 0; }
+}
+
+  /* ===== 命中爆點：能量球打在怪物身上的方形擴散框 ===== */
+.fx-impact {
+  position: fixed;
+  width: 78px;
+  height: 78px;
+  transform: translate(-50%, -50%) scale(.154);
+  border: 4px solid var(--hit-color, rgba(214, 37, 61, .9));
+  pointer-events: none;
+  z-index: 760;
+  contain: layout style paint;
+  animation: impactBurst .3s steps(5) forwards;
+}
+  /* 命中瞬間的實心核心：先閃一下再淡掉，外框繼續往外擴散 */
+.fx-impact::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--hit-color, #d6253d);
+  animation: impactCore .14s steps(3) forwards;
+}
+/* v1.8.x 流暢度：爆點只縮放固定盒（12/78 ≈ .154 → 1），邊框寬度維持原本像素節奏 */
+@keyframes impactBurst {
+  0%   { transform: translate(-50%, -50%) scale(.154); opacity: 1; border-width: 6px; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; border-width: 1px; }
+}
+@keyframes impactCore {
+  0%   { opacity: .7; }
+  100% { opacity: 0; }
+}
+
+  /* ===== 回合彈窗：每回合開始時中央彈出「回合 N」 ===== */
+.round-banner {
+  position: fixed;
+  inset: 0;
+  z-index: 610;   /* 在戰鬥畫面之上，但低於教學提示框（620）與選項面板（640） */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;   /* 純提示，不擋出牌／拖曳 */
+  opacity: 0;
+  visibility: hidden;
+}
+.round-banner.show {
+  visibility: visible;
+  animation: rbFade .9s ease-out forwards;
+}
+@keyframes rbFade {
+  0%   { opacity: 0; background: rgba(11,67,117,0); }
+  14%  { opacity: 1; background: rgba(11,67,117,.32); }
+  70%  { opacity: 1; background: rgba(11,67,117,.32); }
+  100% { opacity: 0; background: rgba(11,67,117,0); }
+}
+.rb-box {
+  min-width: 196px;
+  padding: 12px 30px 14px;
+  text-align: center;
+  background: #ffffff;
+  border: 4px solid var(--ink);
+  box-shadow: 0 0 0 3px #dfe9f4, 0 0 0 6px var(--ink-soft), 8px 8px 0 rgba(11,67,117,.26);
+}
+.round-banner.show .rb-box { animation: rbPop .9s ease-out forwards; }
+@keyframes rbPop {
+  0%   { transform: scale(.66); }
+  16%  { transform: scale(1.06); }
+  26%  { transform: scale(1); }
+  74%  { transform: scale(1); }
+  100% { transform: scale(.9); opacity: 0; }
+}
+.rb-cap {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 8px;
+  text-indent: 8px;   /* 抵掉尾字多出的字距，維持置中 */
+  color: var(--red);
+}
+.rb-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin: 2px 0 0;
+  line-height: 1;
+}
+.rb-unit {
+  font-size: 13px;
+  letter-spacing: 4px;
+  text-indent: 4px;
+  color: var(--sky);
+}
+.rb-num {
+  min-width: 1.15em;
+  text-align: center;
+  font-size: 52px;
+  color: var(--ink);
+  text-shadow: 3px 3px 0 #cfe0f0;
+  font-variant-numeric: tabular-nums;
+}
+
+  /* ===== 戰鬥開始彈窗：沿用回合面板，停留比回合彈窗更久（1.6s） ===== */
+.round-banner.battle-start { z-index: 611; }
+.round-banner.battle-start .rb-box {
+  min-width: 244px;
+  padding: 14px 34px 16px;
+}
+.round-banner.battle-start .rb-title {
+  display: block;
+  font-size: 34px;
+  letter-spacing: 4px;
+  text-indent: 4px;
+  color: var(--ink);
+  text-shadow: 3px 3px 0 #cfe0f0;
+}
+.round-banner.battle-start.show { animation: rbFade 1.6s ease-out forwards; }
+.round-banner.battle-start.show .rb-box { animation: rbPop 1.6s ease-out forwards; }
+
+  /* ===== 三段式計算顏色預覽 ===== */
+.cell.stage-add {
+  border-color: #2f88c4;
+  box-shadow: 0 0 0 2px rgba(47,136,196,.5), inset 2px 2px 0 var(--stone-light);
+}
+.cell.stage-mult {
+  border-color: #d6253d;
+  box-shadow: 0 0 0 2px rgba(255,122,138, .75), 0 0 10px rgba(255,122,138, .5);
+  animation: multTremble .16s ease-in-out infinite;
+}
+.cell.stage-special {
+  border-color: #d6253d;
+  box-shadow: 0 0 0 3px rgba(255,208,216, .85), 0 0 16px rgba(214,37,61, .9);
+}
+@keyframes multTremble { 50% { transform: translateX(1px); } }
+
+  /* ===== 戰地熔合：可熔合高光 ＋ 結算演出（v1.4.6） ===== */
+/* 出牌階段：這對卡按「確認攻擊」會自動熔合 → 金框脈動（提示玩家熔合會發生）
+   v1.6.x：追加虛線微光外框（outline）並讓邊框色一起脈動——動態微光邊框更明確 */
+.cell.fuse-ready {
+  border-color: #ffbf47;
+  outline: 2px dashed rgba(255, 236, 170, .75);
+  outline-offset: 1px;
+  box-shadow:
+    0 0 0 3px rgba(255, 210, 74, .55),
+    0 0 16px rgba(255, 196, 92, .60),
+    inset 0 0 12px rgba(255, 232, 170, .55);
+  animation: fuseReadyPulse 1.5s ease-in-out infinite;
+}
+@keyframes fuseReadyPulse {
+  0%, 100% {
+    border-color: #ffb52e;
+    outline-color: rgba(255, 236, 170, .40);
+    box-shadow:
+      0 0 0 3px rgba(255, 210, 74, .40),
+      0 0 10px rgba(255, 196, 92, .45),
+      inset 0 0 8px rgba(255, 232, 170, .35);
+  }
+  50% {
+    border-color: #fff3c4;
+    outline-color: rgba(255, 246, 210, .95);
+    box-shadow:
+      0 0 0 4px rgba(255, 240, 190, .85),
+      0 0 22px rgba(255, 210, 74, .85),
+      inset 0 0 16px rgba(255, 245, 205, .65);
+  }
+}
+/* v1.6.x 落點格（主材料 A＝方向箭頭指進來的合體目的地）：
+   外框轉實線＋內緣金色洗底，與滑動端（B）一眼區分——「箭頭指進來的這格就是落點」 */
+.cell.fuse-ready.fuse-anchor {
+  outline-style: solid;
+  /* v1.7.1：不再宣告 background——舊版用 var(--stone) 重畫整格底色，
+     會蓋掉 .cell.filled 的深藍卡面（看似半透明白霧）。
+     這裡刻意留空，讓底層卡面色照常透出；
+     落點辨識只靠實線 outline ＋ fuseReadyPulse 的金框脈動。 */
+}
+/* 結算開場：材料格閃金 → 產物格彈出 */
+.cell.fuse-flash {
+  border-color: #ffe9a8;
+  box-shadow: 0 0 0 4px rgba(255, 236, 170, .9), 0 0 24px rgba(255, 210, 74, .95);
+}
+/* v1.6.x 撞擊融合（Impact Pop）：滑塊抵達瞬間，目標格 scale(1.18) 彈起＋高光閃爍，
+   彈性回彈至 scale(1)（cubic-bezier 帶 overshoot）；播放期間墊高 z-index 蓋過鄰格 */
+.cell.fuse-impact {
+  animation: mergeImpactPop .34s cubic-bezier(.34, 1.56, .64, 1);
+  z-index: 6;
+  will-change: transform;
+}
+/* v1.7.15：撞擊回饋改為「微幅放大回彈＋輕量震動＋亮光收尾」——
+   30% 只放大到 1.14（原 1.18 過衝太猛），回彈段用 ±1px 的極短位移做出震動感，
+   最後把光暈收回 0，接給 .fuse-settle-ring 的擴散金環收尾。 */
+@keyframes mergeImpactPop {
+  0%   { transform: scale(1) translateX(0);       box-shadow: 0 0 0 0 rgba(255, 246, 210, 0); }
+  30%  { transform: scale(1.14) translateX(-1px); box-shadow: 0 0 0 4px rgba(255, 246, 210, .95), 0 0 24px rgba(250, 204, 21, .95); }
+  46%  { transform: scale(1.07) translateX(1px);  box-shadow: 0 0 0 3px rgba(255, 246, 210, .80), 0 0 18px rgba(250, 204, 21, .80); }
+  62%  { transform: scale(.96) translateX(-1px);  box-shadow: 0 0 0 2px rgba(255, 246, 210, .55), 0 0 12px rgba(250, 204, 21, .60); }
+  80%  { transform: scale(1.02) translateX(1px);  box-shadow: 0 0 0 1px rgba(255, 246, 210, .35), 0 0 8px rgba(250, 204, 21, .40); }
+  100% { transform: scale(1) translateX(0);       box-shadow: 0 0 0 0 rgba(255, 246, 210, 0); }
+}
+/* v1.6.x 融合跳字：撞擊瞬間目標格上方浮出「融合！」，上浮＋淡出（clearBattleFx 一併掃掉） */
+.fuse-float-txt {
+  position: absolute;
+  left: 50%;
+  top: -16px;
+  z-index: 12;
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff3c4;
+  text-shadow: 0 0 8px rgba(250, 204, 21, .95), 0 2px 0 rgba(120, 53, 15, .85);
+  animation: fuseFloatUp .72s ease-out forwards;
+}
+@keyframes fuseFloatUp {
+  0%   { opacity: 0; transform: translateX(-50%) translateY(8px) scale(.6); }
+  22%  { opacity: 1; transform: translateX(-50%) translateY(0) scale(1.15); }
+  60%  { opacity: 1; transform: translateX(-50%) translateY(-8px) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-22px) scale(.96); }
+}
+/* v1.7.13（D4）：列 0 的「融合！」改格內短浮，不越過棋盤上緣 */
+.fuse-float-txt.float-row0 {
+  top: 2px;
+  animation: fuseFloatUpInside .72s ease-out forwards;
+}
+@keyframes fuseFloatUpInside {
+  0%   { opacity: 0; transform: translateX(-50%) translateY(6px) scale(.75); }
+  22%  { opacity: 1; transform: translateX(-50%) translateY(1px) scale(1.05); }
+  60%  { opacity: 1; transform: translateX(-50%) translateY(-1px) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-3px) scale(.98); }
+}
+/* 材料殘影：原地浮起、朝產物格飛去並淡出（--fx-dx／--fx-dy 為格數位移） */
+.fuse-ghost {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  border-radius: 6px;
+  background: rgba(255, 232, 170, .55);
+  box-shadow: 0 0 14px rgba(255, 210, 74, .85);
+  animation: fuseGhostFly .56s ease-in forwards;
+}
+.fuse-ghost .card { transform: scale(.66); }
+/* v1.5.6 華容道滑塊：材料殘影（fuse-slider）掛在材料格內、滿格鎖定尺寸，
+   translate3d 純直線平移（零 scale、零擠壓）滑向產物格；--fx-dx／--fx-dy 為格數位移，
+   單格步進 54px（48px 格＋6px gap），到位瞬間由 JS 移除殘影。 */
+.fuse-slider {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: rgba(255, 236, 170, .28);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.85), 0 0 4px rgba(255, 255, 255, .9);
+  transform: translate3d(0, 0, 0);
+  transition: transform 150ms cubic-bezier(0.25, 0.8, 0.25, 1);   /* v1.8.x：與 FUSE_SLIDE_MS（150ms）對齊 */
+  will-change: transform;
+  contain: layout style;
+}
+.fuse-slider.fly {
+  /* 華容道滑塊式：純平移、全程 scale(1) 不變形 */
+  transform: translate3d(calc(var(--fx-dx, 0) * 54px), calc(var(--fx-dy, 0) * 54px), 0);
+}
+/* v1.7.17 抵達目標卡牌後的收束消隱：停在落點微縮一下再淡出，
+   不讓滑塊在到位瞬間硬切消失（JS 等這段跑完才切換目標卡數值與回彈）。 */
+.fuse-slider.land {
+  transform: translate3d(calc(var(--fx-dx, 0) * 54px), calc(var(--fx-dy, 0) * 54px), 0) scale(.9);
+  opacity: 0;
+  transition: transform .12s ease-in, opacity .12s ease-in;
+}
+.fuse-slider .card { transform: none; }   /* 克隆材料格外觀快照，1:1 原尺寸不出現額外縮放 */
+/* v1.7.2 錨點格「舊卡面」覆蓋層：滑動全程頂著原卡外觀，到位才移除，
+   避免產物卡在滑動開始前就先出現（原位閃爍切換兩次卡面）。 */
+.fuse-hold {
+  position: absolute;
+  inset: -3px;   /* v1.7.3：連同格子 3px 描邊一起蓋住，換臉瞬間不露新框 */
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: bold;
+  border: 3px solid transparent;
+  pointer-events: none;
+  will-change: opacity;
+}
+/* v1.6.x 撞擊回歸：fuse-pop 克制微光改為 fuse-impact（scale 1.18 彈起＋高光閃爍後回彈） */
+@keyframes fuseGhostFly {
+  0%   { opacity: .95; transform: translate(0, 0) scale(1); }
+  55%  { opacity: .85; }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--fx-dx, 0) * 100%), calc(var(--fx-dy, 0) * 100%)) scale(.32);
+  }
+}
+
+  /* ============================================================
+   * v1.7.15【融合節奏】蓄力亮點 → 收束軌跡 → 撞擊回彈 → 光暈收尾
+   *   ① .fuse-charge：材料格在起飛前先亮起來（格心迸出小金點），
+   *      卡片不會「原位直接消失」；起飛後由 .fuse-slider 接手滑行。
+   *   ② .fuse-track：材料格中心 → 產物格中心的細亮線（--fx-rot／--fx-len
+   *      由 battle-flow 依格差換算），明確畫出「往哪一格收束」的位移軌跡。
+   *   ③ .fuse-settle-ring：撞擊後在產物格綻開一圈金環（光暈收尾），
+   *      560ms 後由 JS／clearBattleFx 收掉，不殘留節點。
+   * ============================================================ */
+.cell.fuse-charge {
+  border-color: #ffe9a8;
+  box-shadow:
+    0 0 0 3px rgba(255, 226, 140, .55),
+    0 0 18px rgba(250, 204, 21, .80),
+    inset 0 0 14px rgba(255, 240, 190, .60);
+  animation: fuseChargeGlow .26s ease-out;
+  z-index: 5;
+}
+/* 蓄力亮點：格心迸出的小金點（用 ::before，避開 aura-danger／preview-star 的 ::after） */
+.cell.fuse-charge::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 10;
+  background: #fffbe6;
+  box-shadow: 0 0 10px 4px rgba(250, 204, 21, .85);
+  animation: fuseChargeCore .26s ease-out forwards;
+}
+@keyframes fuseChargeGlow {
+  0%   { filter: brightness(1); }
+  40%  { filter: brightness(1.22); }
+  100% { filter: brightness(1); }
+}
+@keyframes fuseChargeCore {
+  0%   { opacity: 0; transform: scale(.25); }
+  45%  { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(.35); }
+}
+/* v1.7.17 滑行中的來源格：抬高層級（高於相鄰格與撞擊中的格子），
+   被融合的卡飛越棋盤時不會被鄰格卡面、棋盤邊框或側邊面板蓋住／裁切。 */
+.cell.fuse-lifting { z-index: 7; }
+/* 收束軌跡：從材料格中心指向產物格中心（transform-origin 在左端＝格心） */
+.fuse-track {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--fx-len, 54px);
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 7;
+  transform-origin: 0 50%;
+  transform: rotate(var(--fx-rot, 0deg)) scaleX(.2);
+  background: linear-gradient(90deg, rgba(255, 246, 210, 0), rgba(255, 226, 140, .95) 45%, rgba(255, 255, 255, .95));
+  box-shadow: 0 0 8px rgba(250, 204, 21, .80);
+  opacity: 0;
+  animation: fuseTrackGrow .46s cubic-bezier(.2, .8, .25, 1) forwards;
+}
+@keyframes fuseTrackGrow {
+  0%   { opacity: 0;   transform: rotate(var(--fx-rot, 0deg)) scaleX(.2); }
+  22%  { opacity: .95; transform: rotate(var(--fx-rot, 0deg)) scaleX(1); }
+  62%  { opacity: .55; transform: rotate(var(--fx-rot, 0deg)) scaleX(1); }
+  100% { opacity: 0;   transform: rotate(var(--fx-rot, 0deg)) scaleX(1); }
+}
+/* 光暈收尾：撞擊後綻開的一圈金環，擴散＋淡出 */
+.fuse-settle-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 11;
+  border: 2px solid rgba(255, 246, 210, .95);
+  box-shadow: 0 0 12px rgba(250, 204, 21, .90), inset 0 0 8px rgba(255, 246, 210, .80);
+  animation: fuseSettleRing .56s cubic-bezier(.2, .8, .25, 1) forwards;
+}
+@keyframes fuseSettleRing {
+  0%   { opacity: .95; transform: scale(.30); }
+  55%  { opacity: .60; transform: scale(1.15); }
+  100% { opacity: 0;   transform: scale(1.70); }
+}
+/* ============================================================
+ * v1.7.16【移除融合灰屏】融合演出期間不再對周邊 UI 套用任何壓暗／
+ *   降亮度／降飽和度或暗角疊層（焦點收斂 class 與 ::after 遮罩整組移除）：
+ *   融合動效本身就是視覺焦點，額外壓暗反而讓畫面整體發灰。
+ *   這裡刻意不留任何 filter／opacity／遮罩規則，避免後續誤加回來。
+ * ============================================================ */
+
+  /* ===== 棋盤漂浮提示（結算時說明「這一格發生了什麼」：＋5／×2／🛡60%） =====
+     半透明小標籤，掛在格子內上浮淡出；純顯示，不接指標事件、不影響格子排版 */
+.cell-float {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  z-index: 9;
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  color: #123a2e;
+  background: rgba(126, 233, 208, .62);
+  animation: cellFloatRise .9s ease-out forwards;
+}
+.cell-float.add     { color: #0b3d33; background: rgba(126, 233, 208, .62); }
+.cell-float.mult    { color: #4a2600; background: rgba(255, 196, 92, .68); }
+.cell-float.special { color: #33205a; background: rgba(206, 176, 255, .62); }
+.cell-float.debuff  { color: #6d0d1b; background: rgba(255, 150, 165, .62); }
+/* v1.7.13（D4）：列 0（棋盤最上排）改用「格內短浮」——不上浮出格框，
+   只在格子內部小幅升起，避免跳字竄出棋盤上緣、蓋到上方橫幅或 DAMAGE 面板。 */
+.cell-float.float-row0 {
+  bottom: 2px;
+  animation: cellFloatRiseInside .9s ease-out forwards;
+}
+@keyframes cellFloatRiseInside {
+  0%   { opacity: 0;   transform: translate(-50%, 6px) scale(.86); }
+  18%  { opacity: .95; transform: translate(-50%, 2px) scale(1); }
+  60%  { opacity: 1;   transform: translate(-50%, 0)   scale(1); }
+  100% { opacity: 0;   transform: translate(-50%, -2px) scale(.98); }
+}
+@keyframes cellFloatRise {
+  0%   { opacity: 0;   transform: translate(-50%, 8px) scale(.86); }
+  18%  { opacity: .95; transform: translate(-50%, 0)   scale(1); }
+  70%  { opacity: .7;  transform: translate(-50%, -15px) scale(1); }
+  100% { opacity: 0;   transform: translate(-50%, -26px) scale(.96); }
+}
+
+  /* ===== 拖曳放置預覽：合法格 ===== */
+.cell.preview-ok {
+  border-color: #2f88c4;
+  background: #dceefc;
+  box-shadow: inset 0 0 0 3px rgba(47,136,196,.45);
+}
+.cell.preview-bad {
+  border: 3px dashed #e0364f;
+  background: #fbe0e4;
+}
+.cell.preview-star::after {
+  content: "??;
+  position: absolute;
+  top: -9px; right: -5px;
+  font-size: 12px;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 #ffffff;
+  pointer-events: none;
+}
+/* v1.4.5 戰地熔合放置預覽：對象卡的佔格紅框脈動（放置目標格是 preview-ok 綠框） */
+.cell.preview-fuse {
+  border-color: var(--gold);
+  animation: fusePulse .9s ease-in-out infinite alternate;
+}
+@keyframes fusePulse {
+  from { box-shadow: inset 0 0 0 2px rgba(214,37,61,.35), 0 0 6px rgba(214,37,61,.25); }
+  to   { box-shadow: inset 0 0 0 4px rgba(214,37,61,.75), 0 0 16px rgba(214,37,61,.6); }
+}
+@keyframes errShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+.shake-error {
+  animation: errShake .22s ease-in-out 2;
+  border-color: #e0364f !important;
+}
+
+  /* ===== v1.3.4 跳字分層：重擊（15~49）金黃彈入／核爆（>=50）亮紅震懾 ===== */
+.float-num.big-hit {
+  background: transparent;
+  border: none;
+  box-shadow: 0 0 18px rgba(255,210,74,.55);
+  padding: 0 2px;
+  font-size: 23px;
+  color: #ffd24a;
+  text-shadow:
+    3px 0 0 var(--ink), -3px 0 0 var(--ink),
+    0 3px 0 var(--ink), 0 -3px 0 var(--ink),
+    3px 3px 0 var(--ink), -3px -3px 0 var(--ink),
+    3px -3px 0 var(--ink), -3px 3px 0 var(--ink);
+  animation: hitPop .65s cubic-bezier(.2,.9,.3,1.3) forwards;
+}
+.float-num.big-blast {
+  background: transparent;
+  border: none;
+  box-shadow: 0 0 26px rgba(255,83,64,.75);
+  padding: 0 2px;
+  font-size: 32px;
+  color: #ff5340;
+  text-shadow:
+    4px 0 0 var(--ink), -4px 0 0 var(--ink),
+    0 4px 0 var(--ink), 0 -4px 0 var(--ink),
+    4px 4px 0 var(--ink), -4px -4px 0 var(--ink),
+    4px -4px 0 var(--ink), -4px 4px 0 var(--ink),
+    0 0 14px rgba(255,83,64,.9);
+  animation: blastSlam .8s ease-out forwards;
+}
+/* 重擊：先放大 1.5x 再回彈 1.0x 的彈性動畫 */
+@keyframes hitPop {
+  0%   { transform: translate(-50%, 0) scale(1.5); opacity: 1; }
+  34%  { transform: translate(-50%, -16px) scale(1); opacity: 1; }
+  66%  { transform: translate(-50%, -32px) scale(1.05); opacity: 1; }
+  100% { transform: translate(-50%, -46px) scale(1); opacity: 0; }
+}
+/* 核爆：大字砸下 → 停留震懾 800ms → 上飄淡出 */
+@keyframes blastSlam {
+  0%   { transform: translate(-50%, 0) scale(2.3) rotate(-5deg); opacity: 1; }
+  14%  { transform: translate(-50%, -12px) scale(1.8) rotate(-2deg); opacity: 1; }
+  28%  { transform: translate(-50%, -24px) scale(1.85); opacity: 1; }
+  72%  { transform: translate(-50%, -50px) scale(1.75); opacity: 1; }
+  100% { transform: translate(-50%, -62px) scale(1.7); opacity: 0; }
+}
+
+  /* ===== v1.3.4 受擊反饋後備（WAAPI 不可用時的 class 抖動） ===== */
+.hit-react { animation: shake .3s ease-in-out; }
+
+  /* ===== v1.3.4 核爆像素火花（fx.js hitSparks） ===== */
+.hit-spark {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 6px;
+  height: 6px;
+  background: #ff5340;
+  box-shadow: 0 0 0 1px #7a1610;
+  z-index: 210;
+  pointer-events: none;
+}
+.hit-spark.alt { background: #ffd24a; box-shadow: 0 0 0 1px #8a5a00; }
+
+  /* ===== v1.3.4 微頓幀（Hitstop）：重擊瞬間凍結主畫面所有 CSS 動畫 ===== */
+#battle-view.hitstop *,
+#battle-view.hitstop {
+  animation-play-state: paused !important;
+}
+
+  /* ===== 護盾（呼吸光環） ===== */
+.shield-aura { animation: shieldBreath 1.6s ease-in-out infinite; }
+@keyframes shieldBreath {
+  0%, 100% {
+    opacity: .62;
+    box-shadow: 0 0 0 3px var(--ink-soft), inset 0 0 0 3px #2f88c4;
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 0 3px var(--ink-soft), inset 0 0 0 3px #c9dcee, 0 0 14px #2f88c4;
+  }
+}
+.shield-aura.shield-break { animation: shieldBreak .44s ease-in-out forwards; }
+@keyframes shieldBreak {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.55) rotate(6deg); }
+}
+
+  /* ===== 破防標記 ===== */
+.expose-mark {
+  position: absolute;
+  right: -8px; top: -6px;
+  font-size: 14px;
+  animation: exposeBlink .9s ease-in-out infinite;
+}
+@keyframes exposeBlink { 50% { opacity: .25; } }
+.hp-bar-wrap.exposed {
+  border-style: dashed;
+  border-color: #e0364f;
+  animation: exposedPulse 1.1s ease-in-out infinite;
+}
+@keyframes exposedPulse {
+  50% { box-shadow: inset 0 3px 0 rgba(11,67,117,.12), 0 0 10px rgba(255,92,110, .8); }
+}
+
+  /* ===== 血球 ===== */
+.blood-orb {
+  position: fixed;
+  width: 10px; height: 10px;
+  background: #d6253d;
+  border: 2px solid #d6253d;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 400;
+}
+
+  /* ===== 怪物／玩家低血危殆提示 ===== */
+.avatar.dying { animation: dyingBreath .9s ease-in-out infinite; }
+@keyframes dyingBreath {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px) scale(1.04); }
+}
+.mood-mark {
+  position: absolute;
+  right: -6px; top: -10px;
+  font-size: 14px;
+  animation: moodPop .5s ease-in-out;
+}
+@keyframes moodPop {
+  0% { transform: scale(1.8); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+/* v1.5.0 意圖高危脈衝改掛敵方頭像框（#stage-enemy-box.danger-pulse），見檔尾 v1.5.0 段 */
+@keyframes dangerPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255,92,110, 0); }
+  50% { box-shadow: 0 0 0 3px rgba(255,92,110, .85), 0 0 14px rgba(255,92,110, .7); }
+}
+
+/* ============================================================
+ * 【商店與休息點：刪牌、升級】
+ * ============================================================ */
+  /* 休息點選項：直式排列 */
+.rest-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  margin: 8px 0 18px;
+}
+.rest-choices button { width: 280px; }
+
+.shrine-offer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(6, 24, 43, .78);
+}
+.shrine-offer-panel {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 16px;
+  border: 4px solid #0b4375;
+  background: #ffffff;
+  color: #0b4375;
+  box-shadow: 8px 8px 0 #0b4375;
+  font-family: "DotGothic16", "Press Start 2P", "Cubic 11", monospace;
+}
+.shrine-offer-title {
+  margin: 0 0 12px;
+  color: #0b4375;
+  font-size: 15px;
+  text-align: center;
+}
+.shrine-mode-switch,
+.shrine-offer-options,
+.shrine-offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+.shrine-offer-overlay button {
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 2px solid #0b4375;
+  border-radius: 0;
+  background: #ffffff;
+  color: #0b4375;
+  box-shadow: 3px 3px 0 #0b4375;
+  font: inherit;
+  cursor: pointer;
+}
+.shrine-offer-overlay button.selected,
+.shrine-offer-overlay button:hover:not(:disabled) {
+  background: #d6253d;
+  color: #ffffff;
+}
+.shrine-offer-overlay button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.shrine-offer-options.deck {
+  max-height: 240px;
+  overflow-y: auto;
+  justify-content: flex-start;
+}
+.shrine-card-choice {
+  flex: 1 1 150px;
+}
+.shrine-offer-preview {
+  margin: 12px 0;
+  padding: 10px;
+  border: 2px solid #0b4375;
+  border-left: 5px solid #d6253d;
+  background: #eef4fb;
+  color: #0b4375;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.shrine-offer-status {
+  min-height: 1.5em;
+  margin: 8px 0;
+  color: #d6253d;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+.shrine-leave {
+  border-color: #d6253d !important;
+  color: #d6253d !important;
+  box-shadow: 3px 3px 0 #d6253d !important;
+}
+
+  /* 商店卡片 hover 微抬 */
+.shop-item .card { transition: transform .08s ease-in-out; }
+.shop-item:hover .card { transform: translateY(-4px); }
+
+  /* 服務卡（刪牌紅／升級紫）專用配色 */
+.card.service.remove {
+  background: #d6253d;
+  color: var(--bone);
+  box-shadow:
+    inset 3px 3px 0 #e0364f,
+    inset -3px -3px 0 #8e1626,
+    3px 3px 0 var(--ink-soft);
+}
+.card.service.merge {
+  background: #a1142a;
+  color: var(--bone);
+  box-shadow:
+    inset 3px 3px 0 #ef4a5f,
+    inset -3px -3px 0 #d6253d,
+    3px 3px 0 var(--ink-soft);
+}
+
+  /* 價格標籤 */
+.price {
+  background: #ffffff;
+  border: 2px solid var(--ink);
+  padding: 1px 8px;
+  margin-top: 5px;
+  text-shadow: 1px 1px 0 #ffffff;
+}
+
+  /* 獎勵／商店卡片 hover 提亮 */
+.card-row .card { transition: transform .08s ease-in-out; }
+.card-row .card:hover {
+  transform: translateY(-4px) scale(1.04);
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+ * 【牌組選牌畫面：刪牌、升級、選牌畫面】
+ * ============================================================ */
+#deck-msg {
+  min-height: 18px;
+  margin: 2px;
+  font-size: 12px;
+  color: var(--gold-light);
+  text-shadow: 1px 1px 0 #ffffff;
+}
+#deck-list {
+  position: relative;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 6px;
+}
+#deck-list::-webkit-scrollbar { width: 10px; }
+#deck-list::-webkit-scrollbar-track { background: #dfe9f4; border-left: 2px solid #a9c6e2; }
+#deck-list::-webkit-scrollbar-thumb { background: var(--gold-dark); border: 2px solid #a9c6e2; }
+
+  /* 刪牌選取：紅框 */
+.card.remove-pick {
+  outline: 3px solid #e0364f;
+  outline-offset: 2px;
+  animation: removeBlink .7s ease-in-out infinite;
+}
+@keyframes removeBlink { 50% { outline-color: #c01e35; } }
+
+  /* 核心底牌（刪牌保護：數字牌達保底下限）：鋼青色框＋輕微降透明，表示鎖定不可移除 */
+.card.core-locked {
+  outline: 3px solid #4a9fd8;
+  outline-offset: 2px;
+  opacity: .82;
+}
+
+  /* 升級選取：紅框 + 微浮起 */
+.card.merge-pick {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+  transform: translateY(-4px);
+}
+
+  /* 燒牌動畫 */
+.card.burn-out {
+  pointer-events: none;
+  animation: burnOut .38s ease-in-out forwards;
+}
+@keyframes burnOut {
+  0%   { opacity: 1; filter: none; transform: scale(1); }
+  30%  { filter: grayscale(.6) brightness(1.7); transform: scale(1.07) rotate(-2deg); }
+  60%  { filter: grayscale(1) brightness(.45); transform: scale(.85) rotate(2deg); opacity: .8; }
+  100% { filter: grayscale(1) brightness(.2); transform: scale(.35); opacity: 0; }
+}
+
+  /* 升級閃光動畫 */
+.card.merge-flash {
+  animation: mergeFlash .55s ease-in-out;
+}
+@keyframes mergeFlash {
+  0%   { box-shadow: 0 0 0 4px var(--gold), 0 0 28px var(--gold); transform: scale(1.14); }
+  100% { box-shadow: 3px 3px 0 var(--ink-soft); transform: scale(1); }
+}
+
+  /* 升級光環：置於中央（掛 body，fixed 置中於視窗） */
+.fx-merge-ring {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 280px;
+  height: 280px;
+  transform: translate(-50%, -50%) scale(.05);
+  border: 3px solid var(--gold);
+  background: rgba(214,37,61, .18);
+  pointer-events: none;
+  z-index: 300;
+  contain: layout style paint;
+  animation: mergeRing .6s ease-in-out forwards;
+}
+@keyframes mergeRing {
+  0%   { transform: translate(-50%, -50%) scale(.05); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+
+/* ============================================================
+ * 【彩帶與低血警告】
+ * ============================================================ */
+.confetti {
+  position: fixed;
+  top: -14px;
+  z-index: 1000;
+  pointer-events: none;
+  animation: confettiFall 2.2s ease-in-out forwards;
+}
+@keyframes confettiFall {
+  0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(108vh) rotate(28deg); opacity: .15; }
+}
+
+  /* 玩家血條低血（<=30%）脈衝警示 */
+#player-hp.low { animation: lowHpPulse .8s ease-in-out infinite; }
+/* v1.8.x 流暢度：低血警示改 box-shadow 脈衝（零 filter、零 layout，硬邊零圓角不變） */
+@keyframes lowHpPulse {
+  0%, 100% { box-shadow: inset 0 3px 0 rgba(255, 255, 255, .3); }
+  50% { box-shadow: inset 0 3px 0 rgba(255, 255, 255, .3), 0 0 0 2px #d6253d, 0 0 10px rgba(214, 37, 61, .85); }
+}
+
+/* 不屈（最後一搏）：行動值條紅光脈衝＋頭像數字亮 🔥（見 updateBattleBars） */
+#player-hp-wrap.last-stand {
+  animation: lastStandPulse .7s ease-in-out infinite;
+}
+@keyframes lastStandPulse {
+  0%, 100% {
+    box-shadow: inset 0 3px 0 rgba(11,67,117,.12), inset 0 -3px 0 rgba(255,255,255, .05),
+      3px 3px 0 var(--ink-soft), 0 0 10px rgba(224,54,79,.85);
+  }
+  50% {
+    box-shadow: inset 0 3px 0 rgba(11,67,117,.12), inset 0 -3px 0 rgba(255,255,255, .05),
+      3px 3px 0 var(--ink-soft), 0 0 22px rgba(224,54,79,1);
+  }
+}
+
+/* ===== 商店永久強化（金幣回收站）＋重新進貨 ===== */
+.passive-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 10px 0 4px;
+}
+.shop-item.passive {
+  width: 150px;
+  padding: 8px;
+  background: #dfe9f4;
+  border: 3px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  text-align: center;
+  box-shadow: inset 1px 1px 0 var(--stone-light), inset -1px -1px 0 var(--stone-dark), 3px 3px 0 var(--ink-soft);
+  box-sizing: border-box;
+}
+.passive-icon { font-size: 20px; }
+.passive-name { font-size: 12px; color: #2a5c8a; font-weight: bold; }
+.passive-desc { font-size: 10px; color: #3f6f9b; line-height: 1.4; }
+#shop-refresh-btn { margin: 4px 0 8px; }
+
+/* ============================================================
+ * 【休息點行動點】技能觸發提示
+ * ============================================================ */
+.rest-ap {
+  font-size: 13px;
+  color: var(--gold);
+  letter-spacing: 1px;
+  margin: 2px 0 6px;
+  text-shadow: 1px 1px 0 #ffffff;
+}
+.rest-ap .val { color: var(--gold-light); font-size: 15px; }
+#rest-depart-btn { margin-top: 10px; width: 240px; }
+
+/* ============================================================
+ * 【通用確認列】用於不可逆操作（購買／升級、消耗／刪牌確認）
+ * ============================================================ */
+#confirm-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 800;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: #ffffff;
+  border: 3px solid var(--ink);
+  padding: 10px 16px;
+  box-shadow: 4px 4px 0 var(--ink-soft);
+}
+#confirm-bar .cb-msg { color: var(--gold-light); font-size: 12px; max-width: 420px; }
+
+/* ============================================================
+ * 【主畫面（標題）】
+ * ============================================================ */
+#screen-title {
+  justify-content: center;
+  gap: 16px;
+  min-height: 460px;
+}
+.title-logo {
+  font-size: 32px;
+  letter-spacing: 6px;
+  color: var(--gold);
+  text-shadow: 4px 4px 0 var(--ink);
+  margin: 10px 0 4px;
+}
+.title-sub {
+  color: #3f6f9b;
+  font-size: 12px;
+  letter-spacing: 6px;
+  margin: 0 0 6px;
+}
+.title-scene {
+  display: flex;
+  gap: 48px;
+  align-items: center;
+  margin: 12px 0 18px;
+}
+.title-scene .avatar {
+  width: 68px;
+  height: 68px;
+  animation: titleFloat 2.4s ease-in-out infinite;
+}
+.title-scene .avatar .px-icon { width: 68px; height: 68px; }
+#title-monster .px-icon { animation-delay: 1.2s; }
+/* 標題畫面：怪物頭像同樣移除藍色底座，直接疊在夜空上 */
+#title-monster { background: transparent; }
+.title-vs {
+  color: var(--blood);
+  font-size: 18px;
+  font-weight: bold;
+  text-shadow: 2px 2px 0 #ffffff;
+  animation: vsPop 2.4s ease-in-out infinite;
+}
+@keyframes titleFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes vsPop {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+#title-start-btn {
+  font-size: 15px;
+  padding: 12px 42px;
+  animation: startPulse 1.6s ease-in-out infinite;
+}
+@keyframes startPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+.title-hint {
+  color: #3f6f9b;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+/* ============================================================
+ * 吉祥物「燈燈」：主畫面招呼 + 教學提示框
+ * ============================================================ */
+.title-guide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 460px;
+  padding: 8px 14px;
+  background: #eef4fb;
+  border: 3px solid var(--ink);
+  box-shadow: inset 2px 2px 0 #d3e2f1, inset -2px -2px 0 #e2ecf7;
+}
+.title-guide .avatar { width: 40px; height: 40px; }
+.title-guide .avatar .px-icon { width: 40px; height: 40px; }
+.title-guide-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #2a5c8a;
+  letter-spacing: .5px;
+}
+
+#guide {
+  position: absolute;
+  left: 8px;    /* v1.7.7：靠左對齊熔合面板；寬度收窄，右界不碰到手牌（手牌左緣約 x 340） */
+  top: 322px;   /* v1.7.7：下移到「本回合可熔合」面板（左欄約 y 150–310）下方，不再遮住配方 */
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* 跟著 #app 一起縮放；靠棋盤左側的空白區，不蓋手牌、不蓋右下角按鈕 */
+  width: 300px;
+  padding: 10px 12px 12px;
+  background: #dfe9f4;
+  /* v1.7.6：對話框改柔和深藍灰邊——高飽和紅／金框只留給「當前操作目標」(.tut-focus) */
+  border: 3px solid #5b7a99;
+  box-shadow: 0 0 0 3px #c3d6e6, 4px 4px 0 var(--ink-soft);
+  z-index: 900;
+}
+#guide.hidden { display: none; }
+#guide.hidden * { pointer-events: none; }
+.guide-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.guide-mascot {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: mascotFloat 1.8s ease-in-out infinite;
+}
+.guide-mascot .px-icon { width: 28px; height: 28px; }
+.guide-name {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--gold-light, var(--gold));
+}
+.guide-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--bone);
+  letter-spacing: .5px;
+}
+.guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.guide-actions button { font-size: 12px; padding: 6px 12px; }
+#guide-btn.hidden { display: none; }
+#guide-skip {
+  background: #ffffff;
+  color: #2a5c8a;
+  font-size: 11px !important;
+  padding: 5px 12px !important;
+}
+@keyframes mascotFloat {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-5px) rotate(2deg); }
+}
+
+/* 提示框指到的操作區塊：粗金框呼吸 */
+.guide-focus {
+  outline: 3px solid var(--gold) !important;
+  outline-offset: 3px;
+  animation: guidePulse 1.1s ease-in-out infinite;
+}
+/* v1.7.6：教學焦點層級強化——4px 亮紅外框＋金黃光暈雙層呼吸，
+   只給「當前操作目標」，燈燈對話框改柔和深藍邊（見 #guide）。 */
+.tut-focus {
+  box-shadow:
+    0 0 0 4px #ff3b30,
+    0 0 22px rgba(255, 214, 10, .95),
+    0 0 42px rgba(255, 59, 48, .55) !important;
+  border-radius: 4px;
+  animation: tutPulse 1.05s ease-in-out infinite;
+  position: relative;
+  z-index: 4;
+}
+@keyframes tutPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 4px #ff3b30, 0 0 14px rgba(255, 214, 10, .75), 0 0 30px rgba(255, 59, 48, .40);
+  }
+  50% {
+    box-shadow: 0 0 0 6px #ffd60a, 0 0 28px rgba(255, 214, 10, 1), 0 0 52px rgba(255, 59, 48, .70);
+  }
+}
+/* board 階段：可放的空格亮綠色虛線呼吸框，直覺引導「點這裡放下」 */
+#board.tut-drop-hint .cell:not(.filled):not(.enemy-pawn) {
+  outline: 2px dashed #38d66b;
+  outline-offset: -3px;
+  animation: tutDropPulse 1.2s ease-in-out infinite;
+}
+@keyframes tutDropPulse {
+  0%, 100% { outline-color: rgba(56, 214, 107, .55); box-shadow: inset 0 0 0 rgba(56, 214, 107, 0); }
+  50%      { outline-color: rgba(56, 214, 107, 1); box-shadow: inset 0 0 12px rgba(56, 214, 107, .45); }
+}
+@keyframes guidePulse {
+  0%, 100% { outline-color: var(--gold); }
+  50% { outline-color: #d6253d; }
+}
+
+/* ===== 教學箭頭：跟著 guide-focus 一起標註「正在說明的那個東西」 =====
+ * 掛在 #app 內（跟介面一起縮放），位置由 tutorial.js 依目標元素換算；
+ * 預設在元素左側指向右；元素太靠左時改到元素上方指向下 */
+#guide-arrow {
+  position: absolute;
+  width: 0; height: 0;
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+  border-left: 14px solid var(--gold);
+  z-index: 902;                 /* 蓋過棋盤與提示框，不擋點擊 */
+  pointer-events: none;
+  filter: drop-shadow(1px 1px 0 var(--ink));
+  animation: guideArrowPulse 1.1s ease-in-out infinite;
+}
+#guide-arrow.point-down {
+  border-top: 14px solid var(--gold);
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-bottom: none;
+  animation: guideArrowPulseDown 1.1s ease-in-out infinite;
+}
+/* 左指變體：貼著左邊的細長元素（行動值長條）時，箭頭在元素右側指向左 */
+#guide-arrow.point-left {
+  border-right: 14px solid var(--gold);
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+  border-left: none;
+  animation: guideArrowPulseLeft 1.1s ease-in-out infinite;
+}
+#guide-arrow.hidden { display: none; }
+@keyframes guideArrowPulse {
+  0%, 100% { transform: translateX(0); opacity: 1; }
+  50% { transform: translateX(-6px); opacity: .5; }
+}
+@keyframes guideArrowPulseDown {
+  0%, 100% { transform: translateY(0); opacity: 1; }
+  50% { transform: translateY(-6px); opacity: .5; }
+}
+@keyframes guideArrowPulseLeft {
+  0%, 100% { transform: translateX(0); opacity: 1; }
+  50% { transform: translateX(6px); opacity: .5; }
+}
+
+/* ============================================================
+ * 即時傷害預覽：被機制卡強化的數字卡
+ * ============================================================ */
+.cell.buffed {
+  flex-direction: column;
+  gap: 0;
+  border-color: #a1142a;
+  box-shadow: inset 0 0 10px rgba(214,37,61, .28);
+}
+.cell .val-eff {
+  font-size: 21px;
+  line-height: 1.05;
+  color: var(--gold-light, #c01e35);
+  text-shadow: 0 0 6px rgba(214,37,61, .55);
+}
+.cell .val-raw {
+  font-size: 9px;
+  line-height: 1;
+  color: #3f6f9b;
+  text-decoration: line-through;
+}
+
+/* ============================================================
+ * 選項面板（傷害呈現 / 結算方式）
+ * ============================================================ */
+#options-btn {
+  margin-left: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 4px 8px;
+  cursor: pointer;
+  color: var(--bone);
+  background: var(--stone-light, var(--stone));
+  border: 2px solid var(--ink);
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255, 0.18),
+    inset -2px -2px 0 rgba(11,67,117,.12);
+}
+#options-btn:hover { color: var(--gold); }
+#options-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 640;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(11,67,117,.45);
+}
+#options-modal.hidden { display: none; }
+.options-box {
+  width: 660px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: 16px 20px 18px;
+  background: #dfe9f4;
+  border: 3px solid var(--gold-dark, var(--gold));
+  box-shadow: 0 0 0 3px #a9c6e2, 6px 6px 0 var(--ink-soft);
+}
+.options-box h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  letter-spacing: 2px;
+  color: var(--gold);
+}
+.opt-block { margin-bottom: 14px; }
+.opt-label {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: var(--gold-light, #c01e35);
+}
+.opt-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt-btn {
+  font-family: inherit;
+  font-size: 12px;
+  padding: 8px 12px;
+  cursor: pointer;
+  color: #2a5c8a;
+  background: #ffffff;
+  border: 3px solid var(--ink);
+  box-shadow: inset 2px 2px 0 #cfe6fb, inset -2px -2px 0 #e2ecf7;
+}
+.opt-btn:hover { color: var(--gold); }
+.opt-btn.active {
+  color: var(--ink);
+  background: var(--gold);
+  box-shadow: inset 2px 2px 0 #c01e35, inset -2px -2px 0 #c01e35;
+}
+.opt-hint {
+  margin: 6px 0 0;
+  min-height: 16px;
+  font-size: 11px;
+  letter-spacing: .5px;
+  color: #3f6f9b;
+}
+.options-foot { margin: 2px 0 12px; font-size: 11px; color: #3f6f9b; }
+#options-close-btn { font-size: 13px; padding: 8px 22px; }
+
+/* 傷害呈現：箭頭模式 */
+.cell .val-arrow {
+  font-size: 15px;
+  letter-spacing: 0;
+  color: var(--gold-light, #c01e35);
+  text-shadow: 0 0 6px rgba(214,37,61, .5);
+}
+
+/* 走過的節點：壓暗 + 綠色勾勾；走過的連線：暗金實線 */
+.node.done {
+  opacity: .45;
+  border-color: #ffffff;
+  cursor: default;
+}
+.node.done::after {
+  content: "✓";
+  position: absolute;
+  top: -11px;
+  right: -7px;
+  font-size: 12px;
+  font-weight: bold;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 #ffffff;
+}
+.node.current {
+  opacity: 1;
+  border-color: var(--sky);
+  box-shadow: 0 0 0 2px rgba(47,136,196,.45);
+}
+.link.passed {
+  height: 4px;
+  background: #e8a9b4;
+  box-shadow: 0 0 4px rgba(214,37,61, .45);
+}
+
+/* ============================================================
+ * 戰鬥：雙鏡頭（圖一 觀戰／結算　圖二 出牌）
+ *   .view-stage：聚光燈下的敵人 + 躺在地上的棋盤 + 傷害面板
+ *   .view-play ：正面棋盤 + 手牌 + 眼睛／確認攻擊
+ * ============================================================ */
+.battle-view {
+  position: relative;
+  width: 1000px;
+  height: 596px;
+}
+.battle-view.battle-pending {
+  opacity: 0;
+  transform: scale(.97);
+  pointer-events: none;
+}
+.battle-view.battle-arrive { animation: battleQuickFlash 160ms cubic-bezier(.16, 1, .3, 1) both; }
+.battle-view.battle-arrive .board-stage,
+.battle-view.battle-arrive #hand {
+  animation: battleContentFlash 400ms steps(4, end) both;
+}
+.battle-view.battle-arrive .board-stage { animation-delay: 20ms; }
+@keyframes battleQuickFlash {
+  0% { opacity: 0; transform: scale(.97); filter: brightness(1.65); }
+  45% { opacity: 1; transform: scale(1.015); filter: brightness(1.25); }
+  100% { opacity: 1; transform: scale(1); filter: brightness(1); }
+}
+@keyframes battleContentFlash {
+  0% { filter: brightness(1.8); opacity: .3; }
+  55% { filter: brightness(1.25); opacity: .75; }
+  100% { filter: none; opacity: 1; }
+}
+
+/* 頂部血量列 */
+.bv-top {
+  position: absolute;
+  left: 6px;
+  top: 0;
+  width: 650px;
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+.bv-side { width: 300px; }
+/* 標籤列加淺色像素面板：名稱／回合數／怪物意圖疊在夜空上也要清楚 */
+.bv-side .label {
+  min-height: 26px;
+  background: var(--stone);
+  border: 2px solid var(--ink);
+  padding: 3px 8px;
+  box-sizing: border-box;
+  box-shadow: inset 1px 1px 0 var(--stone-light), inset -1px -1px 0 var(--stone-dark);
+}
+
+/* ===== 玩家行動值：長直條，貼戰鬥畫面左緣 =====
+ * 水位從底部往上填；行動值減少＝水位下降，比橫條更直觀。
+ * 條寬 22px 落在手牌區左邊界（x 26）外的留白帶，高度吃滿戰鬥畫面（596px），
+ * 所以拉到再長也不會壓到手牌或其他 UI。怪物血條維持橫式。 */
+#player-hp-wrap {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  bottom: 2px;      /* 上 0 → 下 2px：幾乎整個戰鬥畫面高 */
+  width: 22px;
+  height: auto;     /* 蓋掉 .hp-bar-wrap 的 height:26px，改由 top/bottom 撐開 */
+  margin: 0;
+}
+#player-hp-wrap .hp-bar,
+#player-hp-wrap .hp-bar-ghost {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  top: auto;
+  width: 100%;
+  transition: height .25s ease-in-out;
+}
+#player-hp-wrap .hp-bar { z-index: 1; box-shadow: inset 3px 0 0 rgba(255,255,255, .3); }
+#player-hp-wrap .hp-bar-ghost { transition: height .5s ease .25s; }
+/* 行動值數字：掛在條子上端、玩家名稱面板正下方（量錶讀數，往右展開不擋條） */
+#player-hp-wrap .hp-text {
+  bottom: auto;
+  top: 36px;
+  left: 2px;
+  transform: none;
+}
+/* 玩家名稱面板右移，閃開左緣的行動值長條 */
+.bv-player .label { width: auto; margin-left: 28px; }
+
+/* ===== 左側可熔合提示面板（v1.4.6／v1.4.8 定位修正） =====
+ * 與玩家白色資訊條同住 .bv-player 這個垂直 flex 容器（gap 10px）：
+ *   → 面板永遠排在資訊條「下方」，不再用絕對座標硬押 top；
+ *     大字模式資訊條長高時整塊往下推，絕不會往回壓到頭像或行動值數字。
+ * 左緣 margin-left 28px ＝ 白色資訊條左緣，閃開左側 22px 行動值條與 50 數字標籤。
+ * 寬度由父層決定（300 − 28 ＝ 272），右界 306 < 棋盤左緣 356。
+ * 只在出牌（佈陣）鏡頭出現：.view-stage 直接隱藏。 */
+.bv-player {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;          /* 資訊條 ↔ 熔合面板的固定間距，零重疊 */
+}
+#battle-fusion-hints {
+  width: auto;        /* 由 .bv-player 撐開＝與白色資訊條等寬 */
+  margin-left: 28px;  /* 與資訊條同左緣：避開行動值長條與 50 數字標籤 */
+  max-height: 340px;  /* 下界仍離手牌提示列（約 y 425）很遠 */
+  box-sizing: border-box;
+  padding: 5px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: rgba(8, 20, 38, .84);
+  border: 2px solid var(--ink);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .08), 3px 3px 0 rgba(0, 0, 0, .38);
+  color: #dce9f7;
+  font-size: calc(12px * var(--font-scale, 1));
+  line-height: 1.35;
+}
+#battle-fusion-hints.hidden { display: none; }
+/* 觀戰／結算鏡頭：整個面板收起來（用 id 權重才蓋得過上面的 display:flex） */
+.view-stage #battle-fusion-hints { display: none; }
+.fh-title {
+  margin: 0;
+  font-size: calc(12px * var(--font-scale, 1));
+  color: var(--gold);
+  letter-spacing: .5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 約 4 組後在面板內捲動，不撐高面板、不壓到手牌；原生捲軸一律隱藏 */
+.fh-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  max-height: calc(96px * var(--font-scale, 1));
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;        /* Firefox */
+  -ms-overflow-style: none;     /* 舊 Edge／IE */
+}
+.fh-list::-webkit-scrollbar { display: none; }   /* Chrome／Safari／Electron */
+.fh-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 3px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .04);
+  font-size: calc(11px * var(--font-scale, 1));
+  line-height: 1.2;
+  cursor: pointer;
+  min-width: 0;
+}
+.fh-row.auto { border-left: 3px solid var(--gold); }   /* 棋盤上相鄰：確認攻擊時自動熔合 */
+/* v1.4.7 奇蹟配方代價付不起：半透明列出＋附註缺什麼（看得到目標好規劃） */
+.fh-row.unaffordable { opacity: .55; }
+.fh-lack {
+  padding: 0 3px;
+  line-height: 1.2;
+  border: 1px solid #b0455a;
+  color: #ffb3c0;
+  font-size: calc(10px * var(--font-scale, 1));
+  white-space: nowrap;
+}
+.fh-row:hover, .fh-row.active { border-color: var(--gold); background: rgba(255, 212, 121, .16); }
+.fh-chip {
+  max-width: 88px;
+  padding: 0 3px;
+  border: 1px solid;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(11px * var(--font-scale, 1));
+  line-height: 1.3;
+}
+.fh-chip.num { color: #bcdcff; border-color: #3f6f9b; }
+.fh-chip.mech { color: #ffc9d3; border-color: #c24b62; }
+.fh-chip.func { color: #ffffff; border-color: #8fb6d6; }
+.fh-chip.curse { color: #d9a5ff; border-color: #7a4bb5; }
+.fh-arrow { color: var(--gold); }
+.fh-out {
+  color: #bff5c8;
+  font-weight: bold;
+  line-height: 1.2;
+  max-width: 104px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fh-cost {
+  padding: 0 3px;
+  line-height: 1.2;
+  border: 1px solid #8a6a1f;
+  color: #ffd479;
+  font-size: calc(10px * var(--font-scale, 1));
+  white-space: nowrap;
+}
+.fh-hand-tag {
+  padding: 0 3px;
+  line-height: 1.2;
+  border: 1px solid #3f6f9b;
+  color: #9ec8ea;
+  font-size: calc(10px * var(--font-scale, 1));
+}
+/* v1.4.9 產物落點徽章：確認攻擊「之前」就知道合成卡會落在哪一格 */
+.fh-land {
+  padding: 0 3px;
+  line-height: 1.2;
+  border: 1px solid #3f8f5f;
+  color: #a8ecc3;
+  background: rgba(63, 143, 95, .14);
+  font-size: calc(10px * var(--font-scale, 1));
+  white-space: nowrap;
+}
+.fh-empty {
+  margin: 0;
+  color: #8ba6bf;
+  font-size: calc(11px * var(--font-scale, 1));
+}
+.fh-empty.hidden, .fh-row.hidden { display: none; }
+/* 高亮聯動：滑過提示條目 → 對應材料卡（手牌）／棋盤格脈動發光 */
+.card.fuse-hint-glow, .cell.fuse-hint-glow {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+  animation: fuseHintPulse .7s ease-in-out infinite;
+}
+@keyframes fuseHintPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 212, 121, .85); }
+  50%      { box-shadow: 0 0 12px 4px rgba(255, 212, 121, .55); }
+}
+
+/* ===== v1.5.1 敵方棋子（AI 3 敵我共用 5×5 棋盤）：暗紅像素框＋深紅微光＋攻擊徽章 =====
+   與玩家藍／紅／綠卡強烈區隔；敵格不可拖曳不可點（JS 端不掛任何監聽）。 */
+.cell.enemy-pawn {
+  position: relative;
+  background: #2a0a12;
+  border: 3px solid #5c1220;
+  color: #ff8fa0;
+  cursor: default;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 143, 160, .18),
+    inset -2px -2px 0 rgba(0, 0, 0, .5),
+    0 0 10px rgba(214, 37, 61, .35);
+}
+.cell.enemy-pawn svg { width: 26px; height: 26px; image-rendering: pixelated; opacity: .9; }
+.enemy-atk {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  font-size: clamp(9px, calc(10px * var(--font-scale, 1)), 12px);   /* 5×5 單格 48px：clamp 封頂，大字模式不溢出 */
+  font-weight: bold;
+  line-height: 1;
+  color: #ffd2da;
+  background: #7e1830;
+  border: 1px solid #ffb3c0;
+  padding: 0 2px;
+  pointer-events: none;
+}
+/* 光環警告預覽：拖曳／點選 ⚠️ 無差別光環機制卡滑過 → 範圍內敵格紅框脈動 */
+.cell.enemy-warning {
+  border-color: #ff4d6a;
+  animation: enemyWarnPulse .55s ease-in-out infinite alternate;
+}
+@keyframes enemyWarnPulse {
+  from { box-shadow: inset 0 0 0 2px rgba(255, 77, 106, .5), 0 0 6px rgba(255, 77, 106, .4); }
+  to   { box-shadow: inset 0 0 0 4px rgba(255, 77, 106, .95), 0 0 18px rgba(255, 77, 106, .8); }
+}
+/* v1.5.5 敵方紫卡數值：上下雙層主從排版（中央主數字＋下方原值小字），防橫向溢出 */
+.enemy-atk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+}
+.ep-num-value {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+}
+.ep-atk-main {
+  font-size: clamp(1.1rem, 2.2vw, 1.45rem);
+  font-weight: bold;
+  line-height: 1;
+  color: #fff;
+}
+.ep-atk-main.up {
+  color: #ff4d6d;
+  text-shadow: 0 0 7px rgba(255, 77, 109, .8), 0 0 2px rgba(255, 255, 255, .9);
+}
+.ep-atk-main.down {
+  color: #38bdf8;
+  text-shadow: 0 0 7px rgba(56, 189, 248, .8), 0 0 2px rgba(255, 255, 255, .9);
+}
+.ep-atk-base {
+  font-size: .65rem;
+  opacity: .65;
+  line-height: 1.15;
+  font-weight: normal;
+}
+.enemy-atk.warn {
+  font-size: clamp(11px, calc(13px * var(--font-scale, 1)), 15px);   /* 「6→12」紅字放大 */
+  color: #ffffff;
+  background: #d6253d;
+  border-color: #ffffff;
+}
+/* ===== 戰地熔合產物落點標記（v1.4.8） =====
+ * 合成演出播完後，產物佔格整段結算期間持續亮金框脈動，錨點格右上角掛「新」徽章——
+ * 玩家不用再猜「最終卡落在哪一格」。clearBattleFx() 會在結算結束時收掉。 */
+.cell.fuse-land {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+  animation: fuseHintPulse .9s ease-in-out infinite;
+}
+.fuse-land-tag {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  padding: 0 3px;
+  background: var(--gold);
+  color: #3a2a05;
+  font-size: calc(9px * var(--font-scale, 1));
+  line-height: 1.2;
+  border: 1px solid #8a6a1f;
+  z-index: 2;
+  pointer-events: none;
+}
+/* v1.4.9 出牌階段的產物落點預演（熔合提示列滑過時）：
+ *   落點不在材料格 → 綠框脈動；落點＝材料格（原地合成）→ 金框上疊 📍 大頭釘 */
+.cell.fuse-land-glow {
+  outline: 3px solid #7ef29a;
+  outline-offset: -3px;
+  animation: fuseHintPulse .9s ease-in-out infinite;
+}
+.fuse-land-pin {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  font-size: calc(10px * var(--font-scale, 1));
+  line-height: 1;
+  z-index: 2;
+  pointer-events: none;
+  text-shadow: 0 0 3px rgba(0, 0, 0, .85);
+}
+/* 怪物意圖高危（一擊致死）：亮紅＋脈衝閃爍警告 */
+#monster-hp-text.intent-danger {
+  color: var(--red-light);
+  font-weight: bold;
+  animation: intentPulse .9s ease-in-out infinite;
+}
+@keyframes intentPulse {
+  0%, 100% { opacity: 1; text-shadow: 0 0 6px rgba(224, 54, 79, .55); }
+  50%      { opacity: .55; text-shadow: 0 0 2px rgba(224, 54, 79, .2); }
+}
+
+/* 右上方固定日誌 */
+/* ===== v1.3.6 戰鬥日誌收折：按鈕整併進右側戰情面板最上方，與下方卡片同寬 ===== */
+#log-btn {
+  width: 100%;
+  /* v1.3.6：<button> 的 UA 預設 margin 是 4px，配 width:100% 會凸出面板 4px，
+   * 導致「戰報鈕」與下方卡片左右不對齊（大字模式量測時抓到）。 */
+  margin: 0;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+  padding: 7px 9px;
+  cursor: pointer;
+  color: var(--bone);
+  background: var(--stone);
+  border: 3px solid var(--ink);
+  box-shadow:
+    inset 2px 2px 0 var(--stone-light),
+    inset -2px -2px 0 var(--stone-dark),
+    3px 3px 0 var(--ink-soft);
+}
+#log-btn.ping {
+  animation: logPing .6s ease-out;
+  color: #ffffff;
+  background: var(--red-dark, #a02035);
+}
+@keyframes logPing {
+  0%   { transform: scale(1); }
+  30%  { transform: scale(1.14) rotate(-2deg); }
+  60%  { transform: scale(.96); }
+  100% { transform: scale(1); }
+}
+#log-wrap {
+  width: 100%;
+  display: none;              /* 預設收折 */
+}
+#log-wrap.open { display: block; }
+#log-wrap.collapsed { display: none; }
+.log-title {
+  margin: 0 0 3px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--gold-light, #c01e35);
+}
+
+/* ===== 圖一：聚光燈舞台 ===== */
+#stage-scene {
+  position: absolute;
+  left: 50%;
+  top: 58px;
+  transform: translateX(-50%);
+  width: 640px;
+  height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.spotlight {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 430px;
+  height: 300px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(255,255,255,.85) 0%, rgba(255,255,255,.55) 58%, rgba(255,255,255,0) 100%);
+  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+  pointer-events: none;
+  animation: spotFlicker 3.4s ease-in-out infinite;
+}
+@keyframes spotFlicker {
+  0%, 100% { opacity: .92; }
+  46% { opacity: 1; }
+  52% { opacity: .84; }
+}
+/* 光錐打在敵人腳邊的光池（草圖裡的橢圓） */
+.spotlight-pool {
+  position: absolute;
+  left: 50%;
+  top: 268px;
+  width: 380px;
+  height: 84px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255,255,255,.85) 0%, rgba(255,255,255,.55) 52%, transparent 72%);
+  pointer-events: none;
+}
+.stage-floor {
+  position: absolute;
+  left: 50%;
+  top: 382px;
+  width: 470px;
+  height: 120px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(11,67,117,.09) 0%, rgba(11,67,117,.05) 46%, transparent 70%);
+  pointer-events: none;
+}
+/* 怪物本體：霓虹房間——近黑底＋粉色霓虹框（壞燈管 flicker），怪物自帶青色呼吸光 */
+.stage-enemy {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 8px 16px;
+  background: #101c33;
+  border: 3px solid #ff6ec7;
+  box-shadow:
+    0 0 10px rgba(255,110,199,.50),
+    0 0 28px rgba(255,110,199,.24),
+    inset 0 0 18px rgba(125,249,255,.10);
+  animation: neonFlicker 7s linear infinite;
+}
+/* 壞燈管：偶爾瞬間熄一下再亮回來 */
+@keyframes neonFlicker {
+  0%, 6.8%    { border-color: #ff6ec7; box-shadow: 0 0 10px rgba(255,110,199,.50), 0 0 28px rgba(255,110,199,.24), inset 0 0 18px rgba(125,249,255,.10); }
+  7%, 7.4%    { border-color: #8e1d5f; box-shadow: 0 0 3px rgba(255,110,199,.16), inset 0 0 6px rgba(125,249,255,.05); }
+  7.6%, 41%   { border-color: #ff6ec7; box-shadow: 0 0 10px rgba(255,110,199,.50), 0 0 28px rgba(255,110,199,.24), inset 0 0 18px rgba(125,249,255,.10); }
+  41.3%, 41.8% { border-color: #8e1d5f; box-shadow: 0 0 3px rgba(255,110,199,.16), inset 0 0 6px rgba(125,249,255,.05); }
+  42%, 78%    { border-color: #ff6ec7; box-shadow: 0 0 10px rgba(255,110,199,.50), 0 0 28px rgba(255,110,199,.24), inset 0 0 18px rgba(125,249,255,.10); }
+  78.2%       { border-color: #8e1d5f; box-shadow: 0 0 3px rgba(255,110,199,.16), inset 0 0 6px rgba(125,249,255,.05); }
+  78.5%, 100% { border-color: #ff6ec7; box-shadow: 0 0 10px rgba(255,110,199,.50), 0 0 28px rgba(255,110,199,.24), inset 0 0 18px rgba(125,249,255,.10); }
+}
+/* 怪物死亡後聚光燈熄滅：霓虹框跟著變暗收工 */
+#stage-scene.stage-dark .stage-enemy {
+  animation: none;
+  border-color: #6e1550;
+  box-shadow: 0 0 6px rgba(255,110,199,.18), inset 0 0 10px rgba(125,249,255,.06);
+}
+.stage-avatar {
+  width: 76px;
+  height: 76px;
+  /* 怪物頭像不要藍色底座：近黑框／夜空上直接透出背景 */
+  background: transparent;
+  /* 浮動＋青色呼吸光暈（死亡演出由 #monster-avatar.monster-death 接手覆蓋） */
+  animation: titleFloat 2.8s ease-in-out infinite, cyanBreath 3.2s ease-in-out infinite;
+}
+/* 青色呼吸：光暈強弱循環，像怪物在發光呼吸 */
+@keyframes cyanBreath {
+  0%, 100% { filter: drop-shadow(0 0 3px rgba(125,249,255,.35)) drop-shadow(0 0 9px rgba(125,249,255,.16)); }
+  50%      { filter: drop-shadow(0 0 7px rgba(125,249,255,.85)) drop-shadow(0 0 18px rgba(125,249,255,.38)); }
+}
+.stage-avatar .px-icon { width: 68px; height: 68px; }
+/* v1.3.6 去重疊：舞台紫框底部那條「特性說明長框」已移除，
+ * 特性文字只保留右側「怪物特性」卡一處（見 #battle-side .monster-trait）。 */
+
+/* 傷害面板（v1.5.1 一鏡到底）：從觀戰舞台搬到「怪物血條下方」浮動顯示，
+   不再跟著 #stage-scene 一起顯隱——結算數字隨時看得見 */
+.damage-panel {
+  position: static;   /* v1.5.3：住在右側欄 #battle-side（聖物卡下方），寬度由 flex 撐開 */
+  width: auto;
+  margin: 0;
+  padding: 6px 8px 8px;
+  text-align: center;
+  background: #dfe9f4;
+  border: 3px solid #b0288a;   /* 深粉邊框：呼應怪物霓虹框 */
+  box-shadow: inset 2px 2px 0 #d3e2f1, inset -2px -2px 0 #a9c6e2, 3px 3px 0 var(--ink-soft), 0 0 8px rgba(255,110,199,.28);
+  box-sizing: border-box;
+}
+.dmg-label {
+  margin: 0;
+  font-size: calc(11px * var(--font-scale, 1));
+  letter-spacing: 3px;
+  color: #3f6f9b;
+}
+.dmg-value {
+  margin: 2px 0 0;
+  font-size: clamp(30px, 30px * var(--font-scale, 1), 40px);   /* 5×5 版面縮小傷害數字防擠壓 */
+  line-height: 1;
+  font-weight: bold;
+  color: var(--gold);
+  text-shadow: 3px 3px 0 #ffffff;
+}
+.dmg-value.bump { animation: dmgBump .22s ease-out; }
+@keyframes dmgBump {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.22); color: #d6253d; }
+  100% { transform: scale(1); }
+}
+.dmg-note {
+  margin: 3px 0 0;
+  min-height: 16px;
+  font-size: 11px;
+  color: #3f6f9b;
+}
+
+/* ===== 棋盤（v1.5.0 一鏡到底：恆為正面立起的 5×5 主戰場） ===== */
+.board-stage {
+  position: absolute;
+  left: 50%;
+  width: 288px;
+  margin-left: -144px;
+  top: 112px;
+  transform-origin: top center;   /* v1.5.5：origin 在上緣，縮放只往下收 */
+  transform: perspective(900px) rotateX(0deg) scale(1);
+  transition: opacity .25s ease-out;
+  will-change: transform;         /* v1.7.0：拿起／放下棋盤全程走合成層 */
+  z-index: 4;
+}
+.view-play .preview-total { display: block; }
+
+/* ===== 圖二：出牌列 ===== */
+.play-tray {
+  position: absolute;
+  left: 50%;
+  /* v1.3.6：底部安全邊距 16px——手牌與「🎒 道具」按鈕不貼視窗底邊、不切邊 */
+  bottom: 16px;
+  width: 1000px;
+  margin-left: -500px;
+  padding: 0 26px;
+}
+/* v1.5.0 一鏡到底：觀戰／佈陣雙鏡頭 CSS 已整組移除——
+ *   戰鬥畫面恆為正面 5×5 主戰場（.view-play 版），手牌與確認鈕常駐可見。
+ * v1.5.5：棋盤與手牌之間的操作提示條已永久移除（DOM 節點與樣式全刪），
+ *   不再佔用垂直高度，也不會壓到左側行動值直條。 */
+.play-main { display: flex; gap: 14px; align-items: flex-start; justify-content: center; }
+.play-side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 152px;
+  flex: 0 0 auto;
+}
+/* v1.5.1 一鏡到底：#eye-btn 已移除——「確認攻擊」是右下唯一主動作 */
+.play-side #confirm-btn { padding: 14px 8px; font-size: 14px; }
+/* 鏡頭切換時的小提示 */
+
+
+/* ============================================================
+ * 【淺色主題修正】棋盤上的卡＝深藍／紅籌碼，容器維持淺底
+ * ============================================================ */
+.cell.filled {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+  box-shadow: inset 0 0 10px rgba(255,255,255, .16);
+}
+/* 機制卡放上棋盤：紅籌碼＋白圖示 */
+.cell.mech {
+  background: var(--mech);
+  border-color: var(--mech-dark);
+  color: #ffffff;
+}
+.cell.mech.multi-body { background: var(--mech-dark); }
+/* 白色物品卡放上棋盤（v1.4.6）：白籌碼＋深藍圖示 */
+.cell.func {
+  background: var(--func);
+  border-color: var(--func-dark);
+  color: var(--ink);
+}
+/* 綠色特殊卡放上棋盤：綠籌碼（與紅色機制卡區隔） */
+.cell.mech.green { background: var(--green); border-color: var(--green-dark); }
+.cell.mech.green.multi-body { background: var(--green-dark); }
+/* 地圖節點：深藍小卡（圖示的白才看得出來） */
+.node { background: var(--blue); }
+.node .nlabel { color: #ffffff; }
+/* 標題字的硬陰影：淺底上用淡藍才不會糊成光暈 */
+/* v1.5.2 標題去重影：h1 不再畫淡藍位移副本（PIXEL DUNGEON 後方的灰色重影） */
+h2, #end-title, #cycle-title { text-shadow: 4px 4px 0 #a9c6e2; }
+h1 { text-shadow: none; }
+
+/* ============================================================
+ * 【背景：巨塔電梯】16:9 車廂窗景
+ *   窗外：遠牆 → 主結構 → 樓層主題（齒輪／霓虹／懸燈／熔爐）→ 近景鋼架
+ *   窗內：玻璃斜光、窗框隔柵、車廂門框與頂板／窗台
+ *   速度：JS 依 data-pace 的 --pace 累積 background-position，換檔不跳格
+ * ============================================================ */
+#bg-lift {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: .85;                 /* 背景整體淡化：前景 UI 與文字更突出 */
+  background: #070a14;
+  --ink: #0b4375;
+  --ink-dark: #06263f;
+  --blue: #2f88c4;
+  --horizon: #d6253d;           /* 地平線紅：輪次愈晚愈紅 */
+  --sun: #ffd16b;
+  --accent: #ffd166;            /* 該層主題的重點燈色 */
+  --tone-dim: 0;
+  --pace: .55;                  /* 視差速度倍率：地圖低速巡航 */
+}
+#app { position: relative; z-index: 1; }
+
+#bg-lift[data-tone="2"] { --horizon: #e0364f; --tone-dim: .05; }
+#bg-lift[data-tone="3"] { --horizon: #e0364f; --sun: #e0364f; --tone-dim: .10; }
+
+/* 夜空：硬邊色帶自深夜漸亮到地平線紅，右下角掛像素夕陽 */
+.lift-sky {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(180deg,
+    #05070f 0 16%,
+    #0a1020 16% 34%,
+    #101c33 34% 44%,
+    #2a2340 44% 57%,
+    #7d3d4f 57% 68%,
+    #d9694a 68% 78%,
+    #ffb257 78% 87%,
+    var(--horizon) 87% 100%);
+}
+.lift-sky::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 40%;
+  background-image:
+    radial-gradient(circle at 24px 30px, rgba(255, 255, 255, .9) 0 2px, transparent 3px),
+    radial-gradient(circle at 100px 96px, rgba(255, 255, 255, .45) 0 1px, transparent 2px),
+    radial-gradient(circle at 60px 120px, rgba(255, 255, 255, .3) 0 1px, transparent 2px);
+  background-size: 190px 176px, 260px 250px, 340px 300px;
+  background-repeat: repeat;
+}
+.lift-sky::after {
+  content: "";
+  position: absolute;
+  left: 23%;
+  top: 62%;
+  width: 92px;
+  height: 92px;
+  background: var(--sun);
+  box-shadow:
+    0 0 0 10px rgba(255, 209, 107, .26),
+    0 0 0 26px rgba(255, 178, 87, .14),
+    0 0 0 54px rgba(214, 37, 61, .08);
+}
+
+/* 窗外四層視差：位移由 map.js 的 liftDrive 累積（transform 合成層，不做逐幀重繪） */
+.lift-scroll { position: absolute; inset: 0; will-change: transform; }
+.lift-tower, .lift-far, .lift-mid, .lift-near, .lift-dust {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: -700px;
+  bottom: -700px;
+  background-repeat: repeat;
+  background-position: 0 0;
+  image-rendering: pixelated;
+}
+.lift-tower {
+  --tile: 480px;
+  background-image: url("../assets/lift-tower-far.svg");
+  background-size: auto var(--tile);
+  opacity: .9;
+}
+.lift-far {
+  --tile: 400px;
+  background-image: url("../assets/lift-tower-mid.svg");
+  background-size: auto var(--tile);
+  opacity: .92;
+}
+.lift-mid {
+  --tile: 640px;
+  background-image: url("../assets/lift-gear.svg");
+  background-size: auto var(--tile);
+}
+.lift-near {
+  --tile: 360px;
+  background-image: url("../assets/lift-fore.svg");
+  background-size: 100% var(--tile);
+  background-repeat: repeat-y;
+  opacity: .85;
+}
+.lift-dust {
+  --tile: 200px;
+  background-image: url("../assets/lift-dust.svg");
+  background-size: auto var(--tile);
+  opacity: .55;
+}
+
+/* 加速衝刺：窗外拉出像素風切線（只在 boost 出現） */
+.lift-streaks {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity .25s steps(3, end);
+  background-image: repeating-linear-gradient(90deg,
+    transparent 0 46px,
+    rgba(255, 255, 255, .10) 46px 48px,
+    transparent 48px 96px);
+}
+#bg-lift[data-pace="boost"] .lift-streaks { opacity: .55; animation: liftStreak .3s steps(2, end) infinite; }
+#bg-lift[data-pace="boss"] .lift-streaks { opacity: .18; }
+@keyframes liftStreak {
+  from { transform: translateY(-28px); }
+  to   { transform: translateY(0); }
+}
+
+/* 玻璃：斜線反光＋上下漸層（硬邊，不用模糊） */
+.lift-glass {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(6, 38, 63, var(--tone-dim));
+  background-image:
+    linear-gradient(180deg,
+      rgba(11, 67, 117, .22) 0 8%,
+      rgba(11, 67, 117, .08) 8% 46%,
+      rgba(255, 178, 87, .05) 46% 72%,
+      rgba(214, 37, 61, .10) 72% 100%),
+    linear-gradient(114deg,
+      transparent 0 11%,
+      rgba(255, 255, 255, .15) 11% 15%,
+      transparent 15% 27%,
+      rgba(255, 255, 255, .06) 27% 29%,
+      transparent 29%),
+    linear-gradient(114deg,
+      transparent 0 63%,
+      rgba(255, 255, 255, .09) 63% 65%,
+      transparent 65%);
+  box-shadow: inset 0 0 170px rgba(6, 38, 63, .35);
+}
+
+/* 窗框隔柵：兩道直梃 + 一道橫檔（像素硬邊，帶內側反光） */
+.lift-mullion {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .62;
+  background-image:
+    linear-gradient(90deg,
+      transparent 0 calc(33.33% - 4px), var(--ink) calc(33.33% - 4px) calc(33.33% + 4px),
+      rgba(255, 255, 255, .22) calc(33.33% + 4px) calc(33.33% + 6px),
+      transparent calc(33.33% + 6px) calc(66.66% - 4px), var(--ink) calc(66.66% - 4px) calc(66.66% + 4px),
+      rgba(255, 255, 255, .22) calc(66.66% + 4px) calc(66.66% + 6px),
+      transparent calc(66.66% + 6px)),
+    linear-gradient(180deg,
+      transparent 0 calc(32% - 5px), var(--ink) calc(32% - 5px) calc(32% + 5px),
+      rgba(255, 255, 255, .20) calc(32% + 5px) calc(32% + 7px),
+      transparent calc(32% + 7px));
+}
+
+/* 電梯門框：厚實深藍硬邊，內側兩道亮／暗倒角 */
+.lift-frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 16px solid var(--ink);
+  box-shadow:
+    inset 0 0 0 3px var(--ink-dark),
+    inset 0 0 0 6px var(--blue),
+    inset 0 0 0 8px var(--ink-dark);
+}
+
+/* 車廂內框：頂板（含天花板燈）＋左右立柱＋窗台，壓在玻璃最上層 */
+.lift-car {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(180deg, var(--ink-dark) 0 26px, var(--ink) 26px 34px, rgba(6, 38, 63, .55) 34px 40px, transparent 40px),
+    linear-gradient(180deg, transparent 0 30px, var(--accent) 30px 34px, transparent 34px),
+    linear-gradient(0deg, var(--ink-dark) 0 34px, var(--ink) 34px 46px, rgba(6, 38, 63, .45) 46px 52px, transparent 52px),
+    linear-gradient(90deg, var(--ink-dark) 0 22px, var(--ink) 22px 28px, transparent 28px),
+    linear-gradient(270deg, var(--ink-dark) 0 22px, var(--ink) 22px 28px, transparent 28px);
+  background-size: 100% 100%, 320px 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-position: 0 0, 50% 0, 0 100%, 0 0, 100% 0;
+  background-repeat: no-repeat, repeat-x, no-repeat, no-repeat, no-repeat;
+}
+
+/* 到站煞車：車廂整體微頓、回彈一次（時長與 playLiftBrake 的 900ms 清理同步） */
+#bg-lift.brake { animation: liftBrake .90s steps(4, end) 1; }
+@keyframes liftBrake {
+  0%, 100% { transform: translateY(0); }
+  28% { transform: translateY(5px); }
+  62% { transform: translateY(-3px); }
+}
+
+/* 戰鬥中車廂懸吊微浮（窗外照樣上升，不會停住） */
+#bg-lift.stopped .lift-scroll { animation: liftBob 4.8s ease-in-out infinite; }
+@keyframes liftBob {
+  0%   { transform: translateY(-4px); }
+  12%  { transform: translateY(0); }
+  58%  { transform: translateY(-2px); }
+  100% { transform: translateY(0); }
+}
+
+/* 融合／重擊／Boss：玻璃透出對應色光 */
+#bg-lift[data-pulse="attack"] .lift-glass { background-color: rgba(214, 37, 61, .16); }
+#bg-lift[data-pulse="merge"] .lift-glass { background-color: rgba(243, 179, 61, .18); }
+#bg-lift[data-pulse="boss"] .lift-glass { background-color: rgba(214, 37, 61, .28); }
+
+/* 四種樓層主題：1-3 齒輪鐘樓、4-6 霓虹導管、7-9 懸燈中庭、10/BOSS 熔爐核心 */
+#bg-lift[data-scene="gear"] { --accent: #ffd166; --sun: #ffd16b; }
+#bg-lift[data-scene="gear"] .lift-mid { background-image: url("../assets/lift-gear.svg"); --tile: 640px; }
+#bg-lift[data-scene="neon"] { --accent: #2de2e6; --sun: #e036a0; }
+#bg-lift[data-scene="neon"] .lift-mid { background-image: url("../assets/lift-neon.svg"); --tile: 640px; }
+#bg-lift[data-scene="atrium"] { --accent: #ffae45; --sun: #ffb34e; }
+#bg-lift[data-scene="atrium"] .lift-mid { background-image: url("../assets/lift-atrium.svg"); --tile: 640px; }
+#bg-lift[data-scene="core"] { --accent: #ff6b4a; --sun: #ffc43d; }
+#bg-lift[data-scene="core"] .lift-mid { background-image: url("../assets/lift-core.svg"); --tile: 640px; }
+
+/* 速度倍率：地圖低速巡航 → 推進衝刺 → 戰鬥平穩巡航／Boss 略快 */
+#bg-lift[data-pace="map"] { --pace: .55; }
+#bg-lift[data-pace="cruise"] { --pace: 1; }
+#bg-lift[data-pace="boost"] { --pace: 4.6; }
+#bg-lift[data-pace="boss"] { --pace: 1.5; }
+
+/* 換樓層：一塊樓板陰影掠過窗外，蓋掉景色瞬間跳色 */
+#bg-lift::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    transparent 0 30%,
+    rgba(6, 38, 63, .10) 38%,
+    rgba(6, 38, 63, .18) 50%,
+    rgba(6, 38, 63, .26) 55%,
+    rgba(255, 255, 255, .55) 55.4%,
+    rgba(6, 38, 63, .10) 56%,
+    transparent 62% 100%);
+}
+#bg-lift.shift::after { animation: liftPass .7s ease-out; }
+@keyframes liftPass {
+  0%   { transform: translateY(-100%); opacity: 0; }
+  18%  { opacity: 1; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+
+/* 離站：從懸吊狀態回到全速，先頓一下再走 */
+#bg-lift .lift-scroll.depart { animation: liftDepart .6s ease-out; }
+@keyframes liftDepart {
+  0%   { transform: translateY(4px); }
+  45%  { transform: translateY(-2px); }
+  100% { transform: translateY(0); }
+}
+
+/* 減少動態：風切線與懸浮全關（視差位移由 JS 依同一偏好停用） */
+@media (prefers-reduced-motion: reduce) {
+  #bg-lift .lift-streaks { display: none; }
+  #bg-lift.stopped .lift-scroll { animation: none; }
+}
+
+/* 地圖連線：淺底上要看得見 */
+.link { background: #9dbdd8; }
+
+/* ============================================================
+ * 【戰後商店】普通戰鬥勝利後從底部彈出的卡包抽卡面板
+ * ============================================================ */
+#post-shop {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  width: 660px;
+  padding: 10px 16px 12px;
+  text-align: center;
+  background: #dfe9f4;
+  border: 3px solid var(--ink);
+  box-shadow: inset 2px 2px 0 #d3e2f1, inset -2px -2px 0 #a9c6e2, 4px 4px 0 var(--ink-soft);
+  z-index: 500;
+}
+#post-shop.hidden { display: none; }
+.post-shop-title {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: 2px;
+  color: var(--bone);
+}
+.post-shop-sub {
+  margin: 2px 0 6px;
+  font-size: 12px;
+  color: #3f6f9b;
+}
+.post-packs {
+  display: flex;
+  flex-wrap: wrap;   /* v1.4.6：最多 5 個卡包（新增道具卡包），必要時換行不擠出面板 */
+  gap: 10px;
+  justify-content: center;
+  margin: 4px 0 6px;
+}
+/* 卡包：像素禮盒造型，五種顏色 */
+.pack {
+  flex: 0 1 138px;   /* 可收縮：5 包時自動壓窄（約 118px），4 包維持原寬 */
+  min-width: 104px;
+  padding: 8px 6px 6px;
+  cursor: pointer;
+  color: #ffffff;
+  border: 3px solid var(--ink);
+  box-shadow: inset 3px 3px 0 rgba(255,255,255,.35), inset -3px -3px 0 rgba(0,0,0,.28), 3px 3px 0 var(--ink-soft);
+}
+.pack .pack-icon { font-size: 20px; line-height: 1; }
+.pack .pack-name { font-size: 12px; font-weight: bold; margin: 3px 0 1px; }
+.pack .pack-desc { font-size: 9px; line-height: 1.3; opacity: .92; }
+.pack .pack-price { font-size: 13px; font-weight: bold; margin-top: 4px; text-shadow: 1px 1px 0 rgba(0,0,0,.35); }
+/* 秘術卡包標籤（v1.3.7）：一句話點出綠卡的三種價值，前期看到就知道該不該存錢 */
+.pack .pack-tag {
+  margin-top: 4px;
+  padding: 2px 5px;
+  font-size: 8px;
+  line-height: 1.35;
+  font-weight: bold;
+  letter-spacing: .3px;
+  color: #ffffff;
+  background: rgba(0, 0, 0, .3);
+  border: 1px solid rgba(255, 255, 255, .6);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .25);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.pack.disabled { opacity: .45; cursor: not-allowed; }
+.pack.blue   { background: var(--blue); }
+.pack.red    { background: var(--mech); }
+.pack.green  { background: var(--green); }
+/* 道具卡包（v1.4.6）：白底對應「白色物品卡」，文字改深藍才看得清 */
+.pack.item {
+  background: #ffffff;
+  color: var(--ink);
+}
+.pack.item .pack-desc { color: #2a5c8a; opacity: 1; }
+.pack.item .pack-price { color: var(--ink); text-shadow: none; }
+.pack.rainbow {
+  background: linear-gradient(135deg, var(--blue) 0 34%, var(--mech) 34% 67%, var(--green) 67% 100%);
+}
+/* 機關包三選一：開 3 張紅卡挑 1（掛在卡包列下方） */
+.post-pack-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  margin-top: 6px;
+  border: 2px dashed rgba(255, 255, 255, .45);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .35);
+}
+.post-pack-choice .choice-label {
+  flex: 0 0 84px;
+  font-size: 10px;
+  line-height: 1.4;
+  font-weight: bold;
+  color: var(--bone);
+}
+.post-pack-choice .card { cursor: pointer; }
+.post-pack-choice .card:hover { transform: translateY(-2px); }
+.post-shop-result {
+  margin: 2px 0 8px;
+  min-height: 17px;
+  font-size: 12px;
+  font-weight: bold;
+  color: var(--bone);
+}
+#post-shop-close {
+  padding: 8px 18px;
+  font-size: 13px;
+}
+
+/* ============================================================
+ * 【卡牌全屏彈窗】獲得／失去卡時的焦點演出
+ * ============================================================ */
+#card-popup {
+  position: fixed;
+  inset: 0;
+  z-index: 950;   /* 蓋過一切（選項 640、回合橫幅 610） */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 24, 43, .72);
+}
+#card-popup.hidden { display: none; }
+.card-popup-box {
+  min-width: 300px;
+  max-width: 460px;
+  padding: 16px 22px 18px;
+  text-align: center;
+  background: #dfe9f4;
+  border: 3px solid var(--ink);
+  box-shadow: 0 0 0 3px #a9c6e2, 0 0 0 6px var(--ink-soft), 8px 8px 0 rgba(6,24,43,.4);
+}
+.card-popup-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+  letter-spacing: 3px;
+  color: var(--bone);
+}
+.card-popup-cards {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin: 0 0 10px;
+}
+.card-popup-desc {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #3f6f9b;
+}
+#card-popup-btn {
+  padding: 8px 22px;
+  font-size: 13px;
+}
+
+/* ============================================================
+ * 【聖物三選一】（v1.6.1）精英／Boss 勝利掉落：
+ *   從未持有的聖物池隨機開最多 3 個挑 1 個；剩 1~2 個照樣彈出（優雅降級）
+ * ============================================================ */
+#relic-popup {
+  position: fixed;
+  inset: 0;
+  z-index: 950;   /* 蓋過一切（與 #card-popup 同層） */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 24, 43, .72);
+}
+#relic-popup.hidden { display: none; }
+.relic-popup-sub {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: #3f6f9b;
+}
+.relic-choices {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.relic-choice {
+  width: 148px;
+  padding: 12px 10px;
+  border: 3px solid var(--ink);
+  background: #fff7e0;
+  box-shadow: 4px 4px 0 rgba(6,24,43,.35);
+  cursor: pointer;
+  text-align: center;
+  transition: box-shadow .12s ease;
+}
+.relic-choice:hover {
+  box-shadow: 0 0 16px rgba(255,215,106,.65), 4px 4px 0 rgba(6,24,43,.35);
+}
+.relic-choice-icon { font-size: 30px; line-height: 1.2; }
+.relic-choice-name { margin-top: 6px; font-size: 13px; color: var(--ink); }
+.relic-choice-desc { margin-top: 6px; font-size: 11px; line-height: 1.5; color: #3f6f9b; }
+#relic-popup-skip { padding: 8px 22px; font-size: 13px; }
+
+/* 商店「已售出」商品：留在貨架、灰化、不可再買（v1.6.1） */
+.shop-item.sold { opacity: .45; filter: grayscale(.7); }
+.shop-item.sold .price { color: #6b7280; font-weight: bold; }
+
+
+  /* ===== v1.3.0 爽感強化：連鎖計數／過載蓄力骰（全畫面震動已移除） ===== */
+  /* 連鎖計數：戰鬥畫面上方中央，「連鎖 ×N」隨落地彈跳、音調遞升 */
+#chain-counter {
+  /* v1.7.13（D3）：改掛在 #battle-view 內 → absolute 定位，隨戰鬥容器一起縮放；
+     top 12% 留出上方狀態列高度，不與血條／回合橫幅重疊 */
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  transform: translate(-50%, -50%);
+  z-index: 830;
+  pointer-events: none;
+  font-size: 26px;
+  font-weight: 900;
+  color: #ffc2cc;
+  text-shadow: 0 0 6px #d6253d, 2px 2px 0 #06182b, -2px -2px 0 #06182b, 2px -2px 0 #06182b, -2px 2px 0 #06182b;
+  opacity: 0;
+  transition: opacity .18s ease-out;
+  letter-spacing: 1px;
+}
+#chain-counter.show { opacity: 1; }
+#chain-counter.chain-big {
+  font-size: 34px;
+  color: #ff8a6b;
+  text-shadow: 0 0 10px #d6253d, 2px 2px 0 #06182b, -2px -2px 0 #06182b, 2px -2px 0 #06182b, -2px 2px 0 #06182b;
+}
+@keyframes chainPop {
+  0% { transform: translate(-50%, -50%) scale(1.5); }
+  55% { transform: translate(-50%, -50%) scale(.92); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+#chain-counter.chain-pop { animation: chainPop .22s ease-out; }
+
+  /* 過載蓄力骰（primed）：紅框＋紅色光暈呼吸。
+     光暈走 opacity 動畫（合成層處理，不再用 filter——filter 每幀重繪會拖累整體 FPS） */
+.card.primed {
+  position: relative;
+  outline: 3px solid #d6253d;
+  outline-offset: -1px;
+}
+.card.primed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(214, 37, 61, .30);
+  pointer-events: none;
+  animation: primedPulse 1s ease-in-out infinite;
+}
+@keyframes primedPulse {
+  0%, 100% { opacity: .25; }
+  50% { opacity: .85; }
+}
+
+  /* 過載蓄力骰的引爆角標 */
+.card .primed-tag {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  font-size: 13px;
+  filter: drop-shadow(1px 1px 0 #06182b);
+}
+
+  /* ===== v1.3.1 數字卡種類提示：特殊骰家族邊框＋像素小圖示 ===== */
+  /* 家族分類：複製系紫／蓄能系金／混沌系青綠／穩定輸出銀／血怒紅；純骰維持原樣 */
+.card.number.fam-copy  { border-color: #a05ce0; }
+.card.number.fam-charge { border-color: #ffc25e; }
+.card.number.fam-chaos { border-color: #3ec6a8; }
+.card.number.fam-stable { border-color: #cfe0ee; }
+.card.number.fam-blood { border-color: #d6253d; }
+
+  /* 卡面左上角的骰子種類小圖示（手牌／商店／牌組卡面通用） */
+.dice-icon {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}
+.dice-icon .px-icon { width: 14px; height: 14px; display: block; }
+
+  /* 蓄力骰蓄能進度角標（⚡N/2）；過載時改由 primed 紅光＋💥表示 */
+.charge-tag {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  font-size: 10px;
+  color: #ffc25e;
+  text-shadow: 1px 1px 0 #06182b;
+  pointer-events: none;
+}
+
+  /* 棋盤格：特殊骰內框色（不動格子尺寸，只加 inset 光暈） */
+.cell.fam-copy  { box-shadow: inset 0 0 0 2px #a05ce0; }
+.cell.fam-charge { box-shadow: inset 0 0 0 2px #ffc25e; }
+.cell.fam-chaos { box-shadow: inset 0 0 0 2px #3ec6a8; }
+.cell.fam-stable { box-shadow: inset 0 0 0 2px #cfe0ee; }
+.cell.fam-blood { box-shadow: inset 0 0 0 2px #d6253d; }
+.cell.fam-copy.frozen, .cell.fam-charge.frozen,
+.cell.fam-chaos.frozen, .cell.fam-stable.frozen, .cell.fam-blood.frozen {
+  box-shadow: none;
+}
+
+  /* ===== v1.3.2 熔合預覽面板＋配方一覽 ===== */
+.merge-preview {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 900;
+  max-width: 92vw;
+  background: #101c33;
+  border: 3px solid var(--gold);
+  box-shadow: 5px 5px 0 var(--ink-soft);
+  padding: 10px 14px;
+  color: #fff;
+}
+.merge-preview .mp-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--gold);
+}
+.merge-preview .mp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.merge-preview .mp-slot { position: relative; }
+.merge-preview .mp-tag {
+  text-align: center;
+  font-size: 10px;
+  color: #cfe0ee;
+  margin-bottom: 2px;
+}
+.merge-preview .mp-tag.main { color: var(--gold); font-weight: 900; }
+.merge-preview .mp-op { font-size: 18px; font-weight: 900; color: var(--gold); }
+.merge-preview .mp-out .card { outline: 3px solid var(--gold); outline-offset: 1px; }
+.merge-preview .mp-note {
+  margin: 8px 0 6px;
+  font-size: 11px;
+  color: #cfe0ee;
+}
+.merge-preview .mp-btns { display: flex; gap: 8px; justify-content: center; }
+.merge-preview .mp-btns button {
+  font-size: 12px;
+  padding: 6px 14px;
+}
+.merge-preview .mp-btns button:disabled { opacity: .45; }
+#merge-swap-btn { outline: 2px solid #ffc25e; }
+
+/* ===== v1.4.5 戰地熔合放置預覽：跟著游標的精簡熔合面板（重用 .merge-preview 外觀） ===== */
+#field-fuse-preview.field-fuse-preview {
+  left: auto;            /* JS 依游標座標定位（撞邊緣會翻面） */
+  bottom: auto;
+  transform: none;
+  top: 60px;
+  pointer-events: none;   /* 絕不攔 elementFromPoint／點擊 */
+  z-index: 960;
+  max-width: 330px;
+  padding: 8px 12px;
+}
+
+  /* 配方一覽按鈕（熔合畫面） */
+.recipe-btn {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  padding: 5px 12px;
+}
+
+  /* 配方一覽彈窗 */
+.recipe-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 920;
+  background: rgba(6, 24, 43, .92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 24px 12px;
+  overflow-y: auto;
+}
+.recipe-modal .rm-title {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--gold);
+}
+.recipe-modal .rm-list {
+  width: min(560px, 92vw);
+  background: #101c33;
+  border: 3px solid var(--ink);
+  padding: 8px 10px;
+}
+.recipe-modal .rm-line {
+  font-size: 12px;
+  color: #cfe0ee;
+  padding: 3px 2px;
+  border-bottom: 1px dashed rgba(111, 154, 199, .25);
+}
+.recipe-modal .rm-line.order-sensitive { color: #ffc25e; font-weight: 700; }
+/* v1.3.7：綠色秘術卡配方——綠框＋綠底，在長長一串配方裡一眼找到 */
+.recipe-modal .rm-legend {
+  margin: 0 0 6px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--green-light, #51cf66);
+  overflow-wrap: anywhere;
+}
+.recipe-modal .rm-line.green {
+  margin: 5px 0;
+  padding: 4px 6px;
+  color: #d9f7e4;
+  font-weight: 700;
+  background: rgba(47, 158, 68, .18);
+  border: 2px solid var(--green, #2f9e44);
+  border-bottom: 2px solid var(--green, #2f9e44);   /* 蓋掉一般配方的虛線底線 */
+}
+.recipe-modal .rm-line.green.order-sensitive { color: #ffe08a; }
+.recipe-modal button {
+  margin-top: 12px;
+  font-size: 13px;
+  padding: 8px 22px;
+}
+
+/* ============================================================
+ * v1.3.5 戰情側欄（怪物特性卡＋聖物欄）＋出牌鏡頭怪物縮圖條＋機制卡徽章
+ * ============================================================ */
+#battle-side {
+  position: absolute;
+  right: 6px;
+  top: 0;
+  width: 248px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 5;
+}
+.side-card {
+  background: #dfe9f4;
+  border: 3px solid var(--ink);
+  box-shadow: inset 2px 2px 0 #d3e2f1, inset -2px -2px 0 #a9c6e2, 3px 3px 0 var(--ink-soft);
+  padding: 5px 8px 6px;
+}
+.side-title {
+  margin: 0 0 3px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #3f6f9b;
+  border-bottom: 2px solid #a9c6e2;
+  padding-bottom: 2px;
+}
+/* 特性卡內排版：左邊 3×3 陣型縮圖、右邊特性文字，並排（文字不再另佔一整條） */
+.side-trait-flex {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+/* 全畫面唯一的怪物特性文字節點（原本舞台紫框底部那條長框已移除） */
+.monster-trait {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 1px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: .3px;
+  color: #2a5c8a;
+}
+.relic-row {
+  margin: 0;
+  padding: 3px 0;
+  border-bottom: 1px solid #a9c6e2;
+  font-size: 11px;
+  line-height: 1.25;
+  color: #2a5c8a;
+}
+.relic-row.relic-none { color: #7f97b0; }
+#side-relic-body {
+  max-height: 250px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+}
+.relic-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+.relic-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+  color: #0b4375;
+  font-size: 11px;
+  font-weight: bold;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.relic-icon { flex: 0 0 auto; }
+.state-pill {
+  flex: 0 0 auto;
+  max-width: 112px;
+  overflow: hidden;
+  padding: 1px 4px;
+  border: 1px solid #0b4375;
+  background: #dee2e6;
+  color: #495057;
+  font-size: 9px;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.state-pill.active {
+  border-color: #062542;
+  background: #2b8a3e;
+  color: #ffffff;
+}
+.sub-formula {
+  padding-left: 18px;
+  color: #495057;
+  font-size: 10px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* 機制卡效果徽章（手牌＋棋盤）：×2／+3／盾60% 一眼看清強度 */
+.mech-badge {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  font-size: 9px;
+  line-height: 1;
+  font-weight: bold;
+  color: #ffffff;
+  background: var(--ink);
+  border: 1px solid #ffffff;
+  padding: 2px 3px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* ============================================================
+ * v1.3.6 字體大小（選項 → 字體大小）
+ *   js/options.js 只寫 <html data-font-size="sm|md|lg">，--font-scale 由
+ *   :root 附近的屬性表提供；這裡只放大「文字密集且有換行空間」的面板。
+ *   棋盤格與地圖節點這些固定方格刻意不動——文字一放大就會把
+ *   4×4 棋盤撐爆，那部分交給 fitScale 的放大上限處理；
+ *   卡面文字（卡名／徽章）已直接加大（v1.4.3），這裡只是讓它們
+ *   跟著字體偏好微調並以 clamp 封頂。
+ *   每個選擇器都帶上原本的字級當基準，改了原字級要一起改這裡。
+ * ============================================================ */
+html[data-font-size] .side-title { font-size: calc(10px * var(--font-scale, 1)); }
+html[data-font-size] .monster-trait { font-size: calc(12px * var(--font-scale, 1)); line-height: 1.5; }
+html[data-font-size] .relic-row { font-size: calc(12px * var(--font-scale, 1)); line-height: 1.5; }
+html[data-font-size] .log-title { font-size: calc(11px * var(--font-scale, 1)); }
+html[data-font-size] #log { font-size: calc(11px * var(--font-scale, 1)); line-height: 1.65; }
+html[data-font-size] .opt-label { font-size: calc(12px * var(--font-scale, 1)); }
+html[data-font-size] .opt-btn { font-size: calc(12px * var(--font-scale, 1)); line-height: 1.35; }
+html[data-font-size] .opt-hint,
+html[data-font-size] .options-foot { font-size: calc(11px * var(--font-scale, 1)); line-height: 1.65; }
+html[data-font-size] .hint { font-size: calc(11px * var(--font-scale, 1)); line-height: 1.6; }
+html[data-font-size] .post-shop-title { font-size: calc(15px * var(--font-scale, 1)); }
+html[data-font-size] .post-shop-sub,
+html[data-font-size] .post-shop-result { font-size: calc(12px * var(--font-scale, 1)); line-height: 1.65; }
+html[data-font-size] .post-pack-choice .choice-label { font-size: calc(10px * var(--font-scale, 1)); }
+html[data-font-size] .card-popup-title { font-size: calc(15px * var(--font-scale, 1)); }
+html[data-font-size] .card-popup-desc { font-size: calc(12px * var(--font-scale, 1)); line-height: 1.65; }
+
+/* 手牌徽章只有 1px 的微調空間：卡寬固定（60px／擁擠時 44px），封頂只到 10px */
+html[data-font-size] .mech-badge { font-size: clamp(9px, calc(9px * var(--font-scale, 1)), 10px); }
+/* 戰後商店卡包標籤與配方一覽（v1.3.7）：文字密集、本身會換行，可以跟著放大 */
+html[data-font-size] .pack-tag { font-size: calc(8px * var(--font-scale, 1)); }
+html[data-font-size] .recipe-modal .rm-legend { font-size: calc(11px * var(--font-scale, 1)); }
+html[data-font-size] .recipe-modal .rm-line { font-size: calc(12px * var(--font-scale, 1)); }
+
+/* v1.4.1 補齊第二批消費端：戰鬥 HUD、手牌名稱、融合預覽、教學提示框、
+ * 傷害面板小字、選項標題、確認列、戰報鈕與回合橫幅小字。
+ * 例外保護：棋盤格內的大點數與 .dmg-value／.rb-num 這類「數字顯示」刻意不縮放
+ * ——它們是版位骨架，放大會撐爆 4×4 棋盤與面板，整體大小交給 fitScale。 */
+html[data-font-size] #hud { font-size: calc(12px * var(--font-scale, 1)); }
+html[data-font-size] #confirm-bar .cb-msg { font-size: calc(12px * var(--font-scale, 1)); }
+html[data-font-size] .options-box h3 { font-size: calc(15px * var(--font-scale, 1)); }
+html[data-font-size] #log-btn { font-size: calc(11px * var(--font-scale, 1)); }
+html[data-font-size] .dmg-label,
+html[data-font-size] .dmg-note { font-size: calc(11px * var(--font-scale, 1)); }
+html[data-font-size] .merge-preview .mp-title { font-size: calc(13px * var(--font-scale, 1)); }
+html[data-font-size] .merge-preview .mp-tag { font-size: calc(10px * var(--font-scale, 1)); }
+html[data-font-size] .merge-preview .mp-note { font-size: calc(11px * var(--font-scale, 1)); line-height: 1.65; }
+html[data-font-size] .guide-name { font-size: calc(11px * var(--font-scale, 1)); }
+html[data-font-size] .guide-text { font-size: calc(13px * var(--font-scale, 1)); }
+html[data-font-size] .guide-actions button { font-size: calc(12px * var(--font-scale, 1)); }
+html[data-font-size] #guide-skip { font-size: calc(11px * var(--font-scale, 1)) !important; }
+html[data-font-size] .rb-cap { font-size: calc(10px * var(--font-scale, 1)); }
+html[data-font-size] .rb-unit { font-size: calc(13px * var(--font-scale, 1)); }
+html[data-font-size] .rb-title { font-size: calc(34px * var(--font-scale, 1)); }
+
+/* 手牌名稱：卡寬固定（60px），跟著字體偏好放大但用 clamp 封頂；
+ * 擁擠模式（crowded，44px 卡）刻意維持固定小字——那是防跑版的保護狀態 */
+html[data-font-size] .card .card-name { font-size: clamp(9px, calc(11px * var(--font-scale, 1)), 12px); }
+html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * var(--font-scale, 1)), 11px); }
+/* 大字模式：長字串一律斷行，避免側欄／彈窗被撐出橫向捲軸 */
+.side-card, .monster-trait, .relic-row, .opt-hint, .options-foot,
+.post-shop-sub, .post-shop-result, .card-popup-desc, #log, .hint {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* ===== v1.4.3 結算鎖（可看不可動）=====
+ * 結算演出期間 #battle-view 全面鎖互動：不能拖棋盤卡、點手牌、按按鈕，
+ * 防止結算途中誤觸造成盤面狀態錯亂。
+ * v1.5.0 一鏡到底：偷看層與眼睛鈕已移除——結算期間沒有任何例外放行對象。 */
+#battle-view.is-resolving { pointer-events: none; }
+/* 鎖定期間棋盤微暗，讓玩家看得出「盤面已鎖」而不是壞掉。
+ * v1.5.0 一鏡到底：偷看層（#board-catcher）與眼睛鈕（#eye-btn）已移除，
+ * 沒有例外放行對象——結算期間整個 #battle-view 都不能互動。 */
+#battle-view.is-resolving .board-stage {
+  opacity: 1;
+  transition: opacity .25s ease-out;
+}
+
+/* ===== v1.4.14 融合方向箭頭＝大型半透明純箭頭 ===== */
+/* 產物名改由左側「本回合可熔合」面板與游標預覽顯示——棋盤上只留方向指示：
+   無底框無文字（background: transparent; border: none），約單格 1/3 大
+   （v1.5.0 起棋盤 286px / 5 格 ≈ 48px → 箭頭 16px）、opacity .65、亮金微光描邊，
+   藍數字卡×紅機制卡接縫都清晰、不遮點數與徽章，也不超出棋盤左緣。
+   JS 以百分比定位兩格接縫正中，translate(-50%,-50%) 嚴格置中。 */
+#board-stage .fuse-arrow {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: transparent !important;   /* v1.7.1：絕不出現遮罩色塊 */
+  border: none;
+  padding: 0;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;   /* 不攔拖曳命中、不擋格子點擊 */
+  z-index: 5;   /* 疊層高於棋盤（4）／低於戰報側欄：可看、不可互動 */
+}
+#board-stage .fuse-arrow .fa-dir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;    /* v1.7.1：小巧徽章，只佔接縫一角，不壓卡面 */
+  height: 18px;
+  font-size: clamp(14px, calc(17px * var(--font-scale, 1)), 17px);
+  line-height: 1;
+  opacity: 1;
+  font-weight: bold;
+  color: #ffffff;
+  background: transparent !important;   /* v1.7.1：取消深色圓底襯，卡面數字完全透出來 */
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
+  text-shadow:
+    0 0 6px rgba(255, 255, 255, .9),
+    0 0 2px rgba(192, 192, 192, 1),
+    0 1px 2px rgba(0, 0, 0, .9);   /* 白芯＋銀光＋深色底影：靠描邊提高對比 */
+  /* v1.7.1：靜態深色投影保證任何底色上都看得見（動畫只加光暈強弱） */
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+  animation: fuseArrowGlow 1.5s ease-in-out infinite;
+}
+@keyframes fuseArrowGlow {
+  0%, 100% { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .85)) drop-shadow(0 0 2px rgba(255, 244, 200, .55)); }
+  50%      { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .85)) drop-shadow(0 0 7px rgba(255, 230, 150, .95)) brightness(1.15); }
+}
+@keyframes fuseArrowBreath {
+  0%, 100% { opacity: .85; }
+  50%      { opacity: .6; }
+}
+
+/* ===== v1.4.13 數值上升特效（機制加成時的數字卡彈跳＋綠光） ===== */
+.cell.value-up {
+  animation: valueUpPulse .62s cubic-bezier(.2, .8, .25, 1);
+}
+@keyframes valueUpPulse {
+  0%   { transform: scale(1); }
+  38%  { transform: scale(1.16); box-shadow: 0 0 14px rgba(84, 255, 138, .65), inset 0 0 8px rgba(84, 255, 138, .35); }
+  100% { transform: scale(1); }
+}
+
+/* ===== v1.5.0 敵我共用 5×5 主棋盤：精簡敵方橫幅＋敵方棋子 =====
+ * 一鏡到底：舊聚光燈大舞台收成棋盤上方一條橫幅（頭像列），
+ * 敵方棋子本體站在 #board 上排（.cell.enemy-pawn，AI 2 樣式），
+ * DAMAGE 面板在怪物血條下方（bv-top，AI 2 排版）。 */
+
+/* 舊舞台的光錐／光池／地板：一鏡到底不再需要 */
+#stage-scene .spotlight,
+#stage-scene .spotlight-pool,
+#stage-scene .stage-floor { display: none; }
+
+/* 精簡敵方橫幅：介於 bv-top（34px）與棋盤（top:112px）之間的 slim strip */
+#stage-scene {
+  position: absolute;
+  left: 50%;
+  top: 40px;
+  transform: translateX(-50%);
+  width: 640px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.stage-enemy {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin-top: 0;
+  padding: 4px 12px;
+}
+.stage-avatar {
+  width: 44px;
+  height: 44px;
+}
+.stage-avatar .px-icon { width: 40px; height: 40px; }
+/* 意圖高危：敵方頭像霓虹框紅色脈衝（舊制掛 3×3 陣型，v1.5.0 改掛頭像框） */
+#stage-enemy-box.danger-pulse {
+  animation: dangerPulse 1.1s ease-in-out infinite;
+}
+
+/* 敵方棋子受光環波及（已放置的範圍機制卡蓋到它）：紅框微光＋徽章紅字 */
+.cell.enemy-pawn.aura-hit {
+  border-color: #ff3b3b;
+  box-shadow: inset 0 0 8px rgba(255, 59, 59, .30), 0 0 10px rgba(255, 59, 59, .35);
+}
+.cell.enemy-pawn.aura-hit .enemy-atk { color: #ff3b3b; }
+
+/* 範圍機制卡會波及敵棋：⚠️ 角標（右上角）＋紅框警示 */
+.cell.aura-danger {
+  border-color: #ff3b3b;
+}
+.cell.aura-danger::after {
+  content: "⚠️";
+  position: absolute;
+  top: -2px;
+  right: 0;
+  font-size: calc(10px * var(--font-scale, 1));
+  line-height: 1;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* 敵方棋子出手反擊：該格紅閃一下（逐顆出手看得清是哪顆在打） */
+.cell.enemy-pawn.piece-strike {
+  animation: pieceStrike .22s ease-out;
+}
+@keyframes pieceStrike {
+  0%   { box-shadow: inset 0 0 0 2px #ffffff, 0 0 12px rgba(255, 59, 59, .8); }
+  100% { box-shadow: inset 0 0 0 2px rgba(255, 59, 59, .35), 0 0 0 rgba(255, 59, 59, 0); }
+}
+
+/* ===== v1.5.2 怪物頭像並排＋DAMAGE 框僅放下時浮現＋提示對齊 ===== */
+/* 怪物頭像搬進 bv-top 資訊列（比照玩家側），舞台上方空間清空 */
+#monster-avatar {
+  width: 28px;
+  height: 28px;
+  margin-right: 2px;
+  vertical-align: middle;
+}
+#monster-avatar .px-icon { width: 26px; height: 26px; }
+/* DAMAGE 總傷害框：佈陣（拿起）時隱藏，僅「放下／結算」階段的交鋒舞台浮現 */
+.damage-panel { display: none; }
+/* DAMAGE 總傷害框（v1.5.3 搬到右側欄聖物卡下方）：預設隱藏，只有按下「確認攻擊」
+   的結算演出期間（.is-resolving）才浮現；.guide-focus 是教學導覽那一步的臨時露出。 */
+.damage-panel { display: none; }
+#battle-view.is-resolving .damage-panel { display: block; }
+.damage-panel.guide-focus { display: block; }
+/* v1.5.5：棋盤與手牌之間的「操作提示條」已永久移除（DOM 節點刪除、樣式一併清掉），
+   不再佔用垂直高度，也不會壓到左側行動值直條。 */
+
+/* ===== v1.5.2 棋盤拿起（佈陣）／放下（交鋒）雙態 ===== */
+#lift-btn {
+  background: var(--blue);
+  box-shadow:
+    inset 3px 3px 0 var(--blue-raised),
+    inset -3px -3px 0 var(--blue-deep),
+    4px 4px 0 var(--ink-soft);
+  font-size: 12px;
+  padding: 10px 4px;
+}
+#lift-btn:hover { background: var(--blue-raised); }
+/* 右下角兩顆按鈕：鎖死寬高與單行文字，拿起／放下兩態位置與文字紋絲不動 */
+.play-side #lift-btn,
+.play-side #confirm-btn {
+  width: 144px;
+  height: 54px;
+  margin: 0 auto;
+  padding: 0 4px;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.play-side #lift-btn { height: 43px; }
+/* 兩態共用轉場：棋盤的 transform 與 top 一起走 */
+.board-stage { transition: transform .45s cubic-bezier(.2, .8, .25, 1), top .45s cubic-bezier(.2, .8, .25, 1); }
+/* 放下（.is-gauntlet）：手牌整區平滑隱藏——用 opacity/visibility 而不是 display:none，
+   保留原本佔位，.play-main 的 flex 排版不動，右下兩顆按鈕座標因此逐像素不變；
+   切回拿起或下一回合佈陣時自動恢復。左側「本回合可熔合」佈陣面板同時收起。 */
+#battle-view.is-gauntlet #hand {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(10%);
+  transition: opacity .3s ease-out, transform .3s ease-out;
+}
+#battle-view.is-gauntlet #battle-fusion-hints { display: none; }
+/* 放下：棋盤整塊往下沉 118px（top 112 → 230），套克制的桌面微傾透視。
+ *   怪物血條下緣 y 68 → 棋盤上緣 230 ＝ 162px 舞台帶，64px 立繪垂直置中（y 117～181），
+ *   頭頂離血條 49px（≥15px），腳底站在棋盤後緣線上方，完全零遮擋。 */
+#battle-view.is-gauntlet .board-stage {
+  top: 230px;
+  transform: perspective(1100px) rotateX(10deg) scale(.98);
+}
+/* 敵棋本體（.ep-fig）：拿起＝站在盤內格；放下＝依原欄位跳出並排到棋盤正後方舞台線。
+   每列位移 -(r×54px) - 50px —— 48px 格＋6px gap，讓所有列收斂到同一條線，
+   欄位（col）不變 → 天然依原始欄位並排；盤內原格留虛線佔位。 */
+.cell.enemy-pawn { position: relative; overflow: visible; }
+.ep-fig {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  transition: transform .5s cubic-bezier(.34, 1.56, .64, 1);   /* 回彈曲線＝跳進／跳出 */
+  will-change: transform;
+}
+#battle-view.is-gauntlet .cell.enemy-pawn {
+  border-style: dashed;
+  background: rgba(42, 10, 18, .35);
+  box-shadow: inset 0 0 0 2px rgba(255, 143, 160, .18);
+}
+#battle-view.is-gauntlet .cell.enemy-pawn .ep-fig {
+  position: absolute;
+  inset: 0;
+  /* v1.5.5：64px 並排立繪——每列位移 -(r×54px) - 121px 收斂到同一條舞台線，
+     垂直置中於「怪物血條下緣 68 → 棋盤上緣 230」這段舞台帶；欄位（col）不變。 */
+  transform: translateY(calc(-54px * var(--r, 0) - 121px));
+  z-index: 9;   /* 浮出棋盤與舞台底層，仍低於側欄 */
+}
+#battle-view.is-gauntlet .cell.enemy-pawn .ep-fig svg,
+#battle-view.is-gauntlet .cell.enemy-pawn .ep-fig .px-icon {
+  width: 64px;
+  height: 64px;
+}
+/* 攻擊力徽章：懸浮在立繪頭頂（不壓臉、不壓血條） */
+#battle-view.is-gauntlet .ep-fig .enemy-atk {
+  top: -18px;
+  bottom: auto;
+  right: 50%;
+  transform: translateX(50%);
+}
+
+/* ============================================================
+ * v1.7.18 過場：非戰鬥畫面切換使用雙閘（.tx-shutter），地圖 ⇄ 戰鬥雙向使用電梯急升（.tx-lift）
+ *   地圖 ⇄ 戰鬥（v1.7.22）：白色樓層閘板由下急升覆蓋、切場後向上離場；
+ *   其餘畫面（商店／牌組／獎勵／結算／下一輪）：上下兩道墨藍鋼閘咬合（400ms）→ 中線紅光 steps(4) 掃過 → 開閘；
+ *   v1.7.20：轉場層改掛 <body>、fixed 覆蓋整個視窗（100vw×100vh），
+ *   不受 #app 的 scale 影響，z-index 高於一般畫面與所有特效層。
+ *   沿用全域「無圓角、無模糊、硬邊」規則，沒有任何漸層柔化。
+ * ============================================================ */
+.tx-layer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1001;        /* 蓋過回合橫幅(610)、提示框／對話框(900~960)、彩帶(1000) */
+  pointer-events: none;
+  overflow: hidden;
+}
+.tx-layer.busy { pointer-events: auto; }   /* 播放期間整層接指標事件：攔截點擊、防連點 */
+
+.tx-lift {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lift-slab {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--stone);
+  border-top: 6px solid var(--ink);
+  border-bottom: 6px solid var(--ink);
+  box-shadow: 0 8px 0 var(--red);
+  transform: translateY(105%);
+}
+.lift-slab.enter {
+  transform: translateY(0);
+  transition: transform 400ms cubic-bezier(.22, 1.2, .36, 1);
+}
+.lift-slab.exit {
+  transform: translateY(-105%);
+  transition: transform 400ms cubic-bezier(.55, 0, .85, .3);
+}
+.lift-floor-num {
+  padding: 12px 18px;
+  border: 3px solid var(--ink);
+  background: var(--blue-deep);
+  box-shadow: 4px 4px 0 var(--ink);
+  color: var(--ink);
+  font-family: "Press Start 2P", monospace;
+  font-size: 20px;
+}
+.lift-warn {
+  padding: 4px 10px;
+  border: 2px solid var(--ink);
+  background: var(--red);
+  color: var(--white);
+  font-size: 13px;
+}
+
+.tx-shutter-top,
+.tx-shutter-bot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  background: var(--ink);
+  transition: transform 400ms cubic-bezier(.25, 1.25, .5, 1);
+}
+.tx-shutter:not(.closed) .tx-shutter-top,
+.tx-shutter:not(.closed) .tx-shutter-bot {
+  transition-duration: 300ms;
+}
+.tx-shutter-top {
+  top: 0;
+  border-bottom: 4px solid var(--stone);
+  transform: translateY(-104%);
+}
+.tx-shutter-bot {
+  bottom: 0;
+  border-top: 4px solid var(--stone);
+  transform: translateY(104%);
+}
+.tx-shutter.closed .tx-shutter-top,
+.tx-shutter.closed .tx-shutter-bot {
+  transform: translateY(0);
+}
+
+.shutter-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  background: var(--red);
+  transform: scaleX(0);
+  transition: transform 100ms steps(4, end);
+  transition-delay: 0ms;
+}
+.tx-shutter.closed .shutter-beam {
+  transform: scaleX(1);
+  transition-delay: 300ms;
+}
+/* ===== v1.7.25 出招前可讀性：血條真傷預扣／拆解列／純乘區徽章 ======
+ *   零圓角、硬邊陰影、#0b4375／#d6253d 配色；只寫既有節點，
+ *   拆解列嵌在左側可熔合面板內、乘區徽章在右側戰報欄頂部 → 不佔棋盤與手牌高度。 */
+.hp-true-preview {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  height: 100%;
+  background: repeating-linear-gradient(45deg, #d6253d, #d6253d 4px, #ffd166 4px, #ffd166 8px);
+  border-left: 2px solid #0b4375;
+  transition: left 160ms steps(6), width 160ms steps(6);
+  pointer-events: none;
+}
+.hp-true-preview.hidden { display: none; }
+.hp-true-preview.is-full { border-left: 0; }
+.cell.enemy-pawn.true-lethal::after {
+  content: "真傷斬殺";
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  z-index: 4;
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: .5px;
+  padding: 2px 3px;
+  color: #fff;
+  background: #d6253d;
+  border: 2px solid #0b4375;
+  box-shadow: 2px 2px 0 #0b4375;
+  pointer-events: none;
+}
+.splash-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 2px;
+  padding: 3px 5px;
+  background: #0b4375;
+  border: 2px solid #061f36;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, .4);
+  color: #dce9f7;
+  font-size: calc(10px * var(--font-scale, 1));
+  line-height: 1.25;
+}
+.splash-breakdown.hidden { display: none; }
+.splash-breakdown b { color: #ffd166; }
+.splash-breakdown .sb-true { color: #ff8f8f; }
+.splash-breakdown .sb-base { color: #a9c6e2; }
+#mult-zone-bar {
+  background: rgba(8, 20, 38, .9);
+  border: 2px solid #0b4375;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, .38);
+  padding: 4px 6px;
+  color: #dce9f7;
+  font-size: calc(10px * var(--font-scale, 1));
+}
+#mult-zone-bar.hidden { display: none; }
+.mult-zone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.mult-zone-title { color: #ffd166; letter-spacing: 1px; }
+#mult-zone-toggle {
+  font-family: inherit;
+  font-size: inherit;
+  color: #dce9f7;
+  background: #123a5e;
+  border: 2px solid #0b4375;
+  box-shadow: 2px 2px 0 #061f36;
+  padding: 1px 5px;
+  cursor: pointer;
+  border-radius: 0;
+}
+#mult-zone-toggle:hover { background: #1a4d7a; }
+.mult-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.mult-chip {
+  display: inline-block;
+  padding: 1px 4px;
+  background: #1b2c40;
+  border: 1px solid #33506e;
+  color: #8fa6bd;
+}
+.mult-chip.is-on {
+  background: #0b4375;
+  border-color: #d6253d;
+  box-shadow: 1px 1px 0 #d6253d;
+  color: #fff;
+}
+.mult-chip b { color: #ffd166; }
+.mult-chips.hidden { display: none; }
+
+/* v1.7.26：敵棋個別血條（硬邊像素軌）＋真傷預扣斜紋 */
+.cell.enemy-pawn .ep-hp {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 6px;
+  background: #dee2e6;
+  border: 1px solid #0b4375;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
+  z-index: 6;
+  pointer-events: none;
+}
+.cell.enemy-pawn .ep-hp-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: #0b4375;
+}
+.cell.enemy-pawn .ep-hp-true {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  background: repeating-linear-gradient(45deg, #d6253d, #d6253d 3px, #ffd166 3px, #ffd166 6px);
+}
+.hp-true-preview { z-index: 4; min-width: 2px; }
+
+/* v1.7.27：真傷文字標（硬邊紅牌）與敵棋血條進卡面 */
+.hp-true-tag {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  padding: 0 3px;
+  background: #d6253d;
+  color: #fff;
+  font-size: 10px;
+  font-weight: bold;
+  letter-spacing: .5px;
+  border-left: 2px solid #0b4375;
+  box-shadow: 2px 0 0 rgba(11, 67, 117, .5);
+  z-index: 6;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.hp-true-tag.hidden { display: none; }
+
+/* ============================================================
+ * 【地圖頂列：HP／流派聖物與唯讀查閱彈窗】v1.8.x
+ * ============================================================ */
+#hud { display: flex; align-items: center; flex-wrap: nowrap; gap: 10px; }
+.hud-btn {
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--ink);
+  background: #ffffff;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink-soft);
+  padding: 1px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hud-btn:hover { background: #fff6d2; border-color: #d6253d; box-shadow: 2px 2px 0 #d6253d; }
+#hud-loadout { display: inline-block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+#hud-vitals { color: #d6253d; }
+#deck-overview, #loadout-details {
+  position: fixed;
+  inset: 0;
+  z-index: 960;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 37, 66, .82);
+  overflow: hidden;
+}
+#deck-overview.hidden, #loadout-details.hidden { display: none; }
+.hud-popup-box {
+  width: min(760px, 94vw);
+  max-width: min(760px, 94vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  text-align: left;
+}
+.hud-popup-body { margin: 6px 0 8px; }
+.hud-ov-stats { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.hud-ov-stat {
+  font-size: 10px;
+  color: var(--ink);
+  background: #eef5fc;
+  border: 2px solid var(--ink);
+  padding: 0 4px;
+}
+.hud-tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+.hud-detail-h {
+  margin: 6px 0 2px;
+  font-size: 12px;
+  font-weight: bold;
+  color: #d6253d;
+  border-bottom: 2px solid var(--ink);
+}
+.hud-detail-row { margin: 0 0 2px; font-size: 11px; color: var(--ink); line-height: 1.35; }
+.hud-detail-none { color: #6b7f95; }
+#deck-overview-close, #loadout-details-close {
+  margin-top: 6px;
+  padding: 4px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: bold;
+  color: #ffffff;
+  background: #d6253d;
+  border: 3px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+}
+
+/* ============================================================
+ * 【開局起手三選一彈窗】v1.8.x
+ *   零圓角、硬邊陰影、#0b4375／#d6253d；數字牌與機制卡統一 34x34 網格
+ * ============================================================ */
+#loadout-popup {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 37, 66, .82);
+  overflow: hidden;               /* 外層不產生捲軸 */
+}
+#loadout-popup.hidden { display: none; }
+.loadout-box {
+  width: min(1160px, 96vw);
+  max-width: min(1160px, 96vw);   /* 覆蓋 .card-popup-box 的 460px 上限，三欄才展得開 */
+  max-height: 92vh;
+  overflow-y: auto;
+  overflow-x: hidden;             /* 不出現底部水平捲軸 */
+  text-align: left;
+}
+.loadout-head {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  color: #d6253d;
+}
+.loadout-picked-tag {
+  margin-left: 6px;
+  padding: 0 4px;
+  font-size: 10px;
+  color: #ffffff;
+  background: #d6253d;
+  border: 2px solid #0b4375;
+}
+.loadout-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.loadout-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;               /* 卡片自身裁切：牌組縮圖不可能溢到隔壁欄 */
+  min-height: 300px;
+  padding: 8px;
+  background: #ffffff;
+  border: 3px solid #0b4375;
+  box-shadow: 4px 4px 0 #0b4375;
+  cursor: pointer;
+}
+.loadout-card.picked {
+  border-color: #d6253d;
+  box-shadow: 4px 4px 0 #d6253d;
+  outline: 3px solid #f59f00;
+  outline-offset: 2px;
+}
+.loadout-name {
+  margin-bottom: 5px;
+  padding-bottom: 3px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #0b4375;
+  border-bottom: 2px solid #0b4375;
+}
+.loadout-stats { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
+.loadout-stat {
+  font-size: 10px;
+  color: #0b4375;
+  background: #eef5fc;
+  border: 2px solid #0b4375;
+  padding: 0 4px;
+}
+.loadout-relic {
+  margin-bottom: 6px;
+  padding: 3px 4px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #d6253d;
+  background: #fff6d2;
+  border: 2px solid #0b4375;
+}
+.loadout-deck-label { margin-bottom: 3px; font-size: 10px; color: #0b4375; }
+.loadout-deck {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  justify-content: start;
+}
+.compact-card-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 44px;
+  min-width: 0;
+  padding: 2px;
+  box-sizing: border-box;
+  color: #0b4375;
+  text-align: center;
+  background: #ffffff;
+  border: 2px solid #0b4375;
+  box-shadow: 2px 2px 0 #0b4375;
+}
+.compact-card-tile-number { color: #ffffff; background: #0b4375; }
+.compact-card-tile-mech { color: #ffffff; background: #d6253d; }
+.compact-card-tile-mech.green { background: #2b8a3e; }
+.compact-card-tile-func { color: #0b4375; background: #eef5fc; }
+.compact-card-name {
+  max-width: 100%;
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.compact-card-tag {
+  max-width: 100%;
+  padding: 1px 3px;
+  color: #ffd43b;
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+  background: #0b4375;
+  border: 1px solid #062542;
+}
+.compact-card-tile-number .compact-card-name { font-size: 16px; }
+@media (max-width: 880px) {
+  .loadout-grid { grid-template-columns: minmax(0, 1fr); }
+}
+#loadout-confirm {
+  margin-top: 8px;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: bold;
+  color: #ffffff;
+  background: #d6253d;
+  border: 3px solid #0b4375;
+  box-shadow: 3px 3px 0 #0b4375;
+  cursor: pointer;
+}
+
+/* ===== 燈燈陪伴：地圖巡邏、流派點評與輪次戰報 ===== */
+.lamp-map-dock {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+  width: min(100%, 620px);
+  min-height: 54px;
+  margin: 0 auto 6px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+.lamp-speech-bubble {
+  flex: 0 1 auto;
+  max-width: min(470px, calc(100vw - 150px));
+  padding: 6px 10px;
+  color: #0b4375;
+  background: #ffffff;
+  border: 3px solid #0b4375;
+  box-shadow: 3px 3px 0 #06263f;
+  font-family: "DotGothic16", "Press Start 2P", "Cubic 11", monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.lamp-speech-bubble.is-hidden { display: none; }
+.lamp-sprite-button {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0;
+  color: #0b4375;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  filter: drop-shadow(2px 2px 0 rgba(11, 67, 117, .32));
+  animation: lampIdleBob 1.1s steps(2) infinite;
+  cursor: pointer;
+}
+.lamp-sprite-button:hover,
+.lamp-sprite-button:active {
+  background: transparent;
+  box-shadow: none;
+}
+.lamp-sprite-button svg { display: block; }
+.lamp-sprite-button.lamp-excited { animation: lampJumpHappy 360ms steps(4) 1; }
+.lamp-flame { animation: lampFlameFlicker 480ms steps(2) infinite; }
+.lamp-map-toggle {
+  min-width: 50px;
+  margin: 0 0 3px;
+  padding: 3px 5px;
+  color: #ffffff;
+  background: #0b4375;
+  border: 2px solid #0b4375;
+  box-shadow: 2px 2px 0 #06263f;
+  font-family: inherit;
+  font-size: 10px;
+}
+.lamp-map-toggle:hover { background: #d6253d; }
+
+.lamp-stripe-dialog {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  color: #0b4375;
+  background: repeating-linear-gradient(
+    to bottom,
+    #ffffff 0,
+    #ffffff 3px,
+    #edf4fb 3px,
+    #edf4fb 6px
+  );
+  border: 3px solid #0b4375;
+  box-shadow: 4px 4px 0 #06263f;
+  font-family: "DotGothic16", "Press Start 2P", "Cubic 11", monospace;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1.45;
+}
+.lamp-stripe-dialog .lamp-sprite-button { flex-basis: 46px; width: 46px; height: 46px; }
+#lamp-loadout-comment { flex: 1 1 auto; min-width: 0; margin: 0; }
+
+.lamp-report-stamp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 440px);
+  margin: 8px auto 10px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  color: #0b4375;
+  background: #ffffff;
+  border: 3px solid #0b4375;
+  box-shadow: 4px 4px 0 #06263f;
+  text-align: left;
+}
+.lamp-report-stamp.hidden { display: none; }
+.lamp-report-sprite { flex-basis: 52px; }
+.lamp-report-copy { flex: 1 1 auto; min-width: 0; }
+.lamp-report-tag {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 1px 6px;
+  color: #ffffff;
+  background: #d6253d;
+  border: 2px solid #0b4375;
+  font-size: 11px;
+  font-weight: bold;
+}
+.lamp-report-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+@keyframes lampIdleBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes lampFlameFlicker {
+  0%, 100% { fill: #d6253d; }
+  50% { fill: #ffd43b; }
+}
+@keyframes lampJumpHappy {
+  0% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(-10px) scale(1.12); }
+  55% { transform: translateY(0) scale(.95); }
+  80% { transform: translateY(-5px) scale(1.05); }
+  100% { transform: translateY(0) scale(1); }
+}
+@media (max-width: 600px) {
+  .lamp-map-dock { gap: 5px; padding: 0 2px; }
+  .lamp-speech-bubble { max-width: calc(100vw - 145px); font-size: 10px; }
+  .lamp-stripe-dialog { font-size: 10px; }
+  .lamp-report-stamp { width: calc(100% - 8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lamp-sprite-button,
+  .lamp-flame { animation: none !important; }
+}
+
+/* Shared popup motion: animate only the GPU-composited transform and opacity. */
+@keyframes deckDrawerRiseIn {
+  0% { opacity: 0; transform: translate3d(var(--deck-drawer-x, 0), 38px, 0); }
+  72% { opacity: 1; transform: translate3d(var(--deck-drawer-x, 0), -3px, 0); }
+  100% { opacity: 1; transform: translate3d(var(--deck-drawer-x, 0), 0, 0); }
+}
+@keyframes deckDrawerSlideOut {
+  0% { opacity: 1; transform: translate3d(var(--deck-drawer-x, 0), 0, 0); }
+  100% { opacity: 0; transform: translate3d(var(--deck-drawer-x, 0), 26px, 0); }
+}
+.deck-drawer-backdrop {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--deck-drawer-out-duration, 140ms) linear;
+}
+.deck-drawer-backdrop.deck-drawer-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.deck-drawer-popup.is-entering,
+.deck-drawer-popup.is-leaving { will-change: transform, opacity; }
+.deck-drawer-popup.is-entering {
+  animation: deckDrawerRiseIn var(--deck-drawer-in-duration, 220ms)
+    cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.deck-drawer-popup.is-leaving {
+  animation: deckDrawerSlideOut var(--deck-drawer-out-duration, 140ms) ease-in forwards;
+}
+#post-shop.deck-drawer-popup,
+#confirm-bar.deck-drawer-popup,
+.merge-preview.deck-drawer-popup { --deck-drawer-x: -50%; }
+@media (prefers-reduced-motion: reduce) {
+  .deck-drawer-backdrop { transition-duration: 1ms !important; }
+  .deck-drawer-popup.is-entering,
+  .deck-drawer-popup.is-leaving { animation-duration: 1ms !important; }
+}
+
+/* Board-wide enemy defeat ripple: each cell keeps its grid slot; only its overlay lifts. */
+.board-stage,
+#board,
+#board .cell { transform-style: preserve-3d; }
+.board-wave-layer {
+  position: absolute;
+  inset: -3px;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, 0, 0) scale(.72);
+  will-change: transform, opacity;
+}
+.board-wave-layer.board-wave-gold {
+  background: rgba(255, 212, 59, .38);
+  border: 3px solid #ffd43b;
+  box-shadow: 0 0 0 2px rgba(245, 159, 0, .72);
+  animation: boardWaveGold 140ms steps(4, end) forwards;
+}
+.board-wave-layer.board-wave-red {
+  background: rgba(214, 37, 61, .38);
+  border: 3px solid #d6253d;
+  box-shadow: 0 0 0 2px rgba(255, 212, 59, .62);
+  animation: boardWaveRed 150ms steps(4, end) forwards;
+}
+.board-wave-layer.board-wave-boss-surge {
+  background: rgba(214, 37, 61, .54);
+  border: 3px solid #ffd43b;
+  box-shadow: 0 0 0 4px #d6253d, 0 0 0 7px #ffd43b, inset 0 0 0 2px #ffffff;
+  animation: boardWaveBossSurge 210ms steps(5, end) forwards;
+}
+@keyframes boardWaveGold {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(.68); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(0, 0, 16px) scale(1.08); }
+}
+@keyframes boardWaveRed {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(.78); }
+  28% { opacity: .95; }
+  100% { opacity: 0; transform: translate3d(0, 0, 10px) scale(1.12); }
+}
+@keyframes boardWaveBossSurge {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(.76); }
+  22% { opacity: 1; transform: translate3d(0, 0, 26px) scale(1.16); }
+  100% { opacity: 0; transform: translate3d(0, 0, 10px) scale(1.2); }
+}
+#board.shock-ring-outer::before,
+#board.shock-ring-boss::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  z-index: 60;
+  border: 3px solid #ffd43b;
+  pointer-events: none;
+  transform-origin: center;
+}
+#board.shock-ring-outer::before {
+  box-shadow: 0 0 0 3px rgba(245, 159, 0, .72);
+  animation: boardShockRing 560ms steps(6, end) forwards;
+}
+#board.shock-ring-boss::after {
+  inset: -12px;
+  border-color: #d6253d;
+  box-shadow: 0 0 0 4px #ffd43b, 0 0 0 8px rgba(214, 37, 61, .85);
+  animation: boardBossShockRing 880ms steps(8, end) forwards;
+}
+@keyframes boardShockRing {
+  0% { opacity: .92; transform: scale(.62); }
+  58% { opacity: .72; transform: scale(1.04); }
+  100% { opacity: 0; transform: scale(1.28); }
+}
+@keyframes boardBossShockRing {
+  0% { opacity: 1; transform: scale(.52); }
+  24% { opacity: 1; transform: scale(.96); }
+  54% { opacity: .84; transform: scale(1.08); }
+  100% { opacity: 0; transform: scale(1.38); }
+}
+.board-stage.board-kill-flash::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  z-index: 100;
+  background: rgba(255, 243, 176, .82);
+  pointer-events: none;
+  animation: boardKillStageFlash 360ms steps(5, end) forwards;
+}
+.board-stage.board-kill-boss::after {
+  background: linear-gradient(120deg, rgba(255, 212, 59, .92), rgba(214, 37, 61, .76));
+  animation-duration: 520ms;
+}
+@keyframes boardKillStageFlash {
+  0%, 100% { opacity: 0; }
+  14% { opacity: 1; }
+  48% { opacity: .2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-wave-layer,
+  #board.shock-ring-outer::before,
+  #board.shock-ring-boss::after,
+  .board-stage.board-kill-flash::after { animation: none !important; }
+}
+
