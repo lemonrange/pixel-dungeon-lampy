@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>地牢數字字型試驗室</title>
+<style id="numeral-faces">
+@font-face { font-family: "Lamp Block"; src: url("data:font/ttf;base64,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") format("truetype"); font-display: swap; unicode-range: U+0025, U+002B-003A, U+00D7, U+2212; }
+@font-face { font-family: "Lamp Carved"; src: url("data:font/ttf;base64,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") format("truetype"); font-display: swap; unicode-range: U+0025, U+002B-003A, U+00D7, U+2212; }
+@font-face { font-family: "Lamp Segment"; src: url("data:font/ttf;base64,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") format("truetype"); font-display: swap; unicode-range: U+0025, U+002B-003A, U+00D7, U+2212; }
+@font-face { font-family: "Lamp Brush"; src: url("data:font/ttf;base64,AAEAAAAKAIAAAwAgT1MvMlq7eR8AAACsAAAATmNtYXBFruK4AAAA/AAAAMxnbHlmjYMKJgAAAcgAAApkaGVhZCkHr3UAAAwsAAAANmhoZWEGAQKSAAAMZAAAACRobXR4LKkFGgAADIgAAABQbG9jYQAAVXQAAAzYAAAAVG1heHAAGgAuAAANLAAAACBuYW1lDakkvAAADUwAAADYcG9zdP+pAC0AAA4kAAAAIAAAAqgBkAAFAAACigJYAAAASwKKAlgAAAFeAC0BNgAAAAAAAAAAAAAAAAAAAAMAAABAAAAAAAAAAABMQU1QAEAAICISA0P/WwAAA0MApQAAAAAAAgAAAAMAAAAUAAMAAQAAABQABAC4AAAAKgAgAAQACgAgACUAKwAsAC0ALgAvADAAMQAyADMANAA1ADYANwA4ADkAOgDXIhL//wAAACAAJQArACwALQAuAC8AMAAxADIAMwA0ADUANgA3ADgAOQA6ANciEv///+H/4f/X/93/1v/Z/9b/2v/a/9r/2v/a/9r/2v/a/9r/2v/O/y3d8QABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIANwAAAe8CvAADAAcAAAEBAQEBAQEBADcBuAAA/kgARgEsAAD+1AK8AAD9RAAAAEYAAAIwAAAAAQBHAJ4B0QIeAAsAAAEBAQEBAQEBAQEBAQDzAG3/6wCG/+//ev/q/5MAFv96ABEAhgIeAAD/eAAA/5EAAP93AAAAiQAAAG8AAAAAAAEAQwEYAcoBmgAMAAABAAEAAQABAAEAAQABAFIAGgA3AHYAhgAr//n/+v/K/1T/j//ZAA8BXwApAAL//gAPAAP/0//M//n/5gAJAAIAPAAAAQBAAJMB6wIWAAsAAAEBAQEBAQEBAQEBAQCwAG4AmgAz/2gAb/+6/4//af/MAJj/kQIW/3wAhP/D/3v/fP/DAIT/fAA9AIQAhQAAAAEADf/6Ai4CzAAMAAABAAEAAQABAAEAAQABABwAUwFLABwALgAq/+H/Qv88/97/z//TAA8AJwCPAfUAIf/0//L/1P7m/sb/yAACAAQAJwAABQBbAAgCvAKsAAgAEQAVAB4AJwAAAQABAAEAAQABAQABAAEAAQABAQEBAQEAAQABAAEAAQEAAQABAAEAAQDvAHH/7//u/4//jwASABEAcf/2/87/+f/4ADIAMgAIAAf/zv+mAaUAWv5bAWYAcf/u/+7/j/+PABIAEgBx//b/zv/4//gAMgAyAAgACP/OApkAAP+P/48AAAAAAHEAcQAA/8EAAP/O/84AAAAAADIAMgAA/a4CpAAA/VwA9wAA/4//jwAAAAAAcQBxAAD/wQAA/87/zgAAAAAAMgAyAAAAAAABADn//wDUAIUACAAAAQABAAEAAQABAJEAQ//1//b/vf+9AAoACwBDAIUAAP+9/70AAAAAAEMAQwAAAAACADAAegDoAfsACAARAAABAAEAAQABAAEBAAEAAQABAAEAqgA+//b/9v/C/8IACgAKAD7/1wA+//f/9v/C/8IACgAJAD4B+wAA/8L/wgAAAAAAPgA+AAD++wAA/8L/wgAAAAAAPgA+AAAAAAABACr/uADlAJEACwAAAQABAAEBAAEAAQABAJoAS//y/+7/jv/XADoABP/aAAYACQBJAJEAAP+5/7z/sgAXADYAHAAKACoAPAAAAAAAAgBQ/+oCWQLUAAwAGQAAAQABAAEAAQABAAEAAQEAAQABAAEAAQABAAEBjgCnABgADP+6/6L/Of9kAAD//gBPAFMAnP/q/77/xv/IAAgABQAxADoAPQA9AAL//f/DArwAGP90/5j/NP7t//b/8wClAIwA1gDHAAT/if///0//Xf+q/8wABgAEAKIArQBUADf/+wAAAAEArP/yAf0CxgAUAAABAAEAAQABAAEAAQABAAEAAQABAAEAwABSAJ8AHAAaABb/7/+9/8v/4QAH/+7/vf+1//QAJwBd/7n/1P/rABQCCABZAFsACv/Y/93/3v9R/z3/iv+1/9z/+P/4ADIA4gEI/93/+wADAB8AAAEAO//6Am0C1wAgAAABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAswAkAK0AvAAbABL/mP+7/xoAhQCEADD/4f/k/8//h/9F/8gACf//ADEA8QA+ADj/+f/7/7j/xP/T/9v/1//jAAACEgCOABoAHf9q/5n/i/+y/2oAI//j/+//yP/J//MAK//b//oAMwArADAAzQBVAEUAMQA7//L/9v/B/88AEwAJACMAAAEAQ//kAmUCvwAnAAABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQEAAQABAK8AEABAAIAAsAA2//n//f/e/73/mgB1ACcALP99/4n/Sv+bAAMABgA7ACYAEQAZAE0ATwAmACz/x//Y/7L/vv/+//sAPAC7/3T/mv/e//8CPQA2ABkAM//z//7/y//Z/9//w/+2//7/q/+G/33/jAAaABIAUwA3ABgAEP/W/9IAEAAQAD8ATwAaABX/4P/8ADIAKQAnAJb//v/e//cALwAAAAEATP/3AlwCxgAhAAABAAEAAQABAAEBAAEAAQEAAQABAAEAAQABAAEBAAEAAQABAXgALAAwABb/2f+U/6MAOwBSABwAGQA9ADv/8f/mACoAEwAU/97/5v/D/9v/9//t/7v/tgANADP/Z/+6/9gAHQBjAKwCogAk/93/4P/e/5L/XP/vABMAUQBB//f/+f/F/8IACv/s/+L/z//i//j/jv+5/9UAAQABADEAof/yACUAFgA+AMUApwABADn/5QJwAsQAKAAAAQABAAEAAQABAAEBAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEBAAEBBQA3AFoAcQBEACX/9v/t/83/o/+L/8EATwBLAH3/6//s/37/nv+I/5gACAAIAC4AMQAIABgASwBJACUAKP/I/9P/mv/Q/9j/4wAZAGwABwAQAqkAD//3//UAFgAK/8//wf/u/+sAEf9mACj/7v/p/3f/Yv+s/70AGwAXAFMANgATABT/1//NAA4ABwBOAFYAHAAb/8z/7AAdABEALgEVABkADAAAAgBH/+4CYQLOABQAHwAAAQABAAEAAQABAAEAAQABAAEAAQABAQABAAEAAQABAAECDwBIAAgAAv/K/1b/oQBDAFUAe//3//v/kv+p/4X/dv/2//QAWwCIAOX/PP+1/+T/5QAlADEASQA1//v/9/+8ArUAGf/G/9n/7v/A/2oAKP/4//T/ef+C/6b/tAAHAAoAhQBzAJcA2wBM/nb/8v+1/7z/5//iAEAAMwAxADf/+QABAE7/+QJbAsgAHAAAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAeAAfAEcAZwBbAFQAPgAp//P/+v/c/2X/n//CAAj/4v/D/7cAEQBZAOb/s//E/8H/u//Z//P/9QAmAnYAMAAEAAT/9v/4AB0AD//K/+D/3P9Z/y3/f//T/9MAAAAAADcBKQDL//kACQAE/+P/8AAsAB0AMAAAAwA6/9ICbwLIABYAIQAsAAABAAEAAQABAAEAAQABAAEAAQABAAEAAQEAAQABAAEAAQABAQABAAEAAQABAAEBwACDABoAEv+o/9b/ygBp//T/9v+n/47/af+SAA0ADACm/7IAAgABAGoANgBy/7gAZQAKAA7/vP/L/9j/3AAMAAwAMP/a/5X/8P/yAEsAPwAoADT/1//v/90CvgAK/5D/qf+l/9f/5P/H/6b/m/+//6oAJgAbAG8AZABsADAATgBzAEQAJgAR/ucARAA0AED/9f/9/9r/3//U/+H/6P94/8P/wP/F//8AAQAoADQALgAVABkAAAIAUP/sAlgCvgAUAB8AAAEAAQABAAEAAQABAAEAAQABAAEAAQEAAQABAAEAAQABAbgAmwACAAP/o/96/yz/xf/z//cANAClAFv/tv+4/4wAEAANAFIAWABz/9L/s//g/9sANwAuADoANAAGAAP/tgK+AAD/Y/+E/2n/H//K//UALgAhABoASgCW/9sADgAUAIQAagBMAFIAAP+L//f/r/+z/+//8AApACYARAA6//sAAQAAAAEAAHeBEklfDzz1AAMD6AAAAADjmjYAAAAAAOOaNgAAAP+4ArwC1wAAAAgAAgABAAAAAAABAAADQ/9bAAADFgAAAAwCvAABAAAAAAAAAAAAAAAAAAAAFAImADcBIgAAAhcARwINAEMCKwBAAjoADQMWAFsBDAA5ARgAMAEOACoCqABQAqgArAKoADsCqABDAqgATAKoADkCqABHAqgATgKoADoCqABQAAAAAAAAADgAAAA4AAAAhAAAANQAAAEgAAABcAAAAlAAAAKMAAAC+AAAA0QAAAPYAAAEUAAABQQAAAXcAAAGlAAAB3AAAAggAAAIwAAACbQAAApkAAEAAAAUAC0ABQAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAGAE4AAwABBAkAAQAUAAAAAwABBAkAAgAOABQAAwABBAkAAwAoACIAAwABBAkABAAUAEoAAwABBAkABQAaAF4AAwABBAkABgASAHgATABhAG0AcAAgAEIAcgB1AHMAaABSAGUAZwB1AGwAYQByADEALgAwADAAMAA7AEwAQQBNAFAAOwBMAGEAbQBwAEIAcgB1AHMAaABMAGEAbQBwACAAQgByAHUAcwBoAFYAZQByAHMAaQBvAG4AIAAxAC4AMAAwADAATABhAG0AcABCAHIAdQBzAGgAAwAAAAAAAP+mAC0AAAAAAAAAAAAAAAAAAAAAAAAAAA==") format("truetype"); font-display: swap; unicode-range: U+0025, U+002B-003A, U+00D7, U+2212; }
+</style>
+<style>
+:root { color-scheme:dark; --night:#090e17; --panel:#111b2a; --edge:#2a3a50; --text:#edf3fb; --dim:#aabbd0; --gold:#ffd68c; }
+* { box-sizing:border-box; }
+body { margin:0; color:var(--text); background:radial-gradient(ellipse at 50% 0%,#172238,transparent 55%),var(--night); font:1rem/1.55 system-ui,"Microsoft JhengHei",sans-serif; }
+main { width:min(1120px,100% - 40px); margin:auto; padding:40px 0 46px; }
+.hero { padding:0 0 24px; margin-bottom:22px; border-bottom:1px solid var(--edge); }
+.eyebrow { margin:0 0 8px; color:var(--gold); font:700 .76rem/1.5 ui-monospace,monospace; letter-spacing:.14em; }
+.eyebrow span { color:#8294ac; }
+h1 { margin:0; font-size:clamp(1.7rem,4.5vw,2.8rem); line-height:1.18; letter-spacing:.01em; }
+.intro { margin:10px 0 21px; color:var(--dim); }
+.controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+label { margin-right:4px; font-weight:700; }
+input,button,.download { min-height:38px; padding:6px 10px; border:1px solid #506580; background:#111d2d; color:var(--text); font:inherit; }
+input { width:128px; padding-inline:11px; color:var(--gold); font-family:ui-monospace,monospace; }
+button,.download { cursor:pointer; }
+button:hover,.download:hover { background:#213450; }
+:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+.presets { display:flex; flex-wrap:wrap; gap:6px; }
+.presets button { font-family:ui-monospace,monospace; }
+.hint { margin:8px 0 0; color:var(--dim); font-size:.875rem; }
+.specimens { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.specimen { --accent:#ffd68c; min-width:0; padding:17px; border:1px solid var(--edge); border-top:3px solid var(--accent); background:var(--panel); box-shadow:0 6px 14px #05091065; }
+.specimen.violet { --accent:#c9b9ff; }
+.specimen.teal { --accent:#8aefdb; }
+.specimen.coral { --accent:#ffab98; }
+.sample-head { display:flex; align-items:flex-start; gap:10px; }
+.index { flex:none; margin-top:2px; padding:2px 6px; border:1px solid currentColor; color:var(--accent); font:700 .79rem/1.45 ui-monospace,monospace; }
+.sample-head h2 { margin:0; font-size:1.25rem; line-height:1.2; }
+.use { margin:4px 0 0; color:var(--accent); font-size:.82rem; }
+.download { display:inline-flex; align-items:center; gap:4px; margin-left:auto; white-space:nowrap; color:var(--text); text-decoration:none; font-size:.79rem; }
+.download:not([href]) { visibility:hidden; }
+.description { min-height:2.9em; margin:10px 0 12px; color:var(--dim); font-size:.875rem; }
+.numeric { font-family:var(--face),ui-monospace,monospace; font-weight:400; font-synthesis:none; line-height:1; }
+.live { --preview-size:66px; display:grid; place-items:center; min-height:110px; padding:8px 6px; border:1px solid #30415a; color:#f6f9ff; background:repeating-linear-gradient(0deg,transparent 0 23px,#728ba515 23px 24px),#0b1422; font-size:min(var(--preview-size),16vw); white-space:nowrap; }
+.live.is-empty { color:var(--dim); }
+.glyph-strip { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); margin:8px 0 14px; background:#0b1422; border:1px solid #30415a; text-align:center; }
+.glyph-strip span { display:grid; place-items:center; min-height:39px; font-size:23px; }
+.glyph-strip span + span { border-left:1px solid #23344b; }
+.widgets { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) minmax(0,1fr); gap:8px; }
+.widget { min-width:0; display:grid; justify-items:center; align-items:center; grid-template-rows:64px auto; gap:4px; background:#0d1624; padding:6px 4px; }
+.widget-label { color:var(--dim); font-size:.75rem; white-space:nowrap; }
+.card { display:grid; place-items:center; width:54px; height:56px; border:2px solid #91b4dc; background:#164477; box-shadow:2px 2px 0 #050a14; font-size:26px; }
+.hp { display:grid; place-items:center; width:min(116px,100%); height:24px; border:1px solid #c77a88; background:linear-gradient(90deg,#9b2940 73%,#481e2e 73%); text-shadow:1px 1px 0 #2d1221; font-size:14px; white-space:nowrap; }
+.damage { color:#ffda8c; font-size:22px; text-shadow:2px 2px 0 #03070b; white-space:nowrap; }
+.integration { margin-top:24px; padding:17px; border:1px solid var(--edge); background:var(--panel); }
+.integration h2 { margin:0 0 6px; font-size:1.2rem; }
+.integration p { margin-top:6px; }
+pre { padding:12px; margin:12px 0; overflow:auto; border:1px solid #30415a; background:#0b1422; color:#c9ebf5; font-size:.83rem; }
+@media (max-width:760px) { .specimens { grid-template-columns:1fr; } .description { min-height:0; } }
+@media (max-width:420px) { main { width:calc(100% - 24px); padding-top:23px; } .specimen { padding:12px; } .glyph-strip span { font-size:20px; } .widgets { gap:4px; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <p class="eyebrow">PIXEL DUNGEON <span>／</span> NUMERAL FOUNDRY</p>
+    <h1>地牢數字字型試驗室</h1>
+    <p class="intro">四套不同的數字字形，在同一張卡牌、血量欄和傷害跳字上並排比較。每套都是真正可下載的字型。</p>
+    <div class="controls">
+      <label for="sample-input">一起試字</label>
+      <input id="sample-input" type="text" value="108" maxlength="8" autocomplete="off" spellcheck="false" aria-describedby="sample-hint">
+      <div class="presets" aria-label="試字範例">
+        <button type="button" data-value="108">108</button><button type="button" data-value="6888">6888</button><button type="button" data-value="−27">−27</button><button type="button" data-value="×2.5">×2.5</button>
+      </div>
+    </div>
+    <p class="hint" id="sample-hint">支援 0–9 與 + − × / % . , :（最多 8 個字元）。</p>
+  </header>
+  <div class="specimens" aria-label="四套字型比較">
+    <article class="specimen amber" style="--face:'Lamp Block'" aria-labelledby="title-block">
+      <header class="sample-head">
+        <span class="index" aria-hidden="true">01</span>
+        <div><h2 id="title-block">地牢方塊</h2><p class="use">手牌・棋盤</p></div>
+        <a class="download" data-font="0" download="LampBlock.ttf" aria-label="下載地牢方塊 TTF 字型">↓ TTF</a>
+      </header>
+      <p class="description">直角像素、粗筆畫、大字腔。和方格、道具圖示最搭，小尺寸仍能辨認。</p>
+      <div class="live numeric" data-preview>108</div>
+      <div class="glyph-strip numeric" role="img" aria-label="0 到 9 的完整字形"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div>
+      <div class="widgets">
+        <div class="widget"><span class="card numeric">32</span><span class="widget-label">手牌 · 26px</span></div>
+        <div class="widget"><span class="hp numeric">88/120</span><span class="widget-label">血量 · 14px</span></div>
+        <div class="widget"><span class="damage numeric">−27</span><span class="widget-label">傷害 · 22px</span></div>
+      </div>
+    </article>
+    <article class="specimen violet" style="--face:'Lamp Carved'" aria-labelledby="title-carved">
+      <header class="sample-head">
+        <span class="index" aria-hidden="true">02</span>
+        <div><h2 id="title-carved">王墓碑刻</h2><p class="use">首領血量・章節</p></div>
+        <a class="download" data-font="1" download="LampCarved.ttf" aria-label="下載王墓碑刻 TTF 字型">↓ TTF</a>
+      </header>
+      <p class="description">三角石刻襯線、粗細反差與窄拱字腔。適合要有份量的數字，大字時最能看出細節。</p>
+      <div class="live numeric" data-preview>108</div>
+      <div class="glyph-strip numeric" role="img" aria-label="0 到 9 的完整字形"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div>
+      <div class="widgets">
+        <div class="widget"><span class="card numeric">32</span><span class="widget-label">手牌 · 26px</span></div>
+        <div class="widget"><span class="hp numeric">88/120</span><span class="widget-label">血量 · 14px</span></div>
+        <div class="widget"><span class="damage numeric">−27</span><span class="widget-label">傷害 · 22px</span></div>
+      </div>
+    </article>
+    <article class="specimen teal" style="--face:'Lamp Segment'" aria-labelledby="title-segment">
+      <header class="sample-head">
+        <span class="index" aria-hidden="true">03</span>
+        <div><h2 id="title-segment">機關儀表</h2><p class="use">倒數・能量・金幣</p></div>
+        <a class="download" data-font="2" download="LampSegment.ttf" aria-label="下載機關儀表 TTF 字型">↓ TTF</a>
+      </header>
+      <p class="description">分離的七段切角筆畫，像地牢機關上的讀數。固定欄寬，連續變動時易掃讀。</p>
+      <div class="live numeric" data-preview>108</div>
+      <div class="glyph-strip numeric" role="img" aria-label="0 到 9 的完整字形"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div>
+      <div class="widgets">
+        <div class="widget"><span class="card numeric">32</span><span class="widget-label">手牌 · 26px</span></div>
+        <div class="widget"><span class="hp numeric">88/120</span><span class="widget-label">血量 · 14px</span></div>
+        <div class="widget"><span class="damage numeric">−27</span><span class="widget-label">傷害 · 22px</span></div>
+      </div>
+    </article>
+    <article class="specimen coral" style="--face:'Lamp Brush'" aria-labelledby="title-brush">
+      <header class="sample-head">
+        <span class="index" aria-hidden="true">04</span>
+        <div><h2 id="title-brush">疾風墨筆</h2><p class="use">傷害跳字・暴擊</p></div>
+        <a class="download" data-font="3" download="LampBrush.ttf" aria-label="下載疾風墨筆 TTF 字型">↓ TTF</a>
+      </header>
+      <p class="description">向右傾斜、圓弧與收尖共存，像一筆甩出的墨跡；不加動畫也有速度感。</p>
+      <div class="live numeric" data-preview>108</div>
+      <div class="glyph-strip numeric" role="img" aria-label="0 到 9 的完整字形"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div>
+      <div class="widgets">
+        <div class="widget"><span class="card numeric">32</span><span class="widget-label">手牌 · 26px</span></div>
+        <div class="widget"><span class="hp numeric">88/120</span><span class="widget-label">血量 · 14px</span></div>
+        <div class="widget"><span class="damage numeric">−27</span><span class="widget-label">傷害 · 22px</span></div>
+      </div>
+    </article>
+  </div>
+  <section class="integration" aria-labelledby="integration-title">
+    <h2 id="integration-title">放進遊戲</h2>
+    <p>下載想用的 TTF，放進遊戲的字型資料夾，再把下方 CSS 套在數值容器上。此例用「地牢方塊」；換風格只需換字型名稱和檔案。</p>
+    <pre><code>@font-face {
+  font-family: "Lamp Block";
+  src: url("./LampBlock.ttf") format("truetype");
+  unicode-range: U+0025, U+002B-003A, U+00D7, U+2212;
+}
+.game-number { font-family: "Lamp Block", DotGothic16, monospace; }</code></pre>
+    <p class="hint">字型只包含數字與常用符號，中文沿用原字型。每套的 0–9 都有相同字寬。此頁可離線開啟，沒有修改遊戲。</p>
+    <noscript><p>啟用 JavaScript 後可試打數字及下載字型；上方字形已內嵌於頁面。</p></noscript>
+  </section>
+</main>
+<script>
+(() => {
+  const input = document.querySelector('#sample-input');
+  const previews = document.querySelectorAll('[data-preview]');
+  const fontURLs = document.querySelector('#numeral-faces').textContent.match(/data:font\/ttf;base64,[A-Za-z0-9+/=]+/g) || [];
+  for (const link of document.querySelectorAll('[data-font]')) {
+    const url = fontURLs[Number(link.dataset.font)];
+    if (url) link.href = url;
+  }
+  function update() {
+    const value = input.value.normalize('NFKC').replace(/[^0-9%+,./:×−-]/g, '').slice(0, 8);
+    if (input.value !== value) input.value = value;
+    for (const preview of previews) {
+      preview.textContent = value || '…';
+      preview.classList.toggle('is-empty', !value);
+      preview.style.setProperty('--preview-size', Math.min(66, Math.floor(300 / Math.max(1, value.length))) + 'px');
+    }
+  }
+  input.addEventListener('input', e => { if (!e.isComposing) update(); });
+  input.addEventListener('compositionend', update);
+  for (const button of document.querySelectorAll('[data-value]')) {
+    button.addEventListener('click', () => { input.value = button.dataset.value; update(); });
+  }
+  update();
+})();
+</script>
+</body>
+</html>

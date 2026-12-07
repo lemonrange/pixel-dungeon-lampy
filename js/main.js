@@ -128,11 +128,16 @@ sfx.init();
   btn.addEventListener("click", () => sfx.toggle());
 })();
 
-/* ===== 選項（傷害呈現／結算方式） ===== */
+/* ===== 選項（字體大小／數字字體／傷害呈現／結算方式） ===== */
 loadOptions();
 (function bindOptions() {
-  const btn = document.getElementById("options-btn");
-  if (btn) btn.addEventListener("click", () => openOptions());
+  const bindTrigger = (btn) => {
+    if (!btn || (btn.dataset && btn.dataset.openOptionsBound)) return;
+    if (btn.dataset) btn.dataset.openOptionsBound = "1";
+    btn.addEventListener("click", () => openOptions());
+  };
+  document.querySelectorAll("[data-open-options]").forEach(bindTrigger);
+  ["options-btn", "title-options-btn"].forEach((id) => bindTrigger(document.getElementById(id)));
   const closeBtn = document.getElementById("options-close-btn");
   if (closeBtn) closeBtn.addEventListener("click", () => closeOptions());
   if (typeof bindSaveBackupControls === "function") bindSaveBackupControls();
@@ -188,7 +193,7 @@ const DEFERRED_GAME_SCREEN_IDS = [
   "guide", "guide-arrow",
 ];
 const DEFERRED_GAME_OVERLAY_IDS = [
-  "options-modal", "card-popup", "relic-popup",
+  "card-popup", "relic-popup",
   "deck-overview", "loadout-details", "victory-modal",
 ];
 
@@ -206,6 +211,10 @@ function deferInitialGameUI() {
   });
 }
 
+const DEFERRED_META_MODAL_IDS = [
+  "meta-prep-modal", "meta-tech-modal", "meta-workshop-modal", "meta-codex-modal",
+];
+
 function materializeGameUI() {
   ["deferred-game-screens", "deferred-game-overlays"].forEach(id => {
     const template = document.getElementById(id);
@@ -217,6 +226,25 @@ function materializeGameUI() {
     const el = document.getElementById(id);
     if (el && el.style) el.style.display = "";
   });
+  // 離開標題頁進入冒險時：清空標題飄浮粒子並暫存標題全屏彈窗，減少局內常駐 DOM 與重繪。
+  const embers = document.getElementById("title-embers");
+  if (embers) embers.innerHTML = "";
+  const app = document.getElementById("app");
+  if (app && typeof document.createElement === "function") {
+    let metaTemplate = document.getElementById("deferred-meta-modals");
+    if (!metaTemplate) {
+      metaTemplate = document.createElement("template");
+      metaTemplate.id = "deferred-meta-modals";
+      app.appendChild(metaTemplate);
+    }
+    DEFERRED_META_MODAL_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.classList && el.classList.contains("hidden")) {
+        if (metaTemplate.content) metaTemplate.content.appendChild(el);
+        else metaTemplate.appendChild(el);
+      }
+    });
+  }
 }
 
 function setPixelAvatar(host, type) {
@@ -256,23 +284,6 @@ function setPixelAvatar(host, type) {
 initRunState({ renderUI: false });
 activateScreen("title");
 if (typeof I18N !== "undefined") I18N.init();   // 英文模式：載入時套用翻譯
-function updatePageClock() {
-  const now = new Date();
-  const pad = (value) => String(value).padStart(2, "0");
-  const value = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-  document.querySelectorAll("[data-local-clock]").forEach((clock) => {
-    clock.__zh = value;
-    clock.textContent = value;
-    clock.dateTime = now.toISOString();
-  });
-  document.querySelectorAll(".clock-label").forEach((label) => {
-    const text = OPTIONS.lang === "en" ? "LOCAL TIME" : "本地時間";
-    label.__zh = text;
-    label.textContent = text;
-  });
-}
-updatePageClock();
-setInterval(updatePageClock, 1000);
 
 const titleContinueBtn = document.getElementById("title-continue-btn");
 if (titleContinueBtn && typeof continueAdventureFromTitle === "function") titleContinueBtn.addEventListener("click", continueAdventureFromTitle);

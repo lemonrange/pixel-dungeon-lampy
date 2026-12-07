@@ -39,17 +39,19 @@
   <span>FLOOR <span class="val" id="hud-layer"></span></span>
   <span>HP <span class="val" id="hud-vitals"></span></span>
   <button class="hud-btn" id="hud-loadout-btn" title="流派與聖物詳情"><span id="hud-loadout"></span></button>
-  <span class="page-clock hud-clock"><span class="clock-label">本地時間</span> <time class="clock-value" data-local-clock>--:--:--</time></span>
   <button id="sfx-btn" title="音效開關" aria-label="音效開關" aria-pressed="false"><span class="px-inline-icon" aria-hidden="true" data-px-icon="speaker"></span></button>
-  <button id="options-btn" title="選項" aria-label="選項"><span class="px-inline-icon" aria-hidden="true" data-px-icon="gear"></span></button>
+  <button id="options-btn" data-open-options title="選項" aria-label="選項"><span class="px-inline-icon" aria-hidden="true" data-px-icon="gear"></span></button>
   <button type="button" id="hud-language-toggle" class="language-toggle" data-language-toggle aria-label="切換為英文">EN</button>
 </div>
 
 <!-- ===== 主畫面（標題） ===== -->
-<div class="screen" id="screen-title">
+<div class="screen active" id="screen-title">
   <div class="title-embers-layer" id="title-embers" aria-hidden="true"></div>
   <div class="title-command" id="title-command" data-panel="stats">
-    <button type="button" id="title-language-toggle" class="language-toggle title-language-toggle" data-language-toggle aria-label="切換為英文">EN</button>
+    <div class="title-top-tools">
+      <button type="button" id="title-options-btn" class="options-trigger title-options-btn" data-open-options title="選項" aria-label="選項"><span class="px-inline-icon" aria-hidden="true" data-px-icon="gear"></span></button>
+      <button type="button" id="title-language-toggle" class="language-toggle title-language-toggle" data-language-toggle aria-label="切換為英文">EN</button>
+    </div>
     <div class="title-command-main">
       <div class="meta-title-hud"><span><span class="px-inline-icon" aria-hidden="true" data-px-icon="shard"></span> 餘燼碎晶 <b id="meta-shard-count">0</b></span></div>
       <div class="title-logo-kicker">ROGUELIKE TACTICAL DECKBUILDER</div>
@@ -121,7 +123,7 @@
     <div class="hazard-tape"></div>
     <div class="abyss-embers" id="meta-abyss-embers"></div>
     <div class="tier-flash-bar" id="meta-tier-flash"></div>
-    <header class="meta-prep-header"><h2 id="meta-prep-title">⚔️ 出征整備：深淵戒律</h2><button data-meta-close="meta-prep-modal">返回</button></header>
+    <header class="meta-prep-header"><h2 id="meta-prep-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_expedition"></span> 出征整備：深淵戒律</h2><button data-meta-close="meta-prep-modal">返回</button></header>
     <p class="meta-lamp-hint meta-prep-lamp" id="meta-prep-hint" role="status" aria-live="polite">燈燈：同組戒律互斥，跨組可疊加；不選戒律即為標準模式。</p>
     <button type="button" class="meta-pure-toggle" id="meta-pure-mode-btn">純淨挑戰：關閉（科技加成生效）</button>
     <div class="meta-tier-ruler tier-0" id="meta-tier-ruler" role="img" aria-label="深淵試煉階段標尺">
@@ -143,15 +145,21 @@
         <b id="meta-depth-value">0 / 33</b>
         <small id="meta-depth-tier-label">標準地城探索（1.00x 碎晶）</small>
       </div>
-      <button id="meta-depart-btn">🔥 確認出征</button>
+      <button id="meta-depart-btn"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_ember_flame"></span> 確認出征</button>
     </footer>
   </section>
 </div>
 <div class="meta-modal hidden" id="meta-tech-modal" role="dialog" aria-modal="true" aria-labelledby="meta-tech-title">
   <section class="meta-modal-box meta-tech-box">
     <header><h2 id="meta-tech-title">◆ 餘燼科技樹｜20 節點</h2><button data-meta-close="meta-tech-modal">關閉</button></header>
-    <p class="meta-tech-intro"><span id="meta-tech-progress">已點亮 0 / 20</span><span id="meta-tech-intro-copy"> · 聚焦調度容錯・經濟補給・防禦底線；前置節點與歷練深度皆須達標。</span></p>
-    <button type="button" class="meta-pure-toggle" id="meta-tech-pure-toggle" aria-pressed="false">純淨挑戰：關</button>
+    <div class="meta-tech-top-bar">
+      <div class="meta-tech-meta-badges">
+        <span class="meta-tech-badge" id="meta-tech-progress">已點亮 0 / 20</span>
+        <span class="meta-tech-badge meta-tech-shard-badge"><span class="px-inline-icon" aria-hidden="true" data-px-icon="shard"></span><b id="meta-tech-shards">0</b></span>
+      </div>
+      <p class="meta-tech-intro" id="meta-tech-intro-copy">聚焦調度容錯・經濟補給・防禦底線；前置節點與歷練深度皆須達標。</p>
+      <button type="button" class="meta-pure-toggle" id="meta-tech-pure-toggle" aria-pressed="false">純淨挑戰：關</button>
+    </div>
     <div class="meta-tech-workbench">
       <nav class="meta-tech-branches" id="meta-tech-branches" aria-label="科技路線"></nav>
       <div class="meta-tech-tree" id="meta-tech-nodes"></div>
@@ -205,11 +213,13 @@
     <div class="meta-codex-layout">
       <div class="meta-codex-grid" id="meta-codex-groups"></div>
       <aside class="meta-codex-dossier" id="meta-codex-dossier" aria-live="polite">
-        <header><div><b id="meta-codex-entry-title">選擇一份檔案</b><small id="meta-codex-entry-sub">點選左側徽章查看紀錄</small></div><code id="meta-codex-entry-code">—</code></header>
-        <p>通關紀錄：<b id="meta-codex-entry-record">尚無紀錄</b></p>
-        <p>檔案狀態：<b id="meta-codex-entry-status">未選取</b></p>
-        <p id="meta-codex-entry-lore">烙印、首領與聖物的情報將隨冒險逐步解鎖。</p>
-        <blockquote id="meta-codex-entry-note">燈燈筆記：「先找一份檔案看看吧！」</blockquote>
+        <div class="meta-dossier-body" id="meta-codex-dossier-body">
+          <header><div><b id="meta-codex-entry-title">選擇一份檔案</b><small id="meta-codex-entry-sub">點選左側徽章查看紀錄</small></div><code id="meta-codex-entry-code">—</code></header>
+          <p>通關紀錄：<b id="meta-codex-entry-record">尚無紀錄</b></p>
+          <p>檔案狀態：<b id="meta-codex-entry-status">未選取</b></p>
+          <p id="meta-codex-entry-lore">烙印、首領與聖物的情報將隨冒險逐步解鎖。</p>
+          <blockquote id="meta-codex-entry-note">燈燈筆記：「先找一份檔案看看吧！」</blockquote>
+        </div>
       </aside>
     </div>
   </section>
@@ -221,7 +231,7 @@
 <template id="deferred-game-screens"></template>
 
 <!-- ===== 地圖 ===== -->
-<div class="screen active" id="screen-map">
+<div class="screen" id="screen-map">
   <h2>選擇路線</h2>
   <div id="map"></div>
   <p class="hint">戰鬥　精英　商店　鍛造爐　聖泉　競技場　休息　BOSS</p>
@@ -246,8 +256,8 @@
     <!-- 頂部：玩家（左）與怪物血量（中） -->
     <div class="bv-top">
       <div class="bv-side bv-player">
-        <div class="label">
-          <span><span class="avatar" id="player-avatar"></span> 玩家</span>
+        <div class="label player-turn-banner">
+          <span class="avatar player-avatar-anchor" id="player-avatar" aria-hidden="true"></span>
           <span id="player-hp-text"></span>
         </div>
         <!-- 左側可熔合提示面板（v1.4.6）：與玩家資訊條同一個垂直 flex 容器（gap 10px），
@@ -264,7 +274,7 @@
       <div class="bv-side bv-monster">
         <div class="label">
           <!-- v1.5.2 怪物頭像並排嵌入資訊列左側（比照玩家側），清空棋盤上方空間 -->
-          <span><span class="avatar" id="monster-avatar"></span>👹 <span id="monster-name">怪物</span></span>
+          <span><span class="avatar" id="monster-avatar"></span><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_oni_crest"></span> <span id="monster-name">怪物</span></span>
           <span id="monster-hp-text"></span>
         </div>
         <div class="hp-bar-wrap" id="monster-hp-wrap">
@@ -305,7 +315,7 @@
         </div>
       </div>
       <div class="side-card" id="side-relic-card">
-        <p class="side-title">💎 聖物</p>
+        <p class="side-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_relic_gem"></span> 聖物</p>
         <div id="side-relic-body"></div>
       </div>
       <!-- v1.5.3：DAMAGE 總傷害框從怪物血條下方搬到聖物卡下方（側欄最底，出現時不推擠其他卡片）。
@@ -382,14 +392,14 @@
 <!-- ===== 休息 ===== -->
 <div class="screen" id="screen-rest">
   <h2>休息點</h2>
-  <p class="rest-ap" id="rest-ap">🔥 營火燒得正旺：本次休息只能擇一行動</p>
+  <p class="rest-ap" id="rest-ap"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_ember_flame"></span> 營火燒得正旺：本次休息只能擇一行動</p>
   <p class="hint">每個行動消耗 1 行動點；用完或按「出發」離開</p>
   <div class="rest-choices">
-    <button id="rest-heal-btn" data-desc="休整：回復 40% 最大行動值；若行動值已滿，改為最大行動值 +5">🔥 休整（回復行動值）</button>
+    <button id="rest-heal-btn" data-desc="休整：回復 40% 最大行動值；若行動值已滿，改為最大行動值 +5"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_ember_flame"></span> 休整（回復行動值）</button>
     <button id="rest-forge-btn" data-desc="鍛造：從牌組挑一張卡直接 ★+1 升星">鍛造（★+1 一張卡）</button>
     <button id="rest-purify-btn" data-desc="淨化：永久移除一張卡並獲得 10 金幣（牌組至少保留 4 張）">淨化（刪 1 張＋10 金幣）</button>
   </div>
-  <button id="rest-depart-btn">🚶 出發（結束休息）</button>
+  <button id="rest-depart-btn"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_depart_boot"></span> 出發（結束休息）</button>
 </div>
 
 <!-- ===== 牌組選擇（升級／刪牌／熔合用） ===== -->
@@ -406,9 +416,9 @@
   <p id="cycle-detail"></p>
   <p class="hint">選一項永久成長，接著進入下一輪：</p>
   <div class="cycle-choices">
-    <button id="cycle-hp">💗 最大行動值 +10（回滿）</button>
-    <button id="cycle-upgrade">⬆️ 升級一張卡</button>
-    <button id="cycle-cards">🃏 獲得 2 張隨機卡</button>
+    <button id="cycle-hp"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_growth_heart"></span> 最大行動值 +10（回滿）</button>
+    <button id="cycle-upgrade"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_star_rank"></span> 升級一張卡</button>
+    <button id="cycle-cards"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_hand_plus"></span> 獲得 2 張隨機卡</button>
   </div>
   <div class="lamp-report-stamp hidden" id="lamp-cycle-report" aria-live="polite">
   <button class="lamp-sprite-button lamp-report-sprite" id="lamp-cycle-report-sprite" type="button" aria-label="點擊燈燈切換戰報評語"></button>
@@ -444,22 +454,22 @@
 <!-- ===== 5 層標準通關：凱旋雙軌抉擇彈窗 ===== -->
 <div id="victory-modal" class="victory-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victory-modal-title">
   <div class="victory-card">
-    <div class="victory-banner" id="victory-modal-title">🏆 試煉達成！5 層標準通關勝利</div>
+    <div class="victory-banner" id="victory-modal-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_trophy"></span> 試煉達成！5 層標準通關勝利</div>
     <div class="reward-summary-box" id="victory-modal-summary"></div>
     <div class="dual-choice-grid">
       <div class="choice-panel">
         <div>
-          <div class="choice-title">🏅 選項 A：榮耀凱旋（立即結算）</div>
+          <div class="choice-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_trophy"></span> 選項 A：榮耀凱旋（立即結算）</div>
           <p class="choice-desc">全額領取餘燼碎晶、刷新最高通關深度紀錄並進入勝利結算頁。</p>
         </div>
-        <button id="victory-claim-btn" class="primary">🏆 榮耀凱旋（立即結算）</button>
+        <button id="victory-claim-btn" class="primary"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_trophy"></span> 榮耀凱旋（立即結算）</button>
       </div>
       <div class="choice-panel endless-box">
         <div>
-          <div class="choice-title">🔥 選項 B：無盡深淵（第 6 層＋）</div>
+          <div class="choice-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_ember_flame"></span> 選項 B：無盡深淵（第 6 層＋）</div>
           <p class="choice-desc">提前將通關碎晶安全存檔保底，保留當前牌組與聖物繼續挑戰第 6 層以上無盡模式（每推進一層額外追加碎晶）。</p>
         </div>
-        <button id="victory-endless-btn">♾️ 踏入無盡深淵（第 6 層＋）</button>
+        <button id="victory-endless-btn"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_infinity"></span> 踏入無盡深淵（第 6 層＋）</button>
       </div>
     </div>
   </div>
@@ -485,7 +495,7 @@
 
 <template id="deferred-game-overlays"></template>
 
-<!-- ===== 選項面板（傷害呈現／結算方式） ===== -->
+<!-- ===== 選項面板（字體大小／數字字體／傷害呈現／結算方式） ===== -->
 <div id="options-modal" class="hidden">
   <div class="options-box">
     <h3>選項</h3>
@@ -527,7 +537,7 @@
       從未持有的聖物池隨機開最多 3 個挑 1 個；剩 1~2 個照樣彈出（優雅降級） ===== -->
 <div id="relic-popup" class="hidden">
   <div class="card-popup-box">
-    <p class="card-popup-title" id="relic-popup-title">💎 聖物三選一</p>
+    <p class="card-popup-title" id="relic-popup-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_relic_gem"></span> 聖物三選一</p>
     <p class="relic-popup-sub" id="relic-popup-sub"></p>
     <div class="relic-choices" id="relic-popup-cards"></div>
     <button id="relic-popup-skip">跳過（不領取）</button>

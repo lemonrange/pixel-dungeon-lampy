@@ -118,19 +118,28 @@ function matchMaterial(card, m) {
   return true;
 }
 
+// 融合產物星等（適用同名升級／配方融合／通用融合）：含 0 星則相加後 +1，皆非 0 星直接相加
+function mergedStarLevel(a, b) {
+  const la = Math.max(0, (a && a.level) || 0);
+  const lb = Math.max(0, (b && b.level) || 0);
+  return (la === 0 || lb === 0) ? (la + lb + 1) : (la + lb);
+}
+
 function findMerge(a, b) {
   if (!a || !b) return { ok: false, reason: "缺少卡牌" };
   if (a.uid != null && a.uid === b.uid) return { ok: false, reason: "同一張卡不能自我融合" };
-  // 1) 同名同類 → ★+1（升級）
+  const targetLevel = mergedStarLevel(a, b);
+  // 1) 同名同類 → 依融合星等公式升級
   if (sameCardKind(a, b)) {
     const tpl = {};
     for (const k of Object.keys(a)) {
-      if (k === "uid" || k === "level" || k === "anchor") continue;
+      if (k === "uid" || k === "level" || k === "anchor" || k === "temp" || k === "devoured") continue;
       tpl[k] = a[k];
     }
     const merged = makeCard(tpl);
-    merged.level = Math.max(a.level || 0, b.level || 0);
-    upgradeCard(merged);   // 等級 +1，數字卡依特性成長加點
+    const baseLv = Math.max(0, a.level || 0);
+    merged.level = targetLevel;
+    applyLevelGrowth(merged, Math.max(0, targetLevel - baseLv));
     return { ok: true, card: merged, cost: null, kind: "upgrade" };
   }
   // 2) 配方：先正序（a 為主材料）再反序
@@ -142,9 +151,8 @@ function findMerge(a, b) {
       const tpl = { ...r.out };
       delete tpl.level;
       const merged = makeCard(tpl);
-      // v1.7.9：融合卡等級繼承＝兩張材料平均等級（向上取整），並換算成面板成長
-      merged.level = Math.max(0, Math.ceil((((ma.level || 0) + (mb.level || 0)) / 2)));
-      applyLevelGrowth(merged, merged.level);
+      merged.level = targetLevel;
+      applyLevelGrowth(merged, targetLevel);
       // 合體必須比兩張單卡更強：下限保底＝材料下限之和
       const floorSum = Math.max(0, (ma.min || 0) + (mb.min || 0));
       if (merged.min < floorSum) {
@@ -154,18 +162,18 @@ function findMerge(a, b) {
       return { ok: true, card: merged, cost: r.cost || null, kind: "recipe" };
     }
   }
-  // 3) 同類型通用融合：取較強的一張升 ★1（避免同色卡互相卡死）
+  // 3) 同類型通用融合：取較強的一張並套用融合星等公式（避免同色卡互相卡死）
   if (a.type === b.type) {
     const pick = strongerCard(a, b);
     const tpl = {};
     for (const k of Object.keys(pick)) {
-      if (k === "uid" || k === "level" || k === "anchor") continue;
+      if (k === "uid" || k === "level" || k === "anchor" || k === "temp" || k === "devoured") continue;
       tpl[k] = pick[k];
     }
     const merged = makeCard(tpl);
-    // v1.7.9：通用融合也吃平均等級（至少維持較強那張的等級），再升一級
-    merged.level = Math.max(pick.level || 0, Math.ceil((((a.level || 0) + (b.level || 0)) / 2)));
-    upgradeCard(merged);
+    const baseLv = Math.max(0, pick.level || 0);
+    merged.level = targetLevel;
+    applyLevelGrowth(merged, Math.max(0, targetLevel - baseLv));
     return { ok: true, card: merged, cost: null, kind: "generic" };
   }
   // 4) 不同類型且無配方

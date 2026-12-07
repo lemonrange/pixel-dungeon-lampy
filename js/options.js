@@ -1,8 +1,8 @@
 "use strict";
 
 /* ============================================================
- * 【選項】傷害呈現方式 / 結算方式
- *   OPTIONS      目前設定（display / settlement）
+ * 【選項】字體大小 / 數字字體 / 傷害呈現方式 / 結算方式
+ *   OPTIONS      目前設定（fontScale / numeral / display / settlement）
  *   loadOptions  從 localStorage 讀回；saveOptions 寫入
  *   setOption    切換某個選項並套用到畫面
  *   openOptions / closeOptions / renderOptions  選項面板
@@ -17,6 +17,14 @@ const OPTION_GROUPS = [
       { value: "sm", name: "小", desc: "標準大小：視窗夠大時最多放大到 1.6 倍" },
       { value: "md", name: "中（預設）", desc: "視窗夠大時放大上限提高到 2 倍，介面與文字一起變大" },
       { value: "lg", name: "大", desc: "視窗夠大時放大上限提高到 2.4 倍，眼睛最輕鬆" },
+    ],
+  },
+  {
+    key: "numeral",
+    label: "數字字體",
+    items: [
+      { value: "classic", name: "原本字體", desc: "沿用原本的 DotGothic16／Press Start 2P 數字（預設）" },
+      { value: "carved", name: "王墓碑刻", desc: "石刻襯線數字：只換 0–9 與 + − × / % . , :，中英文不變" },
     ],
   },
   {
@@ -43,12 +51,12 @@ const OPTION_GROUPS = [
     label: "語言 / Language",
     items: [
       { value: "zh", name: "中文", desc: "繁體中文（預設）" },
-      { value: "en", name: "English", desc: "切換後自動重新載入" },
+      { value: "en", name: "English", desc: "切換後立即套用，不需重新載入" },
     ],
   },
 ];
 
-const OPTION_DEFAULTS = { fontScale: "md", display: "buffed", settlement: "perCard", lang: "zh" };
+const OPTION_DEFAULTS = { fontScale: "md", numeral: "classic", display: "buffed", settlement: "perCard", lang: "zh" };
 const OPTIONS = { ...OPTION_DEFAULTS };
 
 /* 字體大小偏好：小 1 / 中 1.25 / 大 1.5。
@@ -70,12 +78,19 @@ function applyFontScale() {
   if (typeof scheduleFitScale === "function") scheduleFitScale();   // 依視窗＋字體偏好重新縮放
 }
 
+function applyNumeralFont() {
+  const key = optionValid("numeral", OPTIONS.numeral) ? OPTIONS.numeral : "classic";
+  const root = (typeof document !== "undefined" && document.documentElement) || null;
+  if (root) root.setAttribute("data-numeral", key);
+}
+
 function optionValid(key, value) {
   const group = OPTION_GROUPS.find(g => g.key === key);
   return !!group && group.items.some(it => it.value === value);
 }
 
 function loadOptions() {
+  OPTIONS.numeral = OPTION_DEFAULTS.numeral;
   try {
     if (typeof localStorage !== "undefined") {
       const raw = localStorage.getItem(OPTIONS_KEY);
@@ -88,6 +103,7 @@ function loadOptions() {
     }
   } catch (e) { /* 壞資料就沿用預設 */ }
   applyFontScale();
+  applyNumeralFont();
   renderOptions();
 }
 
@@ -104,13 +120,14 @@ function setOption(key, value) {
   OPTIONS[key] = value;
   saveOptions();
   if (key === "fontScale") applyFontScale();   // 立刻套用縮放
+  if (key === "numeral") applyNumeralFont();   // 純 CSS 切換，不重繪戰鬥
   renderOptions();
   if (key === "lang") {
-    // 語言切換交給 i18n（資料層換語言後，瀏覽器會重新載入）
+    // 語言切換交給 i18n，即時更新資料與 DOM，不重新載入頁面
     if (typeof I18N !== "undefined") I18N.setLang(value);
     return;
   }
-  if (battle.active) renderBattle();   // 立刻套用到現在這一局
+  if (battle.active && key !== "numeral") renderBattle();   // 立刻套用到現在這一局
 }
 
 function optionLabel(key) {
@@ -163,6 +180,7 @@ function renderOptions() {
 function openOptions() {
   const modal = document.getElementById("options-modal");
   if (!modal) return;
+  if (modal.style) modal.style.display = "";
   renderOptions();
   setSaveStatus("");
   openDeckDrawerPopup(modal, modal.querySelector(".options-box"));

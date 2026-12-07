@@ -194,8 +194,13 @@
 | 下回合 | Next Turn |
 | 選項 | Options |
 | 字體大小 | Font Size |
+| 數字字體 | Numeral Font |
+| 原本字體 | Original |
+| 王墓碑刻 | Lamp Carved |
 | 傷害呈現 | Damage Display |
 | 結算方式 | Resolution Mode |
+| 沿用原本的 DotGothic16／Press Start 2P 數字（預設） | Keep the original DotGothic16 / Press Start 2P numerals (default) |
+| 石刻襯線數字：只換 0–9 與 + − × / % . , :，中英文不變 | Carved serif numerals: changes only 0–9 and + − × / % . , :; Chinese and English remain unchanged |
 | 大字＋劃線 | Big + Strikethrough |
 | 箭頭 | Arrows |
 | 只顯示數字 | Numbers Only |

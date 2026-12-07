@@ -1,6 +1,6 @@
 {
   "productName": "PIXEL DUNGEON",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "identifier": "com.pixeldungeon.game",
   "build": {
     "beforeDevCommand": "node tools/sync-dist.js",
@@ -10,7 +10,7 @@
   "app": {
     "windows": [
       {
-        "title": "PIXEL DUNGEON v1.1",
+        "title": "PIXEL DUNGEON v1.2",
         "width": 1280,
         "height": 800,
         "minWidth": 480,

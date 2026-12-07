@@ -275,7 +275,10 @@ function hasMonsterTrait(t) {
 }
 
 function updateBattleBars() {
-  const mPct = battle.monsterMaxHp > 0 ? (battle.monsterHp / battle.monsterMaxHp) * 100 : 0;
+  const isMonsterDead = battle.monsterHp <= 0;
+  const mPct = battle.monsterMaxHp > 0
+    ? Math.max(0, Math.min(100, (battle.monsterHp / battle.monsterMaxHp) * 100))
+    : 0;
   // 行動值無上限：血條以 CONFIG.playerMaxAct 當滿格刻度（超過就滿格），數字照實際顯示
   const pPct = Math.min(100, (run.act / (run.maxAct || CONFIG.playerMaxAct || 50)) * 100);
   document.getElementById("monster-hp").style.width = mPct + "%";
@@ -283,9 +286,25 @@ function updateBattleBars() {
   // 玩家行動值偏低（<=30%）：行動值條紅色脈衝警告（歸零也亮：最後一擊狀態）
   const pBar = document.getElementById("player-hp");
   if (pBar && pBar.classList) pBar.classList.toggle("low", pPct <= 30);
-  // 延遲殘影血條：主條瞬間下降，殘影 0.3 秒後才跟上
+  // 延遲殘影血條：主條瞬間下降，殘影 0.3 秒後才跟上（怪物歸零時即時收掉殘影，不留假血條）
   const ghostM = document.getElementById("monster-hp-ghost");
   if (ghostM) ghostM.style.width = mPct + "%";
+  const mWrap = document.getElementById("monster-hp-wrap");
+  if (mWrap && mWrap.classList) mWrap.classList.toggle("is-zero", isMonsterDead);
+  if (isMonsterDead) {
+    const bvMonster = mWrap && mWrap.closest ? mWrap.closest(".bv-monster") : null;
+    if (bvMonster && bvMonster.classList) bvMonster.classList.remove("hud-death-prepared");
+    const trueBar = document.getElementById("monster-hp-true");
+    if (trueBar && trueBar.classList) {
+      trueBar.classList.add("hidden");
+      trueBar.classList.remove("is-full");
+    }
+    const trueTag = document.getElementById("monster-hp-true-tag");
+    if (trueTag && trueTag.classList) {
+      trueTag.classList.add("hidden");
+      trueTag.innerHTML = "";
+    }
+  }
   const ghostP = document.getElementById("player-hp-ghost");
   if (ghostP) ghostP.style.height = pPct + "%";
   document.getElementById("monster-hp-label").textContent =
@@ -307,7 +326,7 @@ function updateBattleBars() {
   const pWrap = document.getElementById("player-hp-wrap");
   if (pWrap && pWrap.classList) pWrap.classList.toggle("last-stand", !!battle.lastStand);
   document.getElementById("player-hp-label").textContent =
-    (battle.lastStand ? "🔥 " : "🧙 ") + `${run.act}`;
+    (battle.lastStand ? "🔥 " : "") + `${run.act}`;
   document.getElementById("player-hp-text").textContent =
     `第 ${battle.round + 1} 回合` + (battle.shield > 0 ? `　🛡️ ${battle.shield}` : "");
   updateMonsterMood();
@@ -476,7 +495,7 @@ function placeCardAt(card, r, c) {
   if (typeof hasRelic === "function") {
     if (hasRelic("crucible_twin") && card.type === "number" && !battle.crucibleUsed) {
       battle.crucibleUsed = true;
-      battle.hand.push(makeCard({ type: "number", min: card.min, max: card.max, dice: card.dice }));
+      battle.hand.push(makeCard({ type: "number", min: card.min, max: card.max, dice: card.dice, temp: true }, card.level || 0));
       log("⚗️ 雙生坩堝：複製 1 張同點數字卡到手牌");
     }
     if (hasRelic("hourglass") && battle.placedThisRound >= 4 && !battle.hourglassUsed) {

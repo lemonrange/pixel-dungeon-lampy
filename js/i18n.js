@@ -5,7 +5,7 @@
  *   I18N.t(str)            ：翻一個字串（ui 表 → patterns → 原文）
  *   I18N.apply(root)       ：翻整棵 DOM（文字節點、title/data-desc 等屬性）
  *   I18N.localizeData(on)  ：把 config 的卡牌／怪物／節點資料換成英文（或還原）
- *   I18N.setLang(lang)     ：切換語言（寫入 OPTIONS、資料層立即生效，瀏覽器會重新載入）
+ *   I18N.setLang(lang)     ：切換語言（寫入 OPTIONS、資料層與 DOM 即時生效）
  *   I18N.init()            ：啟動時套用（main.js 呼叫）
  *
  * 若 lang-en.js 不存在，本引擎全部 no-op，遊戲維持中文。
@@ -16,6 +16,8 @@ const I18N = {
   _obs: null,
   _busy: false,
   _snap: null,
+  _translations: null,
+  _zhTitle: null,
 
   get lang() {
     return (typeof OPTIONS !== "undefined" && OPTIONS.lang) || "zh";
@@ -27,16 +29,22 @@ const I18N = {
 
   /* ---------- 字串翻譯 ---------- */
   t(str) {
-    if (!this.active() || typeof str !== "string" || !str) return str;
-    const ui = this.dict.ui || {};
-    if (Object.prototype.hasOwnProperty.call(ui, str)) return ui[str];
-    const s = str.trim();
-    if (!s) return str;
-    if (s !== str && Object.prototype.hasOwnProperty.call(ui, s)) return ui[s];
-    for (const [re, rep] of this.dict.patterns || []) {
-      if (re.test(s)) return s.replace(re, rep);
+    if (typeof str !== "string" || !str) return str;
+    const text = str.trim();
+    const ui = (this.dict && this.dict.ui) || {};
+    if (this.active()) {
+      if (Object.prototype.hasOwnProperty.call(ui, str)) return ui[str];
+      if (text && Object.prototype.hasOwnProperty.call(ui, text)) return text === str ? ui[text] : str.replace(text, ui[text]);
+      for (const [re, rep] of (this.dict && this.dict.patterns) || []) {
+        if (re.test(text)) return str.replace(text, text.replace(re, rep));
+      }
+      const translated = this._translations && this._translations.zhToEn.get(text);
+      return translated ? (text === str ? translated : str.replace(text, translated)) : str;
     }
-    return str;
+    const translated = this._translations && (
+      this._translations.enToZh.get(text) || this._translations.uiToZh.get(text)
+    );
+    return translated ? (text === str ? translated : str.replace(text, translated)) : str;
   },
 
   /* ---------- 資料層：config 名稱／描述 ---------- */
@@ -52,6 +60,45 @@ const I18N = {
     for (const k in NODE_NAMES) snap.nodes[k] = NODE_NAMES[k];
     POST_PACKS.forEach(p => snap.packs.push({ kind: p.kind, name: p.name, desc: p.desc, tag: p.tag }));
     this._snap = snap;
+    this._buildTranslationMaps();
+  },
+
+  _buildTranslationMaps() {
+    const data = this.dict && this.dict.data;
+    const uiToZh = new Map();
+    const zhToEn = new Map();
+    const enToZh = new Map();
+    const addPair = (zh, en) => {
+      if (typeof zh !== "string" || typeof en !== "string" || !zh || !en || zh === en) return;
+      zhToEn.set(zh, en);
+      enToZh.set(en, zh);
+    };
+    Object.keys(this.dict && this.dict.ui || {}).forEach(zh => {
+      const en = this.dict.ui[zh];
+      if (typeof en === "string" && en !== zh) uiToZh.set(en, zh);
+    });
+    if (data && this._snap) {
+      const addGroup = (source, translated, fields) => {
+        Object.keys(source).forEach(key => {
+          fields.forEach(field => addPair(source[key][field], translated[key] && translated[key][field]));
+        });
+      };
+      addGroup(this._snap.cards, data.cards || {}, ["name", "desc"]);
+      addGroup(this._snap.funcs, data.funcs || {}, ["name", "desc"]);
+      addGroup(this._snap.dice, data.dice || {}, ["name", "desc"]);
+      addGroup(this._snap.monsters, data.monsters || {}, ["name", "desc"]);
+      Object.keys(this._snap.cards).forEach(key => {
+        const reqText = this._snap.cards[key].reqText;
+        if (reqText) addPair(reqText, data.reqTexts && data.reqTexts[reqText]);
+      });
+      Object.keys(this._snap.nodes).forEach(key => addPair(this._snap.nodes[key], data.nodes && data.nodes[key]));
+      const packs = data.packs || {};
+      this._snap.packs.forEach(pack => {
+        const translated = packs[pack.kind] || {};
+        ["name", "desc", "tag"].forEach(field => addPair(pack[field], translated[field]));
+      });
+    }
+    this._translations = { zhToEn, enToZh, uiToZh };
   },
 
   localizeData(on) {
@@ -107,7 +154,7 @@ const I18N = {
 
   /* ---------- DOM 翻譯 ---------- */
   apply(root) {
-    if (!this.active() || !root) return;
+    if (!root) return;
     // 文字節點（瀏覽器）：涵蓋 innerHTML 拼出的文字、日誌、卡面等
     if (typeof document !== "undefined" && typeof document.createTreeWalker === "function" && root.childNodes) {
       try {
@@ -179,6 +226,7 @@ const I18N = {
   /* ---------- 切換語言 ---------- */
   setLang(lang) {
     if (lang === "en" && !this.dict) lang = "zh";
+    if (lang !== "en") lang = "zh";
     if (typeof OPTIONS !== "undefined") OPTIONS.lang = lang;
     try {
       if (typeof localStorage !== "undefined" && typeof OPTIONS_KEY !== "undefined") {
@@ -186,11 +234,25 @@ const I18N = {
       }
     } catch (e) { /* 忽略 */ }
     this.localizeData(lang === "en");
-    if (typeof location !== "undefined" && location && typeof location.reload === "function") {
-      location.reload();   // 重新載入讓所有畫面（含日誌、面板）以新語言重建
-      return;
+    this._updateDocumentLanguage();
+    if (typeof renderMetaProgression === "function") renderMetaProgression();
+    if (typeof battle !== "undefined" && battle.active && typeof renderBattleSide === "function") {
+      renderBattleSide();
     }
     if (typeof document !== "undefined" && document.body) this.apply(document.body);
+    this.updateLanguageToggles();
+    this.observe();
+  },
+
+  _updateDocumentLanguage() {
+    if (typeof document === "undefined") return;
+    if (document.title && this._zhTitle === null) this._zhTitle = document.title;
+    if (this._zhTitle !== null) {
+      document.title = this.active() ? this.t(this._zhTitle) : this._zhTitle;
+    }
+    if (document.documentElement) {
+      document.documentElement.lang = this.active() ? "en" : "zh-Hant";
+    }
   },
 
   bindLanguageToggles() {
@@ -222,9 +284,9 @@ const I18N = {
   /* ---------- 啟動 ---------- */
   init() {
     if (!this.dict) return;
+    this._updateDocumentLanguage();
     this.bindLanguageToggles();
     if (this.lang !== "en") return;
-    if (typeof document !== "undefined" && document.title) document.title = this.t(document.title);
     this.localizeData(true);
     if (typeof document !== "undefined" && document.body) this.apply(document.body);
     if (typeof renderMetaProgression === "function") renderMetaProgression();

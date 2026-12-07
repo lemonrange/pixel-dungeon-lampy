@@ -2274,6 +2274,7 @@ async function runAttackSettlement(result) {
   for (const card of battle.hand) {
     if (retained.includes(card)) continue;
     if (card.type === "func") continue;   // 物品卡不進棄牌堆；未使用卡依牌組 UID 下回合重發
+    if (card.temp && card.type !== "curse") continue;   // 臨時複製卡不進棄牌堆
     battle.discardPile.push(card);
   }
   battle.hand = retained;

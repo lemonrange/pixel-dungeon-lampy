@@ -243,9 +243,10 @@ function cleanupReturnToTitle() {
     "guide", "guide-arrow",
   ];
   const gameOverlayIds = [
-    "options-modal", "card-popup", "relic-popup",
+    "card-popup", "relic-popup",
     "deck-overview", "loadout-details", "victory-modal",
   ];
+  if (typeof closeOptions === "function") closeOptions();
 
   if (typeof clearBattleFx === "function") clearBattleFx();
   if (typeof hideFieldFusePreview === "function") hideFieldFusePreview();
@@ -302,6 +303,12 @@ function cleanupReturnToTitle() {
       else overlayTemplate.appendChild(el);
     }
   });
+  const metaTemplate = document.getElementById("deferred-meta-modals");
+  if (metaTemplate && metaTemplate.content && metaTemplate.parentNode) {
+    metaTemplate.parentNode.insertBefore(metaTemplate.content, metaTemplate);
+    metaTemplate.remove();
+  }
+  if (typeof initTitleEmbers === "function") initTitleEmbers();
 }
 
 function activateScreen(name) {
@@ -313,11 +320,16 @@ function activateScreen(name) {
     const screen = document.getElementById("screen-" + s);
     if (screen) screen.classList.toggle("active", s === name);
   });
+  const clearEl = (id) => { const el = document.getElementById(id); if (el) el.innerHTML = ""; };
+  if (name !== "map") clearEl("map");
+  if (name !== "shop") { clearEl("shop-items"); clearEl("shop-passives"); }
+  if (name !== "reward") clearEl("reward-cards");
+  if (name !== "deck") clearEl("deck-list");
   if (name === "title") {
     if (typeof cleanupReturnToTitle === "function") cleanupReturnToTitle();
     if (typeof renderContinueAdventure === "function") renderContinueAdventure();
   }
-  if (!wasActive && (name === "shop" || name === "rest")) {
+  if (!wasActive && ["shop", "rest", "reward", "deck", "cycle"].includes(name)) {
     openDeckDrawerPopup(target, target, { backdrop: false, force: true });
   }
   updateLiftScene(name);
@@ -375,7 +387,12 @@ function liftMotionEnabled() {
   if (typeof __test !== "undefined") return false;
   if (typeof CONFIG !== "undefined" && CONFIG.screenTransition === false) return false;
   if (typeof OPTIONS !== "undefined" && OPTIONS && OPTIONS.transition === false) return false;
-  return !liftPrefersReducedMotion();   // 快取（prefers-reduced-motion）
+  if (liftPrefersReducedMotion()) return false;   // 快取（prefers-reduced-motion）
+  if (typeof document !== "undefined") {
+    const titleEl = document.getElementById("screen-title");
+    if (titleEl && titleEl.classList && titleEl.classList.contains("active")) return false;
+  }
+  return true;
 }
 
 /* ------------------------------------------------------------
@@ -563,6 +580,14 @@ function updateLiftScene(name) {
   bg.setAttribute("data-scene", scene);
   bg.setAttribute("data-tone", String(tone));
   bg.setAttribute("data-tier", String(tier));
+  if (name === "title") {
+    bg.classList.remove("stopped", "shift", "brake");
+    bg.classList.add("is-paused");
+    liftDriveStop();
+    liftLast = { scene, tone, stopped: false, floor };
+    return;
+  }
+  bg.classList.remove("is-paused");
   bg.classList.toggle("stopped", stopped);
   setLiftPace(name === "map" ? "map" :
     (boss && stopped ? "boss" : (arrived && stopped ? "boost" : "cruise")));

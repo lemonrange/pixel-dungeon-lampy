@@ -162,7 +162,7 @@ function getLampRunState(variant) {
 }
 
 function createLampSvg(size) {
-  const px = size || 44;
+  const px = size || 48;
   return '<svg viewBox="0 0 12 12" width="' + px + '" height="' + px +
     '" aria-hidden="true" focusable="false" shape-rendering="crispEdges">' +
     '<path class="lamp-flame" fill="#d6253d" d="M5 1h2v2H5z"/>' +
@@ -218,7 +218,7 @@ function renderLampTradeOffer(screen) {
     const sprite = document.createElement("button");
     sprite.type = "button";
     sprite.setAttribute("aria-label", "燈燈深夜換物小攤");
-    sprite.innerHTML = createLampSvg(38);
+    sprite.innerHTML = createLampSvg(36);
     lampSetStyles(sprite, {
       padding: "0", border: "0", background: "transparent", boxShadow: "none",
       borderRadius: "0", cursor: "pointer", flex: "0 0 auto",
@@ -397,28 +397,34 @@ function applyLampNextBattleShield() {
 
 let lampCampfireOverlay = null;
 function chooseLampCampfireBlessing(choice) {
+  if (typeof isDeckDrawerPopupClosing === "function" && isDeckDrawerPopupClosing(lampCampfireOverlay)) return false;
   if (!applyLampCampfireBlessing(choice)) return false;
-  if (lampCampfireOverlay && lampCampfireOverlay.remove) lampCampfireOverlay.remove();
+  const overlay = lampCampfireOverlay;
   lampCampfireOverlay = null;
-  pokeLamp(document.getElementById("lamp-map-sprite"));
-  if (typeof finishNode === "function") finishNode();
+  const finish = () => {
+    pokeLamp(document.getElementById("lamp-map-sprite"));
+    if (typeof finishNode === "function") finishNode();
+  };
+  if (overlay && typeof closeDeckDrawerPopup === "function") {
+    const panel = overlay.querySelector ? overlay.querySelector(".lamp-campfire-panel") : null;
+    closeDeckDrawerPopup(overlay, panel, finish, { remove: true });
+  } else {
+    if (overlay && overlay.remove) overlay.remove();
+    finish();
+  }
   return true;
 }
 
 function openLampCampfire() {
-  if (lampCampfireOverlay && lampCampfireOverlay.remove) lampCampfireOverlay.remove();
+  if (lampCampfireOverlay) {
+    if (typeof discardDeckDrawerPopup === "function") discardDeckDrawerPopup(lampCampfireOverlay);
+    else if (lampCampfireOverlay.remove) lampCampfireOverlay.remove();
+  }
   const overlay = document.createElement("div");
   overlay.id = "lamp-campfire-overlay";
-  lampSetStyles(overlay, {
-    position: "fixed", inset: "0", zIndex: "10000", display: "grid",
-    placeItems: "center", padding: "16px", background: "rgba(4, 20, 36, 0.82)",
-  });
+  overlay.className = "lamp-campfire-overlay";
   const panel = document.createElement("section");
-  lampSetStyles(panel, {
-    width: "min(680px, 96vw)", padding: "16px", background: "#fff",
-    border: "3px solid #0b4375", boxShadow: "6px 6px 0 #071c2a",
-    borderRadius: "0", color: "#0b4375", fontFamily: "inherit",
-  });
+  panel.className = "lamp-campfire-panel";
   const mascot = document.createElement("div");
   mascot.innerHTML = createLampSvg(48);
   const title = document.createElement("h2");
@@ -426,9 +432,7 @@ function openLampCampfire() {
   const story = document.createElement("p");
   story.textContent = "「坐下歇一會兒吧！挑一份祝福，帶著暖光繼續上路。」";
   const choices = document.createElement("div");
-  lampSetStyles(choices, {
-    display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "7px",
-  });
+  choices.className = "lamp-campfire-choices";
   [
     { key: "shield", title: "借一盞提燈", detail: "下場戰鬥開局 +15 護盾" },
     { key: "upgrade", title: "擦亮卡片", detail: "隨機一張牌 ★+1" },
@@ -438,11 +442,6 @@ function openLampCampfire() {
     button.type = "button";
     button.className = "lamp-campfire-choice";
     button.textContent = option.title + "｜" + option.detail;
-    lampSetStyles(button, {
-      minHeight: "64px", padding: "8px", background: "#fff", color: "#0b4375",
-      border: "2px solid #0b4375", boxShadow: "2px 2px 0 #0b4375",
-      borderRadius: "0", fontFamily: "inherit", fontWeight: "bold", cursor: "pointer",
-    });
     button.onclick = () => chooseLampCampfireBlessing(option.key);
     choices.appendChild(button);
   });
@@ -453,6 +452,7 @@ function openLampCampfire() {
   overlay.appendChild(panel);
   document.body.appendChild(overlay);
   lampCampfireOverlay = overlay;
+  if (typeof openDeckDrawerPopup === "function") openDeckDrawerPopup(overlay, panel);
   return overlay;
 }
 
@@ -518,7 +518,7 @@ function renderLampLoadoutComment(loadout, variant) {
     comment.textContent = "燈燈：「" + line.text + "」";
     if (typeof I18N !== "undefined" && typeof I18N.apply === "function") I18N.apply(comment);
   }
-  if (sprite && !sprite.innerHTML) sprite.innerHTML = createLampSvg(42);
+  if (sprite && !sprite.innerHTML) sprite.innerHTML = createLampSvg(36);
   lampLoadoutId = line.id;
   return line;
 }
@@ -659,7 +659,7 @@ function mountLampCompanion() {
   if (mapToggle) mapToggle.onclick = toggleLampMapBubble;
   const loadoutSprite = document.getElementById("lamp-loadout-sprite");
   if (loadoutSprite) {
-    loadoutSprite.innerHTML = createLampSvg(42);
+    loadoutSprite.innerHTML = createLampSvg(36);
     loadoutSprite.onclick = cycleLampLoadoutComment;
   }
   renderLampLoadoutComment(

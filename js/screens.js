@@ -67,7 +67,7 @@ function shopItemDesc(item) {
   if (item.kind === "remove")
     return `🗑️ 刪除一張卡：從牌組永久移除一張卡（牌組至少保留 ${CONFIG.minDeckSize} 張）`;
   if (item.kind === "merge")
-    return "🔗 熔合兩張卡：同卡升 ★+1；同類型不同卡依配方合成進階卡（無配方時取較強的一張升 ★1）；跨類型奇蹟配方需金幣或行動值";
+    return "🔗 熔合兩張卡：適用新星等規則（含 0 星為星等相加 +1；皆非 0 星直接相加），適用同名升級／配方合成／同類通用融合；跨類型奇蹟配方需金幣或行動值";
   return `💊 回復 ${item.amount} 行動值：立即補充（行動值無上限，可直接超過滿格刻度）`;
 }
 
@@ -191,9 +191,9 @@ function buyShopRefresh() {
 
 /* ----- 金幣回收站 2：永久被動（每次回購 +25 遞增，效果終局保留） ----- */
 const PASSIVE_GOODS = [
-  { key: "hand",    icon: "🃏", name: "手牌上限 +1",  desc: "每回合多抽 1 張手牌（戰鬥全程生效）", base: 45 },
-  { key: "recover", icon: "🔋", name: "戰後恢復 +3", desc: "戰後行動值恢復量 +3（行動值無上限，每場戰勝立即生效）", base: 40 },
-  { key: "shield",  icon: "🛡️", name: "開局護盾 +5",  desc: "每場戰鬥開場獲得 5 點護盾，先吸收怪物攻擊", base: 40 },
+  { key: "hand",    icon: "ui_hand_plus",    name: "手牌上限 +1",  desc: "每回合多抽 1 張手牌（戰鬥全程生效）", base: 45 },
+  { key: "recover", icon: "ui_battery_heal", name: "戰後恢復 +3", desc: "戰後行動值恢復量 +3（行動值無上限，每場戰勝立即生效）", base: 40 },
+  { key: "shield",  icon: "ui_start_shield", name: "開局護盾 +5",  desc: "每場戰鬥開場獲得 5 點護盾，先吸收怪物攻擊", base: 40 },
 ];
 function shopPassivePrice(g) {
   return abyssShopPrice(g.base + CONFIG.shopPassiveStep * ((run.passives && run.passives[g.key]) || 0));
@@ -223,7 +223,7 @@ function renderShopItems() {
     if (itemEl && itemEl.setAttribute) itemEl.setAttribute("data-desc", shopItemDesc(item));
     const price = document.createElement("div");
     price.className = "price";
-    if (item.sold) price.textContent = "🏷️ 已售出";
+    if (item.sold) price.innerHTML = `${pxInlineIcon("ui_sold_tag")} 已售出`;
     else price.innerHTML = pxPrice(item.price);
     div.appendChild(price);
     const btn = document.createElement("button");
@@ -247,7 +247,7 @@ function renderShopItems() {
       const bought = (run.passives && run.passives[g.key]) || 0;
       const div = document.createElement("div");
       div.className = "shop-item passive";
-      div.innerHTML = `<div class="passive-icon">${g.icon}</div>` +
+      div.innerHTML = `<div class="passive-icon">${pxSvg(g.icon)}</div>` +
         `<div class="passive-name">${g.name}${bought ? `（已有 ×${bought}）` : ""}</div>` +
         `<div class="passive-desc">${g.desc}</div>`;
       const btn = document.createElement("button");
@@ -342,7 +342,9 @@ function renderRest() {
   const dpBtn = document.getElementById("rest-depart-btn");
   if (dpBtn) dpBtn.onclick = () => finishNode();
   if (typeof renderLampTradeOffer === "function") renderLampTradeOffer("rest");
-  activateScreen("rest");   // 同步切換（本來就在休息點，不重播轉場）
+  const restScreen = document.getElementById("screen-rest");
+  if (restScreen && restScreen.classList && !restScreen.classList.contains("active")) showScreen("rest");
+  else activateScreen("rest");   // 已在休息點時同步更新按鈕，不重播轉場
 }
 
 // 營火擇一：已選過（防連點）或條件不符直接擋下；鍛造／淨化借既有選卡流程
@@ -477,7 +479,7 @@ function openShrineNode() {
   const title = document.createElement("h2");
   title.id = "shrine-offer-title";
   title.className = "shrine-offer-title";
-  title.textContent = "⛲ 聖泉雙路線獻祭";
+  title.innerHTML = `${pxInlineIcon("ui_fountain")} 聖泉雙路線獻祭`;
   panel.appendChild(title);
 
   const modes = document.createElement("div");
@@ -1027,7 +1029,7 @@ function ensureRecipeButton() {  let btn = document.getElementById("recipe-btn")
     if (host && host.parent) host.parent.appendChild(btn);
     else if (document.body && document.body.appendChild) document.body.appendChild(btn);
   }
-  btn.textContent = "📖 配方一覽";
+  btn.innerHTML = `${pxInlineIcon("ui_grimoire")} 配方一覽`;
   if (btn.classList) btn.classList.remove("hidden");
   btn.onclick = showRecipeList;
   return btn;
@@ -1044,10 +1046,12 @@ function showRecipeList() {
   const modal = document.createElement("div");
   modal.id = "recipe-modal";
   modal.className = "recipe-modal";
+  const box = document.createElement("div");
+  box.className = "rm-box";
   const title = document.createElement("p");
   title.className = "rm-title";
-  title.textContent = "融合配方一覽（同種卡相疊 → ★+1）";
-  modal.appendChild(title);
+  title.textContent = "融合配方一覽（含 0 星：a+b+1／皆非 0 星：a+b）";
+  box.appendChild(title);
   const list = document.createElement("div");
   list.className = "rm-list";
   // 綠卡配方排在最後並加綠框：其餘配方照原順序（sort 穩定）
@@ -1055,8 +1059,8 @@ function showRecipeList() {
   if (greenCount > 0) {
     const legend = document.createElement("p");
     legend.className = "rm-legend";
-    legend.textContent = `🌿 綠框＝秘術卡（綠色特殊卡）配方，共 ${greenCount} 組`;
-    modal.appendChild(legend);
+    legend.innerHTML = `${pxInlineIcon("verdant")} 綠框＝秘術卡（綠色特殊卡）配方，共 ${greenCount} 組`;
+    box.appendChild(legend);
   }
   const ordered = FUSION_RECIPES.slice()
     .sort((a, b) => (recipeIsGreen(a) ? 1 : 0) - (recipeIsGreen(b) ? 1 : 0));
@@ -1065,24 +1069,25 @@ function showRecipeList() {
     const sens = recipeOrderSensitive(r);
     const green = recipeIsGreen(r);
     line.className = "rm-line" + (green ? " green" : "") + (sens ? " order-sensitive" : "");
-    line.textContent = (green ? "🌿 " : "") +
+    line.innerHTML = (green ? `${pxInlineIcon("verdant")} ` : "") +
       `${materialLabel(r.a)} ＋ ${materialLabel(r.b)} → ${cardName(makeCard({ ...r.out }))}` +
       (r.cost ? mergeCostText(r.cost) : "") +
       (sens ? "　⇄ 順序敏感" : "");
     list.appendChild(line);
   });
-  modal.appendChild(list);
+  box.appendChild(list);
   const close = document.createElement("button");
   close.textContent = "關閉";
   close.onclick = () => {
-    closeDeckDrawerPopup(modal, list, () => {
+    closeDeckDrawerPopup(modal, box, () => {
       if (recipeModalEl === modal) recipeModalEl = null;
     }, { remove: true });
   };
-  modal.appendChild(close);
+  box.appendChild(close);
+  modal.appendChild(box);
   document.body.appendChild(modal);
   recipeModalEl = modal;
-  openDeckDrawerPopup(modal, list);
+  openDeckDrawerPopup(modal, box);
 }
 
 function upgradeDeckCard(i) {
@@ -1138,10 +1143,10 @@ function endRun() {
   }
   if (typeof metaMarkRunEnded === "function") metaMarkRunEnded();
   if (typeof clearActiveRun === "function") clearActiveRun();
-  document.getElementById("end-title").textContent = "💀 行動值耗盡…";
-  document.getElementById("end-detail").textContent =
+  document.getElementById("end-title").innerHTML = `${pxInlineIcon("curse")} 行動值耗盡…`;
+  document.getElementById("end-detail").innerHTML =
     `存活到第 ${run.cycle} 輪第 ${depth} 層 ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張` +
-    (deathShards > 0 ? ` ／ 獲得 +${deathShards} 💠 餘燼碎晶` : "");
+    (deathShards > 0 ? ` ／ 獲得 +${deathShards} ${pxInlineIcon("ui_shard_badge")} 餘燼碎晶` : "");
   const review = document.getElementById("defeat-review");
   if (review && defeatReview) {
     review.classList.remove("hidden");
@@ -1758,49 +1763,67 @@ function showVictoryChoice() {
     summary.innerHTML =
       `<div><div style="color:#f5b942;font-weight:bold;">已達成第 ${CONFIG.standardClearCycle} 層標準通關（深淵 ${depth} 階）</div>` +
       `<div style="font-size:12px;color:#cbd5e1;">最高通關深度紀錄將刷新並解鎖高階戒律</div></div>` +
-      `<div style="font-size:16px;font-weight:bold;color:#38bdf8;">+${preview} 💠 餘燼碎晶</div>`;
+      `<div style="font-size:16px;font-weight:bold;color:#38bdf8;">+${preview} ${pxInlineIcon("ui_shard_badge")} 餘燼碎晶</div>`;
   }
   if (modal && modal.classList) {
-    modal.classList.remove("hidden");
+    const card = modal.querySelector ? modal.querySelector(".victory-card") : null;
+    if (typeof openDeckDrawerPopup === "function") openDeckDrawerPopup(modal, card);
+    else modal.classList.remove("hidden");
   }
 }
 
 function chooseVictoryExit() {
   const modal = (typeof document !== "undefined" && document.getElementById) ? document.getElementById("victory-modal") : null;
-  if (modal && modal.classList) modal.classList.add("hidden");
-  const gained = lockStandardClearReward("exit");
-  if (typeof metaMarkRunEnded === "function") metaMarkRunEnded();
-  if (typeof clearActiveRun === "function") clearActiveRun();
-  if (typeof sfx !== "undefined" && sfx.play) sfx.play("victory");
-  const titleEl = document.getElementById("end-title");
-  const detailEl = document.getElementById("end-detail");
-  const defeatReview = document.getElementById("defeat-review");
-  if (defeatReview) defeatReview.classList.add("hidden");
-  if (titleEl) titleEl.textContent = "🏆 榮耀凱旋！5 層標準通關勝利";
-  if (detailEl) {
-    detailEl.textContent =
-      `通關第 ${run.cycle} 輪（深淵 ${run.metaDepth || 0} 階） ／ 獲得 +${gained} 💠 餘燼碎晶 ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張`;
+  if (typeof isDeckDrawerPopupClosing === "function" && isDeckDrawerPopupClosing(modal)) return;
+  const finish = () => {
+    const gained = lockStandardClearReward("exit");
+    if (typeof metaMarkRunEnded === "function") metaMarkRunEnded();
+    if (typeof clearActiveRun === "function") clearActiveRun();
+    if (typeof sfx !== "undefined" && sfx.play) sfx.play("victory");
+    const titleEl = document.getElementById("end-title");
+    const detailEl = document.getElementById("end-detail");
+    const defeatReview = document.getElementById("defeat-review");
+    if (defeatReview) defeatReview.classList.add("hidden");
+    if (titleEl) titleEl.innerHTML = `${pxInlineIcon("ui_trophy")} 榮耀凱旋！5 層標準通關勝利`;
+    if (detailEl) {
+      detailEl.innerHTML =
+        `通關第 ${run.cycle} 輪（深淵 ${run.metaDepth || 0} 階） ／ 獲得 +${gained} ${pxInlineIcon("ui_shard_badge")} 餘燼碎晶 ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張`;
+    }
+    if (typeof renderLampRunReport === "function") renderLampRunReport("end", true);
+    showScreen("end");
+  };
+  if (modal && typeof closeDeckDrawerPopup === "function") {
+    closeDeckDrawerPopup(modal, modal.querySelector ? modal.querySelector(".victory-card") : null, finish);
+  } else {
+    if (modal && modal.classList) modal.classList.add("hidden");
+    finish();
   }
-  if (typeof renderLampRunReport === "function") renderLampRunReport("end", true);
-  showScreen("end");
 }
 
 function chooseEndlessMode() {
   const modal = (typeof document !== "undefined" && document.getElementById) ? document.getElementById("victory-modal") : null;
-  if (modal && modal.classList) modal.classList.add("hidden");
-  const gained = lockStandardClearReward("endless");
-  run.isEndless = true;
-  log(`♾️ 已將 +${gained} 💠 通關碎晶保底入袋，踏入第 6 層起無盡深淵！`);
-  showCycleClear();
+  if (typeof isDeckDrawerPopupClosing === "function" && isDeckDrawerPopupClosing(modal)) return;
+  const finish = () => {
+    const gained = lockStandardClearReward("endless");
+    run.isEndless = true;
+    log(`♾️ 已將 +${gained} 💠 通關碎晶保底入袋，踏入第 6 層起無盡深淵！`);
+    showCycleClear();
+  };
+  if (modal && typeof closeDeckDrawerPopup === "function") {
+    closeDeckDrawerPopup(modal, modal.querySelector ? modal.querySelector(".victory-card") : null, finish);
+  } else {
+    if (modal && modal.classList) modal.classList.add("hidden");
+    finish();
+  }
 }
 
 // Boss 打完：輪次結算 + 三選一永久成長
 function showCycleClear() {
   battle.active = false;
   if (typeof saveActiveRun === "function") saveActiveRun({ kind: "cycle" });
-  document.getElementById("cycle-title").textContent = run.isEndless
-    ? `♾️ 第 ${run.cycle} 輪完成（無盡深淵）！`
-    : `🏅 第 ${run.cycle} 輪完成！`;
+  document.getElementById("cycle-title").innerHTML = run.isEndless
+    ? `${pxInlineIcon("ui_infinity")} 第 ${run.cycle} 輪完成（無盡深淵）！`
+    : `${pxInlineIcon("ui_trophy")} 第 ${run.cycle} 輪完成！`;
   document.getElementById("cycle-detail").textContent =
     `行動值 ${run.act} ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張` +
     ` ／ 下一輪怪物血量：小怪 ×1.5~3／Boss ×1.6（溫和指數）、攻擊力 +0.8 倍／輪、骰子 +${CONFIG.endlessDiceGrowth}` +

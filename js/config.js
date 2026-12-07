@@ -57,7 +57,7 @@ const MECHANISMS = {
   chain:   { icon: "chain", name: "連鎖", desc: "周圍每張數字卡 +4 傷害（每級 +2）；周圍湊滿 4 張時，自身成為引爆波源（餘震 50% 連鎖）" },
   peak:    { icon: "peak", name: "頂尖", desc: "周圍數字卡全部變成其中最高值（每級 +2）" },
   corrode: { icon: "corrode", name: "侵蝕", desc: "周圍數字卡 +60%（每級 +20%）" },
-  spring: { icon: "heal", name: "生命之泉", desc: "周圍數字卡總和的 30% 轉為回復行動值（每級 +10%）" },
+  spring: { icon: "spring", name: "生命之泉", desc: "周圍數字卡總和的 30% 轉為回復行動值（每級 +10%）" },
 
   /* ===== 多格強力卡（w×h 佔多格，req 為放置限制） =====
    * req.adjacentNumber：佔用格旁邊必須有數字卡
@@ -125,100 +125,100 @@ const MECHANISMS = {
 
   /* ===== 融合產物：複合機制卡（設計稿 sheet3） ===== */
   amp_tower: {
-    icon: "boost", name: "全域增幅塔",
+    icon: "amp_tower", name: "全域增幅塔",
     desc: "周圍 8 格數字 +4（每級 +2），正上下左右再 +4",
   },
   storm_matrix: {
-    icon: "bolt", name: "雷暴矩陣", w: 1, h: 2,
+    icon: "storm_matrix", name: "雷暴矩陣", w: 1, h: 2,
     desc: "周圍每張數字卡追加 8 雷擊穿透傷害（每級 +2，無每場限制）",
   },
   perfect_sync: {
-    icon: "synergy_bridge", name: "完美同步", w: 2, h: 1,
+    icon: "perfect_sync", name: "完美同步", w: 2, h: 1,
     desc: "左右兩側數字先相加，再將周圍 8 格全部同步為該總和",
     req: { bothSides: true, text: "左右兩側都要有數字卡" },
   },
   void_rift: {
-    icon: "corrode", name: "虛空裂隙",
+    icon: "void_rift", name: "虛空裂隙",
     desc: "周圍數字 ×2.5（每級 +0.25），結算後最低點數卡轉化為臨時複製卡",
   },
   star_cannon: {
-    icon: "railgun", name: "殲星艦砲", w: 2, h: 2,
+    icon: "star_cannon", name: "殲星艦砲", w: 2, h: 2,
     desc: "同橫列與同直行數字 +8（每級 +2），交點數字額外 ×2",
   },
   titan: {
-    icon: "colossus", name: "泰坦神像", w: 2, h: 2,
+    icon: "titan", name: "泰坦神像", w: 2, h: 2,
     desc: "周圍數字 ×3.5（每級 +0.5），並獲得等量護盾（無每場次數限制）",
     req: { adjacentNumber: true, text: "旁邊要有數字卡" },
   },
   heaven_bolt: {
-    icon: "bolt", name: "天罰落雷", w: 1, h: 2,
+    icon: "heaven_bolt", name: "天罰落雷", w: 1, h: 2,
     desc: "直接追加 25 傷害（每級 +5），場上每張機制卡再 +5",
   },
   blood_altar: {
-    icon: "sacrifice", name: "血魔祭壇", w: 2, h: 1,
+    icon: "blood_altar", name: "血魔祭壇", w: 2, h: 1,
     desc: "周圍數字 ×3（每級 +0.25）；每吞噬一張卡回復 8 行動值",
   },
   absolute_order: {
-    icon: "parity", name: "絕對秩序",
+    icon: "absolute_order", name: "絕對秩序",
     desc: "周圍數字先調整為全偶數（奇數 +1），再 ×2.8（每級 +0.2）",
   },
   assassin_star: {
-    icon: "crosshair", name: "暗殺星",
+    icon: "assassin_star", name: "暗殺星",
     desc: "正上下左右僅 1 張數字卡時，該卡先 +10 再 ×3（每級 +0.5）",
   },
   abyss_maw: {
-    icon: "devourer", name: "深淵魔口",
+    icon: "abyss_maw", name: "深淵魔口",
     desc: "吞噬正上方與正下方數字卡，獲得雙倍永久基礎傷害",
   },
   overclock_core: {
-    icon: "overclock", name: "超頻核心",
+    icon: "overclock_core", name: "超頻核心",
     desc: "周圍數字 ×2.8（每級 +0.3），移除「下次抽到減半」副作用",
   },
   holy_bastion: {
-    icon: "altar", name: "神聖壁壘", w: 2, h: 2,
+    icon: "holy_bastion", name: "神聖壁壘", w: 2, h: 2,
     desc: "周圍數字總和 100% 轉為護盾（每級 +10%），可放任意位置",
   },
   rail_array: {
-    icon: "railgun", name: "電磁軌道陣", w: 1, h: 3,
+    icon: "rail_array", name: "電磁軌道陣", w: 1, h: 3,
     desc: "直行每張數字 +12 穿透（每級 +4）；直行補滿時 ×2.5，不限行",
   },
   infinite_loop: {
-    icon: "synergy_bridge", name: "無限迴圈", w: 2, h: 1,
+    icon: "infinite_loop", name: "無限迴圈", w: 2, h: 1,
     desc: "左右兩張數字變成兩者之和（每級 +3），並複製該總和臨時卡到手牌",
     req: { bothSides: true, text: "左右兩側都要有數字卡" },
   },
   perpetual_core: {
-    icon: "chain", name: "永動連鎖核心",
+    icon: "perpetual_core", name: "永動連鎖核心",
     desc: "周圍每張數字 +6（每級 +2）；每回合結束自動複製 1 張臨時卡入手牌",
   },
   golden_idol: {
-    icon: "altar", name: "黃金聖像", w: 2, h: 2,
+    icon: "golden_idol", name: "黃金聖像", w: 2, h: 2,
     desc: "周圍數字總和 80% 轉為護盾（每級 +10%）；戰勝時額外獲得「剩餘護盾 ×1」金幣",
   },
   soul_scythe: {
-    icon: "devourer", name: "噬魂死神",
+    icon: "soul_scythe", name: "噬魂死神",
     desc: "吞噬正下方數字卡轉為基礎傷害；每回合將總傷害的 25% 轉為永久最大行動值",
   },
 
   /* ===== 幾何型機制卡（v1.3.0 空間策略強化） ===== */
   cornerstone: {
-    icon: "peak", name: "角岩王座",
+    icon: "cornerstone", name: "角岩王座",
     desc: "只能放在四個角落；場上所有數字卡 +5（每級 +3）",
     req: { corner: true, text: "只能放在四個角落" },
   },
   fullhouse: {
-    icon: "rowboost", name: "滿員戰鼓",
+    icon: "fullhouse", name: "滿員戰鼓",
     desc: "同一橫列數字卡 +3（每級 +1）；該列補滿 4 格時整列再 ×1.5（每級 +0.25）",
   },
   diagonal: {
-    icon: "crosshair", name: "斜光稜鏡",
+    icon: "diagonal", name: "斜光稜鏡",
     desc: "對角線（↘↗ 兩條）上的數字卡 ×2（每級 +0.4）",
   },
 
   /* ===== 綠色特殊卡：戰後商店卡包獨家（不進一般獎勵池） ===== */
-  verdant: { icon: "boost", name: "翡翠藤蔓", desc: "周圍數字卡 +4（每級 +2），並回復 4 行動值（每級 +2）" },
-  thorn:   { icon: "altar", name: "荊棘之心", desc: "周圍數字卡 ×2.2（每級 +0.2），並獲得數字總和 25% 的護盾" },
-  clover:  { icon: "chain", name: "幸運草", desc: "周圍每張數字卡追加 6 傷害（每級 +3），並直接追加 6 傷害（每級 +3）" },
+  verdant: { icon: "verdant", name: "翡翠藤蔓", desc: "周圍數字卡 +4（每級 +2），並回復 4 行動值（每級 +2）" },
+  thorn:   { icon: "thorn", name: "荊棘之心", desc: "周圍數字卡 ×2.2（每級 +0.2），並獲得數字總和 25% 的護盾" },
+  clover:  { icon: "clover", name: "幸運草", desc: "周圍每張數字卡追加 6 傷害（每級 +3），並直接追加 6 傷害（每級 +3）" },
 };
 
 /* 綠色特殊卡清單：卡面染綠、只出現在戰後商店的綠色卡包 */
@@ -240,7 +240,7 @@ const DICE_TRAITS = {
   charge: {
     name: "蓄力骰",
     desc: "未打出時保留在手牌，每回合基礎值 +3（本場戰鬥累積）；保留滿 2 個回合後「過載」：打出或自動引爆時數值 ×3；被打中時蓄能層數 -1（最低 0）",
-    icon: "bolt", family: "charge",
+    icon: "charge", family: "charge",
     charge: 3,          // 每回合累積量
     growCharge: 2,      // 每級再 +
     grow: { min: 1, max: 2 },
@@ -263,25 +263,25 @@ const DICE_TRAITS = {
   precise: {
     name: "精準骰",
     desc: "收窄隨機波動的高下限骰，穩定觸發機制",
-    icon: "crosshair", family: "stable",
+    icon: "precise", family: "stable",
     grow: { min: 2, max: 2 },
   },
   heavy: {
     name: "重裝骰",
     desc: "高下限主力輸出骰，配合狂暴／巨像打出穩定重擊",
-    icon: "colossus", family: "stable",
+    icon: "heavy", family: "stable",
     grow: { min: 2, max: 2 },
   },
   overlord: {
     name: "霸王骰",
     desc: "全遊戲最高基礎面板，單卡即可突破 20 傷害",
-    icon: "peak", family: "stable",
+    icon: "overlord", family: "stable",
     grow: { min: 2, max: 2 },
   },
   chaos_giant: {
     name: "混沌巨骰",
     desc: "結算時奇數減半（不再歸零）、偶數 ×1.5；搭配幸運雙數（全偶數）可完全無視奇數懲罰",
-    icon: "chaos", family: "chaos",
+    icon: "chaos_giant", family: "chaos",
     grow: { min: 0, max: 3 },
   },
   kaleido: {
@@ -301,27 +301,27 @@ const DICE_TRAITS = {
   lucky_even: {
     name: "幸運雙數骰",
     desc: "只會擲出偶數，必定觸發 ×1.5",
-    icon: "parity", family: "chaos",
+    icon: "lucky_even", family: "chaos",
     grow: { min: 0, max: 3 },
   },
   omni_mirror: {
     name: "全向鏡像骰",
     desc: "放置時複製上下左右 4 格中最高數字卡的數值並 +2",
-    icon: "mirror", family: "copy",
+    icon: "omni_mirror", family: "copy",
     addPerLevel: 2,      // v1.7.9：每次升級 +2（另加自身等級）
     grow: { min: 0, max: 0 },
   },
   dimension_mirror: {
     name: "次元魔鏡",
     desc: "放置時複製全棋盤（含怪物陣型）中最高數字卡的數值並 +5",
-    icon: "mirror", family: "copy",
+    icon: "dimension_mirror", family: "copy",
     addPerLevel: 5,      // v1.7.9：每次升級 +5（另加自身等級）
     grow: { min: 0, max: 0 },
   },
   blood_cannon: {
     name: "血怒魔導砲",
     desc: "放置時扣 5 行動值，本卡點數自動 ×2，且不受「過載」減半影響",
-    icon: "lifesteal", family: "blood",
+    icon: "blood_cannon", family: "blood",
     grow: { min: 2, max: 2 },
   },
 };
@@ -339,27 +339,27 @@ const FUNC_CARDS = {
 
   /* ===== 融合產物：超級道具（設計稿 sheet4） ===== */
   absolute_counter: {
-    icon: "block", name: "絕對反擊",
+    icon: "absolute_counter", name: "絕對反擊",
     desc: "完全抵擋本回合怪物攻擊，並將該攻擊力反彈給怪物",
   },
   life_drain: {
-    icon: "lifesteal", name: "生命汲取",
+    icon: "life_drain", name: "生命汲取",
     desc: "立即回復 15 行動值，且本回合傷害的 50% 轉為回復（溢出轉護盾）",
   },
   orbital_beacon: {
-    icon: "pierce", name: "軌道打擊信標",
+    icon: "orbital_beacon", name: "軌道打擊信標",
     desc: "全場所有數字卡 +8，本回合所有機制卡無視距離判定全棋盤",
   },
   time_rewind: {
-    icon: "reroll", name: "時間回溯",
+    icon: "time_rewind", name: "時間回溯",
     desc: "重抽全部手牌並抽滿，且本回合所有物品卡效果結算兩次",
   },
   alchemy_compass: {
-    icon: "alchemy", name: "煉金羅盤",
+    icon: "alchemy_compass", name: "煉金羅盤",
     desc: "手牌數字卡全部重擲為最大值，並獲得總點數 ×2 金幣",
   },
   midas_touch: {
-    icon: "alchemy", name: "點石成金",
+    icon: "midas_touch", name: "點石成金",
     desc: "移除手牌中最低點數的數字卡（沒有則從牌組挑），獲得 40 金幣並回復 10 行動值",
   },
 };
@@ -546,31 +546,31 @@ const MONSTER_TYPES = {
     desc: "基礎怪物：沒有特殊機制",
   },
   frost: {
-    name: "冰霜法師", icon: "corrode", trait: "frost", hpMul: 0.95,
+    name: "冰霜法師", icon: "monster_frost", trait: "frost", hpMul: 0.95,
     desc: "每回合凍結 1 個棋盤格：該格本回合不能放卡",
   },
   curse: {
-    name: "詛咒巫師", icon: "devourer", trait: "curse", hpMul: 0.95,
+    name: "詛咒巫師", icon: "monster_curse", trait: "curse", hpMul: 0.95,
     desc: "每回合塞 1 張詛咒卡到手牌（佔位、無傷害）",
   },
   gargoyle: {
-    name: "石像鬼", icon: "altar", trait: "gargoyle", hpMul: 1.10,
+    name: "石像鬼", icon: "monster_gargoyle", trait: "gargoyle", hpMul: 1.10,
     desc: "每張卡的傷害 -3（至少 1）：小點數卡吃虧，靠機制加乘",
   },
   warden: {
-    name: "時鐘守衛", icon: "boss", trait: "warden", hpMul: 0.90, cardLimit: 3,
+    name: "時鐘守衛", icon: "monster_warden", trait: "warden", hpMul: 0.90, cardLimit: 3,
     desc: "每回合最多能放 3 張卡（第 4 張起不能放）",
   },
   swarm: {
-    name: "蜂群", icon: "bolt", trait: "swarm", hpMul: 0.90,
+    name: "蜂群", icon: "monster_swarm", trait: "swarm", hpMul: 0.90,
     desc: "攻擊分成 3 段：格擋只能擋住其中 1 段",
   },
   poison: {
-    name: "劇毒史萊姆", icon: "corrode", trait: "poison", hpMul: 0.90,
+    name: "劇毒史萊姆", icon: "monster_poison", trait: "poison", hpMul: 0.90,
     desc: "每回合開始受到 3 點毒傷，無視格擋與護盾",
   },
   void: {
-    name: "虛空凝視", icon: "warp", trait: "void", hpMul: 1.05,
+    name: "虛空凝視", icon: "monster_void", trait: "void", hpMul: 1.05,
     desc: "每回合開始手牌隨機 1 張數字卡數值減半",
   },
 };

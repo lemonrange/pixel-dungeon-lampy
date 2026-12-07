@@ -198,7 +198,13 @@ function showGuide(text, focusId, btnText) {
   if (typeof I18N !== "undefined" && I18N.active && I18N.active()) text = I18N.t(text);
   const box = document.getElementById("guide");
   if (!box) return;
-  box.classList.remove("hidden");
+  const wasHidden = box.classList && (box.classList.contains("hidden") ||
+    (typeof isDeckDrawerPopupClosing === "function" && isDeckDrawerPopupClosing(box)));
+  if (wasHidden && typeof openDeckDrawerPopup === "function") {
+    openDeckDrawerPopup(box, box, { backdrop: false });
+  } else {
+    box.classList.remove("hidden");
+  }
   const txt = document.getElementById("guide-text");
   if (txt) {
     // 先寫純文字（無 innerHTML 的環境／測試可讀），再渲染亮色粗體高亮
@@ -221,7 +227,14 @@ function showGuide(text, focusId, btnText) {
 
 function hideGuide() {
   const box = document.getElementById("guide");
-  if (box) box.classList.add("hidden");
+  if (box) {
+    const isVisible = box.classList && !box.classList.contains("hidden");
+    if (isVisible && typeof closeDeckDrawerPopup === "function") {
+      closeDeckDrawerPopup(box, box, null, { backdrop: false });
+    } else {
+      box.classList.add("hidden");
+    }
+  }
   setGuideFocus(null);
   setTutDropHints(false);   // v1.7.6：收起提示時一併關掉綠色可放格
 }

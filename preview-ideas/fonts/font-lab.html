@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PIXEL DUNGEON // 數字字型改善提案</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --blue:#0b4375; --blue-dark:#072948; --abyss:#081526; --red:#d6253d;
+    --gold:#f5b942; --cyan:#38bdf8; --ink:#050c16; --bone:#eef4fb;
+    --num-font:"DotGothic16","Press Start 2P",monospace;
+    --num-outline:2px;
+  }
+  * { box-sizing:border-box; border-radius:0 !important; margin:0; padding:0; }
+  body {
+    font-family:"DotGothic16","Press Start 2P",monospace;
+    background:#050c16; color:var(--bone); padding:18px; line-height:1.55;
+    background-image:linear-gradient(rgba(11,67,117,.16) 1px,transparent 1px),
+                     linear-gradient(90deg,rgba(11,67,117,.16) 1px,transparent 1px);
+    background-size:24px 24px;
+  }
+  .wrap { max-width:1120px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
+  header { background:var(--abyss); border:3px solid #1c6bb0; box-shadow:5px 5px 0 #02060c; padding:14px 18px; }
+  h1 { font-size:20px; color:var(--gold); text-shadow:2px 2px 0 #000; }
+  header p { font-size:12px; color:#9ec5e8; margin-top:6px; }
+  .tag { display:inline-block; background:var(--blue); border:2px solid var(--cyan); padding:2px 8px; font-size:11px; }
+
+  .proposal { background:var(--abyss); border:3px solid var(--gold); box-shadow:6px 6px 0 #000; }
+  .p-head { display:flex; align-items:baseline; gap:10px; padding:10px 14px; background:#0d1f36; border-bottom:2px solid #1c6bb0; flex-wrap:wrap; }
+  .p-no { background:var(--gold); color:#000; font-size:12px; padding:2px 8px; }
+  .p-head h2 { font-size:16px; color:#fff; }
+  .p-head .why { font-size:12px; color:#9ec5e8; margin-left:auto; }
+  .p-body { display:grid; grid-template-columns:1fr 320px; gap:14px; padding:14px; }
+  @media (max-width:820px){ .p-body { grid-template-columns:1fr; } }
+
+  .demo { display:flex; gap:18px; flex-wrap:wrap; align-items:center; min-height:150px; }
+  .demo-col { display:flex; flex-direction:column; gap:6px; align-items:center; }
+  .demo-col span { font-size:11px; color:#9ec5e8; }
+
+  /* 與遊戲一致的卡面 */
+  .card { width:76px; height:76px; display:flex; align-items:center; justify-content:center;
+          border:3px solid #b9cfe4; position:relative; font-weight:bold; }
+  .card.number { background:var(--blue); color:#fff; font-size:26px; }
+
+  /* 提案 1：等寬數字（tab-nums + 固定字寬） */
+  .num-fixed { font-family:"DotGothic16",monospace; font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; letter-spacing:0; }
+  .num-tab { display:inline-block; width:3ch; text-align:center; }
+  .num-pixel { font-family:"Press Start 2P",monospace; font-size:15px; }
+
+  /* 提案 2：像素描邊 */
+  .num-outline { text-shadow:
+      var(--num-outline) 0 0 var(--blue-dark), calc(var(--num-outline) * -1) 0 0 var(--blue-dark),
+      0 var(--num-outline) 0 var(--blue-dark), 0 calc(var(--num-outline) * -1) 0 var(--blue-dark),
+      var(--num-outline) var(--num-outline) 0 var(--blue-dark), calc(var(--num-outline) * -1) calc(var(--num-outline) * -1) 0 var(--blue-dark),
+      var(--num-outline) calc(var(--num-outline) * -1) 0 var(--blue-dark), calc(var(--num-outline) * -1) var(--num-outline) 0 var(--blue-dark); }
+
+  /* 提案 3：位數自適應 */
+  .num-auto { font-size:clamp(13px, calc(56px / var(--digits,2)), 26px); }
+  .num-auto[data-digits="3"] { letter-spacing:-1px; }
+
+  /* 提案 4：共用 token */
+  .num-token { font-family:var(--num-font); font-variant-numeric:tabular-nums; letter-spacing:.5px; }
+
+  .float-demo { position:relative; height:96px; width:150px; }
+  .float-num { position:absolute; left:50%; top:26px; transform:translate(-50%,0); font-weight:bold; }
+  .float-now { font-size:17px; color:#fff; text-shadow:
+      2px 0 0 #050c16,-2px 0 0 #050c16,0 2px 0 #050c16,0 -2px 0 #050c16,
+      2px 2px 0 #050c16,-2px -2px 0 #050c16,2px -2px 0 #050c16,-2px 2px 0 #050c16; }
+  .float-next { font-size:19px; color:#ffd166; text-shadow:0 0 0 #072948, 3px 3px 0 #072948; letter-spacing:1px; }
+
+  .hpbar { width:150px; height:26px; background:#0a2b4a; border:2px solid #b9cfe4; position:relative; display:flex; align-items:center; justify-content:center; font-size:13px; }
+
+  .side { display:flex; flex-direction:column; gap:10px; }
+  .side h3 { font-size:12px; color:var(--cyan); }
+  .side p { font-size:12px; color:#cbd5e1; }
+  .side code { color:#5eead4; font-family:inherit; }
+  pre { background:#0d1f36; border:2px solid #1c6bb0; padding:10px; overflow:auto; font-size:11px; line-height:1.6; color:#cbd5e1; font-family:ui-monospace,monospace; }
+  pre .k { color:#7dd3fc; } pre .v { color:#fca5a5; } pre .c { color:#64748b; }
+
+  .btn { background:var(--blue-dark); border:2px solid #1c6bb0; color:#cbd5e1; padding:4px 10px; font:inherit; font-size:12px; cursor:pointer; }
+  .btn.on { background:var(--gold); color:#000; border-color:#fff; }
+  .toggle-row { display:flex; gap:8px; padding:0 14px 14px; }
+
+  .measure { background:var(--abyss); border:3px solid #1c6bb0; padding:14px; }
+  .measure h2 { font-size:15px; color:var(--gold); margin-bottom:8px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th,td { border:1px solid #1c6bb0; padding:5px 8px; text-align:left; }
+  th { background:#0d1f36; color:#9ec5e8; font-weight:normal; }
+  td.bad { color:#fca5a5; } td.good { color:#86efac; }
+  .foot { font-size:12px; color:#9ec5e8; background:var(--abyss); border:3px solid #1c6bb0; padding:12px 14px; }
+  .kbd { background:#0d1f36; border:1px solid #1c6bb0; padding:1px 6px; font-size:11px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>PIXEL DUNGEON // 數字字型改善提案</h1>
+    <p>現況：<code class="tag">DotGothic16 / Press Start 2P / Cubic 11</code> 單一字組吃全站文字；卡面 26px、傷害飄字 17px、HP 條 13px 三套規格各自為政。以下四個提案都附可切換的前後對照。</p>
+  </header>
+
+  <!-- 提案 1 -->
+  <section class="proposal">
+    <div class="p-head"><span class="p-no">提案 1</span><h2>等寬數字：讓 8 和 64 換位時不跳動</h2><span class="why">最痛的地方：HP／金幣／傷害每秒在變</span></div>
+    <div class="p-body">
+      <div>
+        <div class="demo" id="d1">
+          <div class="demo-col"><div class="card number"><span class="a">18</span></div><span>現在：比例數字</span></div>
+          <div class="demo-col"><div class="card number"><span class="b num-tab">18</span></div><span>建議：固定 3ch</span></div>
+          <div class="demo-col"><div class="card number"><span class="a">111</span></div><span>現在：111</span></div>
+          <div class="demo-col"><div class="card number"><span class="b num-tab">111</span></div><span>建議：111</span></div>
+        </div>
+        <div class="hpbar" style="margin-top:12px"><span class="a">HP 88 / 100</span></div>
+        <div class="hpbar" style="margin-top:8px"><span class="b num-tab" style="width:auto">HP 88 / 100</span></div>
+      </div>
+      <div class="side">
+        <h3>問題</h3>
+        <p>DotGothic16 的 1 比 8 窄，數值變動時整串會左右抖動；<code>font-variant-numeric: tabular-nums</code> 對這個字型沒有 tnum 表，等於沒作用。</p>
+        <h3>做法</h3>
+        <p>數字單獨包 <code>.num-tab { width: 3ch; text-align:center }</code>，或數字改用 Press Start 2P（8px 網格，天生等寬）。</p>
+        <pre>.card .num {
+  display:inline-block;
+  width:3ch;              /* 固定位寬 */
+  text-align:center;
+  font-feature-settings:"tnum" 1;
+}</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 提案 2 -->
+  <section class="proposal">
+    <div class="p-head"><span class="p-no">提案 2</span><h2>像素描邊：深藍卡面上的白字要能撐住縮放</h2><span class="why">目前只有傷害飄字有描邊，卡面沒有</span></div>
+    <div class="p-body">
+      <div>
+        <div class="demo">
+          <div class="demo-col"><div class="card number"><span class="a">128</span></div><span>現在：純白字</span></div>
+          <div class="demo-col"><div class="card number"><span class="b num-outline">128</span></div><span>建議：8 向硬描邊</span></div>
+          <div class="demo-col"><div class="card number" style="background:#d6253d"><span class="a">64</span></div><span>紅底現況</span></div>
+          <div class="demo-col"><div class="card number" style="background:#d6253d"><span class="b num-outline">64</span></div><span>紅底＋描邊</span></div>
+        </div>
+      </div>
+      <div class="side">
+        <h3>問題</h3>
+        <p>整頁會依視窗縮放（0.5～1.6 倍），26px 縮到 13px 時白字邊緣糊在深藍底上；但 <code>.float-num.damage</code> 早就用了 8 向描邊，卡面卻沒有 → 同一款數字長得不一樣。</p>
+        <h3>做法</h3>
+        <p>沿用傷害字的 8 向硬陰影，半徑 2px、顏色用比卡面更深的 <code>#072948</code>，維持像素硬邊、不用模糊。</p>
+        <pre>.card.number .num {
+  text-shadow:
+    2px 0 0 #072948, -2px 0 0 #072948,
+    0 2px 0 #072948, 0 -2px 0 #072948,
+    2px 2px 0 #072948, -2px -2px 0 #072948,
+    2px -2px 0 #072948, -2px 2px 0 #072948;
+}</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 提案 3 -->
+  <section class="proposal">
+    <div class="p-head"><span class="p-no">提案 3</span><h2>位數自適應：3 位數不要撞出卡面</h2><span class="why">76×76 卡面固定，數值卻會長到 100+</span></div>
+    <div class="p-body">
+      <div>
+        <div class="demo">
+          <div class="demo-col"><div class="card number"><span class="a num-auto" style="--digits:1">8</span></div><span>1 位</span></div>
+          <div class="demo-col"><div class="card number"><span class="a num-auto" style="--digits:2">64</span></div><span>2 位</span></div>
+          <div class="demo-col"><div class="card number"><span class="b num-auto" style="--digits:3">128</span></div><span>3 位（縮一級）</span></div>
+          <div class="demo-col"><div class="card number"><span class="b num-auto" style="--digits:4">1024</span></div><span>4 位</span></div>
+        </div>
+      </div>
+      <div class="side">
+        <h3>問題</h3>
+        <p>卡面 <code>.card.number</code> 寫死 26px；三位數在窄螢幕或 <code>.hand-row.crowded</code>（降到 16px）時會擠出邊框，熔合後的高點卡最容易遇到。</p>
+        <h3>做法</h3>
+        <p>渲染時把位數寫進 <code>--digits</code>，字級用 <code>clamp()</code> 反比縮放；三位數以上再收 <code>letter-spacing</code>。</p>
+        <pre>&lt;span class="num" style="--digits:3"&gt;128&lt;/span&gt;
+
+.num { font-size: clamp(13px, calc(56px / var(--digits,2)), 26px); }
+.num[data-digits="3"] { letter-spacing:-1px; }</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 提案 4 -->
+  <section class="proposal">
+    <div class="p-head"><span class="p-no">提案 4</span><h2>三處規格統一：卡面／傷害／HP 共用一組數字 token</h2><span class="why">同一個數字，現在有三種長相</span></div>
+    <div class="p-body">
+      <div>
+        <div class="demo" style="align-items:flex-start">
+          <div class="demo-col"><div class="card number"><span class="a num-token">32</span></div><span>卡面 26px</span></div>
+          <div class="demo-col"><div class="float-demo"><span class="float-num float-now">-27</span></div><span>傷害 17px + 描邊</span></div>
+          <div class="demo-col"><div class="hpbar"><span class="a">32 / 90</span></div><span>HP 13px</span></div>
+        </div>
+        <div class="demo" style="align-items:flex-start;margin-top:14px">
+          <div class="demo-col"><div class="card number"><span class="b num-token" style="font-size:26px">32</span></div><span>統一：卡面</span></div>
+          <div class="demo-col"><div class="float-demo"><span class="float-num float-next">-27</span></div><span>統一：傷害</span></div>
+          <div class="demo-col"><div class="hpbar"><span class="b num-token" style="font-size:13px">32 / 90</span></div><span>統一：HP</span></div>
+        </div>
+      </div>
+      <div class="side">
+        <h3>問題</h3>
+        <p>卡面用 DotGothic16 白字、傷害用描邊白字、HP 用 13px 一般字重；玩家在戰鬥中要同時讀這三種數字，卻沒有一個共同的「數字長相」。</p>
+        <h3>做法</h3>
+        <p>在 <code>:root</code> 定三個變數，卡面、飄字、HP、金幣全部引用；之後調整只改一處。</p>
+        <pre>:root {
+  --num-font: "DotGothic16", monospace;
+  --num-outline: 2px;
+  --num-tabular: tabular-nums;
+}
+.card .num, .float-num, .hp-text, #hud .val {
+  font-family: var(--num-font);
+  font-variant-numeric: var(--num-tabular);
+}</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 量測 -->
+  <section class="measure">
+    <h2>量測：兩個字型的數字寬度（瀏覽器實際測量）</h2>
+    <p style="font-size:12px;color:#9ec5e8;margin-bottom:10px">下面數字由 <code>canvas.measureText</code> 即時量出，不是估的。寬度差越大，數值變動時抖動越明顯。</p>
+    <table id="measureTable">
+      <thead><tr><th>字型</th><th>字級</th><th>數字寬度（0–9）</th><th>最大差</th><th>是否等寬</th></tr></thead>
+      <tbody><tr><td colspan="5" style="color:#9ec5e8">載入字型中…</td></tr></tbody>
+    </table>
+  </section>
+
+  <div class="foot">
+    <strong>建議實作順序：</strong>先做 <span class="kbd">提案 4</span>（統一定義，改動最小、風險最低）→ 再做 <span class="kbd">提案 1</span>（解決實際抖動）→ <span class="kbd">提案 2</span>（可讀性）→ 最後 <span class="kbd">提案 3</span>（要動渲染邏輯，把位數寫進 DOM）。四項都只動 CSS 與極少的字串輸出，不影響戰鬥數值或存檔。
+  </div>
+</div>
+
+<script>
+  // 切換鈕：每列 demo 的 .a / .b 用同一個 data-next 控制
+  function bindToggle(id) {
+    const host = document.getElementById(id);
+    if (!host) return;
+  }
+
+  // 量測數字寬度
+  (async function measure() {
+    const table = document.querySelector("#measureTable tbody");
+    try { await document.fonts.ready; } catch (_) {}
+    const fonts = [
+      { name: "DotGothic16", css: '26px "DotGothic16"' },
+      { name: "Press Start 2P", css: '16px "Press Start 2P"' },
+      { name: "monospace（fallback）", css: "26px monospace" },
+    ];
+    const cv = document.createElement("canvas");
+    const ctx = cv.getContext("2d");
+    const rows = fonts.map(f => {
+      ctx.font = f.css;
+      const widths = [];
+      for (let d = 0; d <= 9; d++) widths.push(ctx.measureText(String(d)).width);
+      const min = Math.min(...widths), max = Math.max(...widths);
+      return { ...f, widths, min, max, diff: max - min };
+    });
+    table.innerHTML = rows.map(r =>
+      "<tr><td>" + r.name + "</td><td>" + r.css.split(" ")[0] + "</td><td>" +
+      r.widths.map(w => w.toFixed(1)).join(" / ") + "</td>" +
+      "<td class='" + (r.diff > 1 ? "bad" : "good") + "'>" + r.diff.toFixed(1) + "px</td>" +
+      "<td class='" + (r.diff > 1 ? "bad" : "good") + "'>" + (r.diff > 1 ? "否（比例數字）" : "是") + "</td></tr>"
+    ).join("");
+  })();
+</script>
+</body>
+</html>

@@ -133,22 +133,102 @@ const documentStub = {
 };
 const windowStub = { innerWidth: 1280, innerHeight: 900, addEventListener() {} };
 
+/* ---------- 虛擬時鐘（Fake Timers：讓 sleep/動畫計時器快轉不乾等） ---------- */
+const RealDate = Date;
+const START_NOW = RealDate.now();
+let virtualNow = START_NOW;
+let nextTimerId = 1;
+const virtualTimers = new Map();
+let pumpScheduled = false;
+let clockActive = true;
+
+class FakeDate extends RealDate {
+  constructor(...args) {
+    if (args.length === 0) super(virtualNow);
+    else super(...args);
+  }
+  static now() { return virtualNow; }
+}
+
+function schedulePump() {
+  if (!clockActive || pumpScheduled) return;
+  let hasTimeout = false;
+  for (const t of virtualTimers.values()) {
+    if (!t.isInterval) { hasTimeout = true; break; }
+  }
+  if (!hasTimeout) return;
+  pumpScheduled = true;
+  setImmediate(runPump);
+}
+
+function runPump() {
+  pumpScheduled = false;
+  if (!clockActive) return;
+  let nextTimeout = null;
+  for (const t of virtualTimers.values()) {
+    if (!t.isInterval && (!nextTimeout || t.runAt < nextTimeout.runAt || (t.runAt === nextTimeout.runAt && t.id < nextTimeout.id))) {
+      nextTimeout = t;
+    }
+  }
+  if (!nextTimeout) return;
+  const targetTime = Math.max(virtualNow, nextTimeout.runAt);
+  let earliest = null;
+  for (const t of virtualTimers.values()) {
+    if (t.runAt <= targetTime && (!earliest || t.runAt < earliest.runAt || (t.runAt === earliest.runAt && t.id < earliest.id))) {
+      earliest = t;
+    }
+  }
+  if (earliest) {
+    if (earliest.runAt > virtualNow) virtualNow = earliest.runAt;
+    if (earliest.isInterval) {
+      earliest.runAt = virtualNow + earliest.delay;
+    } else {
+      virtualTimers.delete(earliest.id);
+    }
+    if (typeof earliest.fn === "function") {
+      earliest.fn(...earliest.args);
+    }
+  }
+  schedulePump();
+}
+
+function fakeSetTimeout(fn, delay = 0, ...args) {
+  const ms = Math.max(0, Number(delay) || 0);
+  const id = nextTimerId++;
+  virtualTimers.set(id, { id, fn, args, runAt: virtualNow + ms, delay: ms, isInterval: false });
+  schedulePump();
+  return id;
+}
+
+function fakeClearTimeout(id) {
+  virtualTimers.delete(id);
+}
+
+function fakeSetInterval(fn, delay = 0, ...args) {
+  const ms = Math.max(1, Number(delay) || 1);
+  const id = nextTimerId++;
+  virtualTimers.set(id, { id, fn, args, runAt: virtualNow + ms, delay: ms, isInterval: true });
+  return id;
+}
+
+function fakeClearInterval(id) {
+  virtualTimers.delete(id);
+}
+
+function stopFakeClock() {
+  clockActive = false;
+  virtualTimers.clear();
+}
+
 /* ---------- 建立 context 並依序載入腳本 ---------- */
-const trackedIntervals = new Set();
 const ctx = vm.createContext({
   console,
-  setTimeout,
-  clearTimeout,
-  setInterval(fn, delay, ...args) {
-    const handle = setInterval(fn, delay, ...args);
-    if (handle && typeof handle.unref === "function") handle.unref();
-    trackedIntervals.add(handle);
-    return handle;
-  },
-  clearInterval(handle) {
-    trackedIntervals.delete(handle);
-    return clearInterval(handle);
-  },
+  Date: FakeDate,
+  performance: { now: () => virtualNow - START_NOW },
+  setTimeout: fakeSetTimeout,
+  clearTimeout: fakeClearTimeout,
+  setInterval: fakeSetInterval,
+  clearInterval: fakeClearInterval,
   document: documentStub,
   window: windowStub,
   __test: { byId, makeEl },
@@ -167,6 +247,8 @@ const ctx = vm.createContext({
     battleUi: fs.readFileSync(path.join(ROOT, "js/battle-ui.js"), "utf8"),
     options: fs.readFileSync(path.join(ROOT, "js/options.js"), "utf8"),
     loadouts: fs.readFileSync(path.join(ROOT, "js/loadouts.js"), "utf8"),
+    metaProgression: fs.readFileSync(path.join(ROOT, "js/meta-progression.js"), "utf8"),
+    main: fs.readFileSync(path.join(ROOT, "js/main.js"), "utf8"),
   },
 });
 
@@ -367,9 +449,36 @@ function runPersistenceRegressions() {
     check("拒絕錯誤格式、校驗失敗或較新版本的存檔匯入",
       !badFormat.ok && !badChecksum.ok && !badFuture.ok && !disk.has(A));
     const importOk = g.eval('importSavePayload(' + JSON.stringify(exportedJson) + ')');
-    eq("匯入備份檔正確還原碎晶、選項與本地資料",
-      [importOk.ok, g.eval('metaProgression.shards'), g.eval('OPTIONS.fontScale'), read(A).shards],
-      [true, 777, "lg", 777]);
+    check("匯入備份檔正確還原碎晶、選項與本地資料",
+      importOk.ok && g.eval('metaProgression.shards') === 777 && g.eval('OPTIONS.fontScale') === "lg" && read(A).shards === 777);
+    const uiChecks = g.eval(`(() => {
+      renderMetaProgression();
+      const wallHtml = String(document.getElementById("meta-lane-wall").innerHTML || "");
+
+      metaTechBranch = "dispatch";
+      metaTechSelected = "draw-base";
+      renderMetaTechTree(true);
+      const treeHtmlDispatch = String(document.getElementById("meta-tech-nodes").innerHTML);
+      const shardText = document.getElementById("meta-tech-shards").textContent;
+      metaTechBranch = "defense";
+      metaTechSelected = "def-base";
+      renderMetaTechTree(true);
+      const treeHtmlDef = String(document.getElementById("meta-tech-nodes").innerHTML);
+      const defCards = treeHtmlDef.match(/data-tech-node=/g) || [];
+      return {
+        accOk: wallHtml.indexOf("accordion-trigger") >= 0 &&
+          wallHtml.indexOf("accordion-drawer collapsed") >= 0 &&
+          wallHtml.indexOf("meta-lane-grid stamp-inner-box") >= 0 &&
+          wallHtml.indexOf("stamp-tile") < 0,
+        techOk: treeHtmlDispatch.indexOf("meta-tech-fork") >= 0 &&
+          treeHtmlDispatch.indexOf("meta-tech-merge") >= 0 &&
+          treeHtmlDispatch.indexOf("meta-tech-row-split") >= 0 &&
+          shardText === String(metaProgression.shards) &&
+          defCards.length === 6
+      };
+    })()`);
+    check("01_ACCORDION 流派烙印手風琴預設折疊不產生隱藏烙印格位", uiChecks.accOk);
+    check("TECH_TREE 餘燼科技樹分岐連貫佈局與防禦 6 節點分枝", uiChecks.techOk);
   } catch (error) {
     if (error !== STOP_AFTER_ONLY_MATCH) check("正式腳本重載與局內流程無例外", false, error.stack);
   }
@@ -789,12 +898,36 @@ const TEST_CODE = `
       makeCard({ type: "func", func: "heal", level: 2 }),
       makeCard({ type: "func", func: "heal" })).card.level, 3);
 
-    // 配方：1~6 ＋ 2~8 → 精準骰 4~8
+    // 配方：1~6 (★0) ＋ 2~8 (★0) → 精準骰 ★1 (6~10)
     const p = findMerge(a, makeCard({ type: "number", min: 2, max: 8 }));
     ok("數字骰配方命中", p.ok && p.kind === "recipe");
     eq("配方產物特性 precise", p.card.dice, "precise");
-    eq("配方產物 min", p.card.min, 4);
-    eq("配方產物 max", p.card.max, 8);
+    eq("配方產物星等（0+0+1）", p.card.level, 1);
+    eq("配方產物 min", p.card.min, 6);
+    eq("配方產物 max", p.card.max, 10);
+
+    // 融合星等相加公式：(a === 0 || b === 0) ? a + b + 1 : a + b（適用同名升級／配方／通用）
+    eq("星等矩陣：同名升級 ★2+★2 → ★4",
+      findMerge(
+        makeCard({ type: "mech", mech: "berserk", level: 2 }),
+        makeCard({ type: "mech", mech: "berserk", level: 2 })).card.level, 4);
+    eq("星等矩陣：配方 ★2+★0 → ★3",
+      findMerge(
+        makeCard({ type: "number", min: 1, max: 6, level: 2 }),
+        makeCard({ type: "number", min: 2, max: 8, level: 0 })).card.level, 3);
+    eq("星等矩陣：配方 ★2+★2 → ★4",
+      findMerge(
+        makeCard({ type: "number", min: 1, max: 6, level: 2 }),
+        makeCard({ type: "number", min: 2, max: 8, level: 2 })).card.level, 4);
+    eq("星等矩陣：通用融合 ★2+★2 → ★4（面板對應成長）",
+      (() => {
+        const g1 = makeCard({ type: "number", min: 1, max: 6, level: 0 });
+        upgradeCard(g1); upgradeCard(g1);
+        const g2 = makeCard({ type: "number", min: 7, max: 9, level: 0 });
+        upgradeCard(g2); upgradeCard(g2);
+        const res = findMerge(g1, g2);
+        return [res.kind, res.card.level, res.card.min, res.card.max];
+      })(), ["generic", 4, 15, 17]);
 
     // 配方：狂暴 ＋ 增幅 → 戰列強化
     const q = findMerge(
@@ -1242,7 +1375,7 @@ const TEST_CODE = `
     deckCardClick(2);
     ok("非法熔合有錯誤訊息", T.byId["deck-msg"].textContent.indexOf("無法熔合") >= 0);
     eq("非法熔合牌組不變", run.deck.length, 4);
-    // 合法配方：1~6 + 2~8 → 精準骰 4~8（v1.3.2 起先開熔合預覽面板）
+    // 合法配方：1~6 (★0) + 2~8 (★0) → 精準骰 ★1 (6~10)（v1.3.2 起先開熔合預覽面板）
     deckPickIndex = -1;
     deckCardClick(0);
     deckCardClick(1);
@@ -1254,8 +1387,9 @@ const TEST_CODE = `
     eq("熔合後少一張", run.deck.length, 3);
     const merged = run.deck[run.deck.length - 1];
     eq("熔合產物精準骰", merged.dice, "precise");
-    eq("熔合產物 min", merged.min, 4);
-    eq("熔合產物 max", merged.max, 8);
+    eq("熔合產物 ★1", merged.level, 1);
+    eq("熔合產物 min", merged.min, 6);
+    eq("熔合產物 max", merged.max, 10);
     await sleepMs(800);
     eq("熔合完成後模式清空", run.deckScreenMode, null);
     ok("熔合完成後商品標記已售出", shopStock.find(i => i.kind === "merge").sold === true);
@@ -2051,8 +2185,8 @@ const TEST_CODE = `
       hv.ok && hv.card.dice === "heavy" && hv.card.min >= 8 && hv.card.max >= 16);
     hvA.level = 2; hvB.level = 3;
     const lv = findMerge(hvA, hvB);
-    eq("融合卡繼承平均等級（向上取整）", lv.card.level, 3);
-    ok("融合卡等級換算成面板成長", lv.card.min >= 8 + 2 * 3);
+    eq("融合卡依星等相加繼承（2+3=★5）", lv.card.level, 5);
+    ok("融合卡等級換算成面板成長", lv.card.min >= 8 + 2 * 5);
 
     newRun();
     await settleAll();
@@ -3167,11 +3301,12 @@ const TEST_CODE = `
     showRecipeList();
     // 彈窗是 createElement 出來的，stub 的 getElementById 不會自動登記 → 直接用模組變數
     const recipeModal = recipeModalEl;
-    const legendEl = recipeModal.children.filter(c => (c.className || "") === "rm-legend")[0];
-    ok("配方一覽：有綠卡配方圖例", !!legendEl && legendEl.textContent.indexOf("秘術卡") >= 0);
-    const listEl = recipeModal.children.filter(c => (c.className || "") === "rm-list")[0];
+    const recipeBox = recipeModal.children.find(c => (c.className || "").indexOf("rm-box") >= 0) || recipeModal;
+    const legendEl = recipeBox.children.filter(c => (c.className || "") === "rm-legend")[0];
+    ok("配方一覽：有綠卡配方圖例", !!legendEl && legendEl._html.indexOf("秘術卡") >= 0);
+    const listEl = recipeBox.children.filter(c => (c.className || "") === "rm-list")[0];
     const greenLines = listEl.children.filter(c => (c.className || "").indexOf("green") >= 0);
-    const listText = listEl.children.map(c => c.textContent).join(" | ");
+    const listText = listEl.children.map(c => c._html).join(" | ");
     ["翡翠藤蔓", "荊棘之心", "幸運草"].forEach(n => {
       ok("配方一覽：含「" + n + "」融合配方", listText.indexOf(n) >= 0);
     });
@@ -3179,7 +3314,7 @@ const TEST_CODE = `
       FUSION_RECIPES.filter(recipeIsGreen).length);
     ok("配方一覽：綠卡配方都排在最後", greenLines.length > 0 &&
       listEl.children.slice(-greenLines.length).every(c => (c.className || "").indexOf("green") >= 0));
-    ok("配方一覽：綠卡配方帶 🌿 前綴", greenLines.every(c => c.textContent.indexOf("🌿") >= 0));
+    ok("配方一覽：綠卡配方帶 🌿 前綴", greenLines.every(c => c._html.indexOf("px-inline-icon") >= 0));
     if (recipeModal.remove) recipeModal.remove();
     recipeModalEl = null;
 
@@ -3882,7 +4017,7 @@ const TEST_CODE = `
     battle.board[0][1] = zB; zB.anchor = { r: 0, c: 1 };
     renderBattle();
     let landList = document.getElementById("fusion-hint-list");
-    let landRow = (landList.children || []).find(ch => String(ch._html).indexOf("📍") >= 0);
+    let landRow = (landList.children || []).find(ch => String(ch._html).indexOf("fh-land") >= 0);
     ok("落點預演：auto 列有 📍 座標徽章", !!landRow);
     ok("落點預演：原地合成標「第1列第1行」",
       !!landRow && landRow._html.indexOf("第1列第1行") >= 0);
@@ -3911,7 +4046,7 @@ const TEST_CODE = `
     });
     renderBattle();
     landList = document.getElementById("fusion-hint-list");
-    landRow = (landList.children || []).find(ch => String(ch._html).indexOf("📍") >= 0);
+    landRow = (landList.children || []).find(ch => String(ch._html).indexOf("fh-land") >= 0);
     ok("落點預演：錨點放不下 → 掃描後標「第2列第3行」",
       !!landRow && landRow._html.indexOf("第2列第3行") >= 0);
     if (landRow) landRow.dispatch("mouseenter");
@@ -4525,32 +4660,62 @@ const TEST_CODE = `
     await settleAll();
   }
 
-  /* ===== 22. 選項：傷害呈現／結算方式 ===== */
+  /* ===== 22. 選項：字體大小／數字字體／傷害呈現／結算方式 ===== */
   {
     CONFIG.animStepMs = 40; CONFIG.animHitMs = 40;
     // 預設值
     eq("選項：預設傷害呈現為大字＋劃線", OPTIONS.display, "buffed");
     eq("選項：預設逐張結算", OPTIONS.settlement, "perCard");
-    ok("選項：非法值會被拒絕", optionValid("display", "nope") === false && optionValid("settlement", "perCard"));
+    eq("數字字體：預設沿用原本字體", OPTIONS.numeral, "classic");
+    ok("選項：非法值會被拒絕", optionValid("display", "nope") === false &&
+      optionValid("settlement", "perCard") && optionValid("numeral", "nope") === false);
     let threw = null;
     try { saveOptions(); } catch (e) { threw = e; }
     ok("選項：沒有 localStorage 也能存檔", threw === null);
     setOption("display", "亂填");
     eq("選項：亂填的值不會套用", OPTIONS.display, "buffed");
 
-    // 面板：4 + 3 個按鈕、可開關
+    // 面板：5 組選項、可開關
     loadOptions();
     const host = document.getElementById("opt-groups");
-    eq("選項面板：四個分類", host.children.length, 4);
+    eq("選項面板：五個分類", host.children.length, 5);
     eq("選項面板：字體大小 3 個選項", host.children[0].children[1].children.length, 3);
-    eq("選項面板：傷害呈現 4 個選項", host.children[1].children[1].children.length, 4);
-    eq("選項面板：結算方式 3 個選項", host.children[2].children[1].children.length, 3);
+    eq("選項面板：數字字體 2 個選項", host.children[1].children[1].children.length, 2);
+    eq("選項面板：傷害呈現 4 個選項", host.children[2].children[1].children.length, 4);
+    eq("選項面板：結算方式 3 個選項", host.children[3].children[1].children.length, 3);
+    const activeBeforeNumeralToggle = battle.active;
+    const renderBattleBeforeNumeralToggle = renderBattle;
+    let numeralRenderCount = 0;
+    battle.active = true;
+    renderBattle = () => { numeralRenderCount++; };
+    try {
+      host.children[1].children[1].children[1].dispatch("click");
+    } finally {
+      renderBattle = renderBattleBeforeNumeralToggle;
+      battle.active = activeBeforeNumeralToggle;
+    }
+    eq("數字字體：點選王墓碑刻即時切換", OPTIONS.numeral, "carved");
+    eq("數字字體：即時套用到 <html>", document.documentElement.getAttribute("data-numeral"), "carved");
+    eq("數字字體：戰鬥中切換不重繪", numeralRenderCount, 0);
+    host.children[1].children[1].children[0].dispatch("click");
+    eq("數字字體：點選原本字體切回", OPTIONS.numeral, "classic");
+    eq("數字字體：切回後套用 classic", document.documentElement.getAttribute("data-numeral"), "classic");
     ok("字體：預設為中", OPTIONS.fontScale === "md" &&
       FONT_SCALE_FACTORS[OPTIONS.fontScale] === 1.25);
     openOptions();
     ok("選項面板：可以開啟", !document.getElementById("options-modal").classList.contains("hidden"));
     closeOptions();
     ok("選項面板：可以關閉", document.getElementById("options-modal").classList.contains("hidden"));
+    document.getElementById("title-options-btn").dispatch("click");
+    ok("標題頁設置鈕點擊可開啟選項面板", !document.getElementById("options-modal").classList.contains("hidden"));
+    closeOptions();
+    document.getElementById("options-btn").dispatch("click");
+    ok("局內 HUD 設置鈕點擊可開啟選項面板", !document.getElementById("options-modal").classList.contains("hidden"));
+    closeOptions();
+    activateScreen("title");
+    document.getElementById("title-options-btn").dispatch("click");
+    ok("返回標題頁後仍可開啟選項面板", !document.getElementById("options-modal").classList.contains("hidden"));
+    closeOptions();
     // 字體大小 → fitScale 的放大上限（#app stub 100×100、視窗 1280×900 → 上限會生效）
     host.children[0].children[1].children[2].dispatch("click");   // 切到「大」
     fitScale();
@@ -4594,6 +4759,30 @@ const TEST_CODE = `
       delete globalThis.localStorage;
       setOption("fontScale", "md");   // 還原預設
     }
+    // 數字字體持久化：新欄位寫入舊版選項存檔，載入後即套用到 <html>
+    {
+      const store = {};
+      globalThis.localStorage = {
+        getItem: (k) => (k in store ? store[k] : null),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; },
+      };
+      store[OPTIONS_KEY] = JSON.stringify({ fontScale: "md", display: "buffed", settlement: "perCard", lang: "zh" });
+      OPTIONS.numeral = "carved";
+      loadOptions();
+      eq("數字字體：舊存檔缺欄位時回到預設", OPTIONS.numeral, "classic");
+      eq("數字字體：舊存檔載入套用 classic", document.documentElement.getAttribute("data-numeral"), "classic");
+      setOption("numeral", "carved");
+      ok("數字字體：設定寫進 localStorage",
+        JSON.parse(store[OPTIONS_KEY] || "{}").numeral === "carved");
+      OPTIONS.numeral = "classic";
+      loadOptions();
+      eq("數字字體：重新載入後沿用王墓碑刻", OPTIONS.numeral, "carved");
+      eq("數字字體：載入後立刻套用到 <html>",
+        document.documentElement.getAttribute("data-numeral"), "carved");
+      delete globalThis.localStorage;
+      setOption("numeral", "classic");
+    }
     // 視窗塞不下時：以塞得進視窗為準，介面絕不超出視窗（完整顯示）
     {
       const appEl = document.getElementById("app");
@@ -4610,7 +4799,7 @@ const TEST_CODE = `
       setOption("fontScale", "md");   // 還原預設與量測環境
     }
     // 點傷害呈現第二個選項（箭頭）→ 生效
-    host.children[1].children[1].children[1].dispatch("click");
+    host.children[2].children[1].children[1].dispatch("click");
     eq("選項面板：點按鈕就切換", OPTIONS.display, "arrow");
 
     // 棋盤呈現：三種模式
@@ -4910,9 +5099,26 @@ const TEST_CODE = `
     eq("i18n：節點英文全到齊", Object.keys(NODE_NAMES).filter(k => !LANG_EN.data.nodes[k]).length, 0);
     eq("i18n：卡包英文全到齊", POST_PACKS.filter(p => !(LANG_EN.data.packs[p.kind] && LANG_EN.data.packs[p.kind].name)).length, 0);
 
-    // 切到英文：資料層立即生效、DOM 文字跟著翻
+    // 切到英文：不重載頁面，資料層、文件語言與既有／資料型 DOM 即時更新
+    const titleScreen = document.getElementById("screen-title");
+    const spanEl = __test.makeEl("span");
+    spanEl.textContent = "開始遊戲";
+    titleScreen.appendChild(spanEl);
+    const dataEl = __test.makeEl("span");
+    dataEl.textContent = "狂暴";
+    titleScreen.appendChild(dataEl);
+    const englishDataEl = __test.makeEl("span");
+    englishDataEl.textContent = "Berserk";
+    titleScreen.appendChild(englishDataEl);
+    const previousDocumentTitle = document.title;
+    document.title = "PIXEL DUNGEON ─ 肉鴿卡牌";
+    let reloadCount = 0;
+    globalThis.location = { reload() { reloadCount++; } };
     setOption("lang", "en");
     eq("i18n：切到英文（OPTIONS.lang）", OPTIONS.lang, "en");
+    eq("i18n：切換不重新載入頁面", reloadCount, 0);
+    eq("i18n：文件語言切到英文", document.documentElement.lang, "en");
+    eq("i18n：文件標題切到英文", document.title, "PIXEL DUNGEON — Roguelike Deckbuilder");
     // 字串與模板翻譯（英文模式下才啟用）
     eq("i18n：靜態字串翻譯", I18N.t("確認攻擊"), "Confirm Attack");
     eq("i18n：動態模板：回合", I18N.t("第 3 回合"), "Turn 3");
@@ -4920,27 +5126,34 @@ const TEST_CODE = `
     eq("i18n：動態模板：行動點", I18N.t("行動點：2 / 2"), "Action Points: 2 / 2");
     eq("i18n：查無字串時維持原文", I18N.t("不存在的句子"), "不存在的句子");
     eq("i18n：機制卡名稱變英文", MECHANISMS.berserk.name, "Berserk");
+    I18N.apply(titleScreen);
+    eq("i18n：既有 UI 節點即時翻譯", spanEl.textContent, "Start Game");
+    eq("i18n：既有資料名稱即時翻譯", dataEl.textContent, "Berserk");
     ok("i18n：機制卡描述變英文", MECHANISMS.overclock.desc.indexOf("×2.4") >= 0 && MECHANISMS.overclock.desc.indexOf("Adjacent") >= 0);
     eq("i18n：功能卡名稱變英文", FUNC_CARDS.heal.name, "Heal");
     eq("i18n：骰子名稱變英文", DICE_TRAITS.twin.name, "Twin Die");
     eq("i18n：怪物名稱變英文", MONSTER_TYPES.frost.name, "Frost Mage");
     eq("i18n：節點名稱變英文", NODE_NAMES.battle, "Battle");
-    const spanEl = __test.makeEl("span");
-    spanEl.textContent = "開始遊戲";
-    const titleScreen = document.getElementById("screen-title");
-    titleScreen.appendChild(spanEl);
-    I18N.apply(titleScreen);
-    eq("i18n：DOM 文字節點翻譯", spanEl.textContent, "Start Game");
-    spanEl.remove();
-
     // 切回中文：資料層完整還原
     setOption("lang", "zh");
     eq("i18n：切回中文（OPTIONS.lang）", OPTIONS.lang, "zh");
+    eq("i18n：文件語言切回繁體中文", document.documentElement.lang, "zh-Hant");
+    eq("i18n：文件標題切回中文", document.title, "PIXEL DUNGEON ─ 肉鴿卡牌");
     eq("i18n：機制卡名稱還原", MECHANISMS.berserk.name, "狂暴");
     eq("i18n：功能卡名稱還原", FUNC_CARDS.heal.name, "治療");
     eq("i18n：骰子名稱還原", DICE_TRAITS.twin.name, "雙子骰");
     eq("i18n：怪物名稱還原", MONSTER_TYPES.frost.name, "冰霜法師");
     eq("i18n：節點名稱還原", NODE_NAMES.battle, "戰鬥");
+    I18N.apply(titleScreen);
+    eq("i18n：英文資料節點切回中文", englishDataEl.textContent, "狂暴");
+    eq("i18n：既有 UI 節點切回中文", spanEl.textContent, "開始遊戲");
+    eq("i18n：既有資料名稱切回中文", dataEl.textContent, "狂暴");
+    spanEl.remove();
+    dataEl.remove();
+    englishDataEl.remove();
+    if (previousDocumentTitle === undefined) delete document.title;
+    else document.title = previousDocumentTitle;
+    delete globalThis.location;
   }
 
   /* ===== v1.4.0 局內聖物／平衡調整／熔合即時預覽 ===== */
@@ -5308,6 +5521,22 @@ const TEST_CODE = `
     eq("回合結束凍結格清空", battle.frozenCells.size, 0);
     ok("新回合結算鎖狀態乾淨", battle.phase === "PLANNING" && battle.animating === false);
 
+    // 臨時卡參與融合時，產物不得繼承 temp；手牌未打出的臨時卡也不進棄牌堆
+    const tempBase = makeCard({ type: "number", min: 6, max: 10, temp: true }, 2);
+    const realBase = makeCard({ type: "number", min: 6, max: 10 }, 2);
+    const mergedFromTemp = findMerge(tempBase, realBase);
+    ok("臨時卡融合產物不繼承 temp 且升至 ★4",
+      mergedFromTemp.ok && mergedFromTemp.card.level === 4 && !mergedFromTemp.card.temp);
+    battle.hand = [{ type: "number", min: 6, max: 10, value: 6, level: 2, temp: true, uid: uidSeq++ }];
+    battle.board = newBoard();
+    placeCardAt(mergedFromTemp.card, 1, 1);
+    await confirmAttack();
+    await settleAll(4000);
+    eq("手牌未打出臨時 ★2 不進棄牌堆／抽牌堆",
+      battle.discardPile.concat(battle.drawPile, battle.hand).filter(c => c && c.temp).length, 0);
+    eq("臨時卡參與融合產出的 ★4 回合結束保留於牌堆",
+      countUid(mergedFromTemp.card.uid), 1);
+
     // ④ 選牌索引不跨回合：確認攻擊後不得留下「會放錯卡」的舊索引
     startBattle("normal");
     battle.monsterType = "slime";
@@ -5618,7 +5847,7 @@ const TEST_CODE = `
     const ffp = (document.body.children || []).filter(el => el.id === "field-fuse-preview");
     eq("放置預覽：面板掛上 body", ffp.length, 1);
     ok("放置預覽：標題講明確認攻擊時自動合成",
-      !!ffp[0] && ffp[0].children[0]._text.indexOf("自動合成") >= 0);
+      !!ffp[0] && ffp[0].children[0]._html.indexOf("自動合成") >= 0);
     ok("放置預覽：備註講明材料永久消失",
       !!ffp[0] && ffp[0].children[2]._text.indexOf("永久消失") >= 0);
     const fuseCell = document.getElementById("board").children[1];   // (0,1) 對象格
@@ -6314,11 +6543,11 @@ const TEST_CODE = `
     battle.placedThisRound = 0;
     battle.crucibleUsed = false;
     battle.frozenCells = new Set();
-    const n1 = makeCard({ type: "number", min: 4, max: 4 });
-    n1.value = 4;
+    const n1 = makeCard({ type: "number", min: 8, max: 8 }, 2);
+    n1.value = 8;
     placeCardAt(n1, 0, 0);
     eq("開局三選一：雙生坩堝首張數字牌複製到手牌", battle.hand.length, 1);
-    eq("開局三選一：複製品同點", battle.hand[0].min, 4);
+    eq("開局三選一：複製品同點同星且為臨時卡", [battle.hand[0].min, battle.hand[0].level, !!battle.hand[0].temp], [8, 2, true]);
     placeCardAt(makeCard({ type: "number", min: 5, max: 5 }), 0, 1);
     eq("開局三選一：同回合第二張不再複製", battle.hand.length, 1);
 
@@ -6457,14 +6686,15 @@ const TEST_CODE = `
     OPTIONS.settlement = oldSettlement;
 
     const css = __srcs.css;
-    ok("DECK_DRAWER CSS 使用 220/140ms 位移透明度動畫與無動效降級",
-      css.indexOf("deckDrawerRiseIn") >= 0 &&
-      css.indexOf("deckDrawerSlideOut") >= 0 &&
+    ok("DECK_DRAWER CSS 使用統一 CRT 開關機動畫與無動效降級",
+      css.indexOf("crtPopupIn") >= 0 &&
+      css.indexOf("crtPopupOut") >= 0 &&
       css.indexOf("var(--deck-drawer-in-duration, 220ms)") >= 0 &&
       css.indexOf("var(--deck-drawer-out-duration, 140ms)") >= 0 &&
-      css.indexOf("var(--deck-drawer-x, 0), 38px") >= 0 &&
-      css.indexOf("var(--deck-drawer-x, 0), -3px") >= 0 &&
-      css.indexOf("var(--deck-drawer-x, 0), 26px") >= 0 &&
+      css.indexOf("translate3d(var(--deck-drawer-x, 0), 0, 0) scaleX(0.02) scaleY(0.02)") >= 0 &&
+      css.indexOf("translate3d(var(--deck-drawer-x, 0), 0, 0) scaleX(1.03) scaleY(0.02)") >= 0 &&
+      css.indexOf("deckDrawerRiseIn") < 0 &&
+      css.indexOf("deckDrawerSlideOut") < 0 &&
       css.indexOf("deckDrawerRiseCenteredIn") < 0 &&
       css.indexOf("deckDrawerCenteredOut") < 0 &&
       css.indexOf("cardPopupIn") < 0 &&
@@ -6476,6 +6706,97 @@ const TEST_CODE = `
       __srcs.options.indexOf("closeDeckDrawerPopup(modal") >= 0 &&
       __srcs.loadouts.indexOf("openDeckDrawerPopup(modal") >= 0 &&
       __srcs.screens.indexOf("closeDeckDrawerPopup(modal") >= 0);
+    const metaSrc = __srcs.metaProgression;
+    const tier3Rules = css.split("#meta-prep-box.tier-3 {").slice(1).map(s => s.slice(0, s.indexOf("}")));
+    ok("CRT_MODAL meta-tech-modal 與其餘 meta 彈窗／凱旋彈窗統一接入 CRT 開關與遮罩淡變",
+      metaSrc.indexOf("openMetaModal(tech)") >= 0 &&
+      metaSrc.indexOf("openDeckDrawerPopup(modal, box)") >= 0 &&
+      metaSrc.indexOf("closeDeckDrawerPopup(modal, box, cleanup)") >= 0 &&
+      __srcs.screens.indexOf("openDeckDrawerPopup(modal, card)") >= 0);
+    ok("CRT_MODAL metaCrtOff 與 modal-shake 不被進場動畫覆蓋且 tier-3 無 animation: none",
+      css.indexOf("edictCrtBoot") < 0 &&
+      css.indexOf("#meta-prep-box.meta-prep-box-crt-off") >= 0 &&
+      css.indexOf("#meta-prep-box.modal-shake") >= 0 &&
+      tier3Rules.length > 0 && tier3Rules.every(r => r.indexOf("animation: none") < 0));
+    ok("CRT_MODAL 營火奇遇、配方一覽(.rm-box)與教學導覽(#guide)皆接入 CRT 開關",
+      __srcs.lampCompanion.indexOf("openDeckDrawerPopup(overlay, panel)") >= 0 &&
+      __srcs.lampCompanion.indexOf("closeDeckDrawerPopup(overlay, panel") >= 0 &&
+      __srcs.screens.indexOf("openDeckDrawerPopup(modal, box)") >= 0 &&
+      __srcs.screens.indexOf("closeDeckDrawerPopup(modal, box") >= 0 &&
+      __srcs.tutorial.indexOf("openDeckDrawerPopup(box, box") >= 0 &&
+      __srcs.tutorial.indexOf("closeDeckDrawerPopup(box, box") >= 0);
+    const mainSrc = __srcs.main;
+    ok("UI_OPT 移除時間框、補齊休息／獎勵／牌組／輪次轉場、凍結隱藏動畫並懶載入烙印展開",
+      __srcs.html.indexOf("page-clock") < 0 &&
+      mainSrc.indexOf("updatePageClock") < 0 &&
+      __srcs.screens.indexOf('showScreen("rest")') >= 0 &&
+      __srcs.map.indexOf('["shop", "rest", "reward", "deck", "cycle"].includes(name)') >= 0 &&
+      css.indexOf(".screen:not(.active),") >= 0 &&
+      css.indexOf("m1TileDrop") >= 0 &&
+      css.indexOf("background: #0b4375;") >= 0 &&
+      metaSrc.indexOf('wasOpen ? renderGrid() : ""') >= 0);
+    ok("UI_OPT 檔案夾抽屜滑入動畫與進場防戰鬥背景閃爍",
+      css.indexOf("a2FolderSlide") >= 0 &&
+      css.indexOf(".meta-folder-slide") >= 0 &&
+      css.indexOf("body:has(#screen-title.active) #bg-lift { visibility: hidden; }") >= 0 &&
+      __srcs.html.indexOf('class="screen active" id="screen-title"') >= 0 &&
+      __srcs.html.indexOf('class="screen" id="screen-map"') >= 0 &&
+      __srcs.html.indexOf('id="meta-codex-dossier-body"') >= 0 &&
+      metaSrc.indexOf("triggerFolderSlide") >= 0);
+    {
+      const blueSvg = getPackIconSvg("blue");
+      const itemSvg = getPackIconSvg("item");
+      ok("PACK_ART 16x16 卡包圖示使用 W/O 色票（雙刃藍鋼劍與寶箱）",
+        PX_LOOT_COLORS.W === "#ffffff" && PX_LOOT_COLORS.k === "#b87314" &&
+        blueSvg.indexOf("#ffffff") >= 0 && blueSvg.indexOf("#b87314") >= 0 &&
+        itemSvg.indexOf("#b87314") >= 0);
+    }
+    {
+      run.act = 26;
+      battle.round = 2;
+      battle.shield = 0;
+      battle.lastStand = false;
+      updateBattleBars();
+      const hpLabel = document.getElementById("player-hp-label").textContent;
+      const turnText = document.getElementById("player-hp-text").textContent;
+      ok("BATTLE_BANNER 玩家回合橫幅與行動值讀數膠囊（無巫師小圖字樣）",
+        hpLabel === "26" && turnText === "第 3 回合");
+    }
+    {
+      battle.monsterMaxHp = 50;
+      battle.monsterHp = 25;
+      updateBattleBars();
+      const mWrap = document.getElementById("monster-hp-wrap");
+      const mTrue = document.getElementById("monster-hp-true");
+      const mTag = document.getElementById("monster-hp-true-tag");
+      mTrue.classList.remove("hidden");
+      mTag.classList.remove("hidden");
+      battle.monsterHp = 0;
+      rememberLethalMonsterHud(25);
+      updateBattleBars();
+      const zeroOk = mWrap.classList.contains("is-zero") &&
+        document.getElementById("monster-hp").style.width === "0%" &&
+        document.getElementById("monster-hp-ghost").style.width === "0%" &&
+        mTrue.classList.contains("hidden") &&
+        mTag.classList.contains("hidden");
+      battle.monsterHp = 10;
+      updateBattleBars();
+      const restoredOk = !mWrap.classList.contains("is-zero");
+      ok("MONSTER_ZERO_HP 怪物血量歸零即時清空主條／殘影／真傷斜紋，絕不留假血條", zeroOk && restoredOk);
+    }
+    // 實測 #guide：隱藏→顯示會開 CRT；同階換字不重播；hideGuide 收合
+    {
+      const g = document.getElementById("guide");
+      g.classList.add("hidden");
+      showGuide("教學步驟 1", null, "下一步");
+      const firstToken = g.__deckDrawerState && g.__deckDrawerState.token;
+      const entered = g.classList.contains("is-entering") && !g.classList.contains("hidden");
+      showGuide("教學步驟 2", null, "下一步");
+      const sameToken = g.__deckDrawerState && g.__deckDrawerState.token === firstToken;
+      hideGuide();
+      ok("CRT_MODAL #guide 僅於隱藏→顯示播開機、步驟換字不重播、關閉收合",
+        entered && sameToken && g.classList.contains("hidden"));
+    }
     const packCss = css.slice(css.indexOf(".pack {"), css.indexOf(".pack .pack-icon"));
     const relicCss = css.slice(css.indexOf(".relic-choice {"), css.indexOf(".relic-choice-icon"));
     ok("DECK_DRAWER 彈窗內卡片不再有 transform 轉場",
@@ -6681,6 +7002,23 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
     })(), "index.html 熔合面板位於玩家資訊欄內（資訊條下方）"],
   ];
   const cssChecks = [
+    ['font-family: "Lamp Carved"', "CSS 有內嵌 Lamp Carved 字型"],
+    ["unicode-range: U+0025, U+002B-003A, U+00D7, U+2212", "CSS 字型只涵蓋數字與指定符號"],
+    ['html[data-numeral="carved"]', "CSS 有王墓碑刻切換規則"],
+    ["font-family: var(--font-body)", "CSS 本文字體堆疊使用變數"],
+    [(() => {
+      const hasFontBody = sel => {
+        for (let pos = 0; (pos = css.indexOf(sel, pos)) >= 0; pos += sel.length) {
+          const end = css.indexOf("}", pos);
+          if (end >= 0 && css.slice(pos, end).indexOf("var(--font-body)") >= 0) return true;
+        }
+        return false;
+      };
+      return [".tx-crt-label {", ".abyss-memory-seal {", ".abyss-depth-transition {", ".abyss-terminal-box {"]
+        .every(hasFontBody);
+    })(), "CSS 繼續冒險與確認難度載入動畫使用 var(--font-body) 統一中文字體"],
+    ["font-family: var(--font-panel)", "CSS 面板字體堆疊使用變數"],
+    ["font-family: var(--font-latin)", "CSS 拉丁字體堆疊使用變數"],
     [".card.service.remove", "CSS 有刪牌服務卡樣式"],
     [".card.service.merge", "CSS 有熔合服務卡樣式"],
     [".card.burn-out", "CSS 有刪牌燒毀動畫"],
@@ -6721,6 +7059,13 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
     [".title-guide", "CSS 有主畫面吉祥物版面"],
     [".cell.buffed", "CSS 有強化數字卡樣式"],
     ["#options-modal", "CSS 有選項面板樣式"],
+    [(() => {
+      const zOf = (sel) => {
+        const m = new RegExp(sel.replace(/[.#]/g, "\\$&") + "\\s*\\{[^}]*z-index:\\s*(\\d+)").exec(css);
+        return m ? Number(m[1]) : -1;
+      };
+      return zOf("#options-modal") > zOf(".meta-modal") && zOf("#options-modal") > zOf("#loadout-popup");
+    })(), "CSS #options-modal z-index 高於 .meta-modal 與 #loadout-popup"],
     [".opt-btn.active", "CSS 有選項選中樣式"],
     [".cell .val-arrow", "CSS 有箭頭呈現樣式"],
     ["rotateX(0deg)", "CSS 一鏡到底：棋盤恆為正面立起"],
@@ -6736,10 +7081,23 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
     ["#title-monster { background: transparent; }", "CSS 標題怪物頭像移除藍底座"],
     [".avatar > .px-icon, .guide-mascot > .px-icon { filter: drop-shadow(2px 2px 0 rgba(11, 67, 117, .28)); }",
       "CSS 精靈圖有硬邊投影"],
-    [".title-scene .avatar .px-icon { width: 68px; height: 68px; }",
-      "CSS 標題對決精靈圖放大並置中"],
+    [".title-scene .avatar .px-icon { width: 64px; height: 64px; }",
+      "CSS 標題對決精靈圖對齊 64px（4x）並置中"],
     [".title-guide .avatar .px-icon { width: 40px; height: 40px; }",
       "CSS 燈燈精靈圖符合容器尺寸"],
+    [(() => {
+      const lamp = fs.readFileSync(path.join(ROOT, "js/lamp-companion.js"), "utf8");
+      const calls = (lamp.match(/createLampSvg\(\d+\)/g) || []).every(c => c === "createLampSvg(36)" || c === "createLampSvg(48)");
+      return css.indexOf(".cell .px-icon { width: 32px; height: 32px; }") >= 0 &&
+        css.indexOf(".card .px-icon { width: 32px; height: 32px; }") >= 0 &&
+        css.indexOf(".node .px-icon { width: 32px; height: 32px; }") >= 0 &&
+        css.indexOf(".avatar .px-icon { width: 48px; height: 48px; }") >= 0 &&
+        css.indexOf(".cell.multi .px-icon { width: 48px; height: 48px; }") >= 0 &&
+        css.indexOf(".dice-icon .px-icon { width: 16px; height: 16px;") >= 0 &&
+        css.indexOf("min-width: 16px; min-height: 16px;") >= 0 &&
+        css.indexOf(".mcell .px-icon") < 0 &&
+        calls && lamp.indexOf("size || 48") >= 0;
+    })(), "CSS 與燈燈圖示尺寸皆對齊 16/32/48/64 與 36/48 整數倍且最小 16px"],
     [".spotlight-pool", "CSS 有聚光燈光池"],
     ["#stage-enemy-box.danger-pulse", "CSS 敵方頭像意圖高危脈衝"],
     [".bv-monster.hud-death-glitch {", "CSS 死亡動畫只作用於怪物銘牌"],
@@ -6965,7 +7323,7 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
     [css.indexOf(".stage-enemy .monster-trait") < 0 &&
       html.indexOf('id="stage-enemy-box"') < 0 &&
       html.indexOf('id="monster-avatar"') >= 0 &&
-      /<span class="avatar" id="monster-avatar"><\/span>👹 <span id="monster-name">/.test(html),
+      /<span class="avatar" id="monster-avatar"><\/span><span class="px-inline-icon"[^>]*data-px-icon="ui_oni_crest"[^>]*><\/span> <span id="monster-name">/.test(html),
       "v1.5.2 怪物頭像並排進 bv-top 資訊列（舊舞台盒已移除）"],
     [/id="battle-side"[\s\S]{0,400}id="log-btn"/.test(html) && /id="battle-side"[\s\S]{0,900}id="side-trait-card"/.test(html),
       "戰報鈕與特性卡／聖物欄同屬右側垂直面板"],
@@ -7262,8 +7620,8 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
       const s = css.indexOf("#battle-fusion-hints {");
       const body = s >= 0 ? css.slice(s, css.indexOf("}", s)) : "";
       return s >= 0 && body.indexOf("position: absolute") < 0 &&
-        body.indexOf("margin-left: 28px") >= 0;
-    })(), "CSS 熔合面板不再絕對定位、左緣對齊資訊條（避開行動值條與 50 標籤）"],
+        body.indexOf("margin-left: 34px") >= 0;
+    })(), "CSS 熔合面板不再絕對定位、左緣對齊資訊條（避開行動值條與讀數膠囊）"],
     [(() => {
       const s = css.indexOf(".fh-list {");
       const body = s >= 0 ? css.slice(s, css.indexOf("}", s)) : "";
@@ -7576,6 +7934,55 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
       "電梯節奏：減少動態／測試不設脈衝計時器，攻擊與融合有回饋"],
     [/screenTransition:\s*true/.test(configSrc),
       "出廠設定：過場動畫預設開啟"],
+    [(() => {
+      const openMatches = html.match(/data-open-options/g) || [];
+      const playerStart = html.indexOf('class="bv-side bv-player"');
+      const playerEnd = html.indexOf("<!--", playerStart);
+      const playerSlice = playerStart >= 0 && playerEnd > playerStart ? html.slice(playerStart, playerEnd) : "";
+      return openMatches.length === 2 &&
+        html.indexOf("modal-options-btn") < 0 &&
+        /id="options-btn"[^>]*data-open-options/.test(html) &&
+        /id="title-options-btn"[^>]*data-open-options/.test(html) &&
+        css.indexOf("#title-options-btn .px-inline-icon { font-size: 32px; }") >= 0 &&
+        playerSlice.indexOf("玩家") < 0 &&
+        playerSlice.indexOf('id="player-avatar"') >= 0 &&
+        playerSlice.indexOf("player-turn-banner") >= 0;
+    })(), "UI 精簡：僅主畫面（放大 32px）與頂部 HUD 保留設置鈕；戰鬥側移除玩家框僅留大回合橫幅"],
+    [css.indexOf("#app:has(#screen-battle.active) > h1:first-child") >= 0 &&
+      /\.bv-monster \{[^}]*width: 400px;[^}]*margin-left: -200px;/.test(css) &&
+      /#monster-hp-wrap \{[^}]*height: 24px;/.test(css) &&
+      /#monster-hp-wrap \.hp-text \{[^}]*top: 50%;[^}]*translate\(-50%, -50%\)/.test(css) &&
+      /\.play-side \{[^}]*position: absolute;[^}]*right: 0;[^}]*width: 248px;/.test(css) &&
+      battleUiSrc.indexOf("const MAXW = 472;") >= 0,
+      "戰鬥佈局 Idea 2：戰鬥中隱藏大標題、400px 寬怪物血條置中於棋盤上方、手牌置中對齊"],
+    [/#screen-shop #shop-items \{[^}]*flex-wrap: nowrap;/.test(css) &&
+      /#screen-shop #shop-passives \{[^}]*flex-wrap: nowrap;/.test(css) &&
+      /#post-shop \{[^}]*width: min\(780px, 96%\);/.test(css) &&
+      /#monster-hp-wrap\.is-zero #monster-hp/.test(css) &&
+      css.indexOf("hud-death-prepared #monster-hp") < 0,
+      "商店排版單行化（8 商品與 5 卡包皆單排）＋怪物零血條強制歸零樣式"],
+    [(() => {
+      const enemyCss = fs.readFileSync(path.join(ROOT, "css/enemy-cards.css"), "utf8");
+      const bgSection = css.slice(css.indexOf("#bg-lift {"), css.indexOf("}", css.indexOf("#bg-lift {")));
+      const kfs = [
+        "cellGlow", "frozenPulse", "mechShimmer", "shieldBreath", "exposedPulse",
+        "orbPulse", "tutPulse", "tutDropPulse", "fuseArrowGlow",
+      ].every(name => {
+        const idx = css.indexOf("@keyframes " + name);
+        const body = idx >= 0 ? css.slice(idx, css.indexOf("}\n", idx) + 1) : "";
+        return idx >= 0 && body.indexOf("box-shadow") < 0 && body.indexOf("filter") < 0;
+      });
+      const epIdx = enemyCss.indexOf("@keyframes epCardWarn");
+      const epBody = epIdx >= 0 ? enemyCss.slice(epIdx) : "";
+      return fxSrc.indexOf("flushTip") >= 0 &&
+        fxSrc.indexOf("box.style.left") < 0 &&
+        fxSrc.indexOf("box.style.top") < 0 &&
+        mapSrc.indexOf('if (name === "title")') >= 0 &&
+        mapSrc.indexOf("liftDriveStop();") >= 0 &&
+        bgSection.indexOf("opacity:") < 0 &&
+        css.indexOf("filter: brightness(1.05)") < 0 &&
+        kfs && epBody.indexOf("box-shadow") < 0;
+    })(), "FPS 效能優化：tipbox rAF+transform、標題停跑背景電梯、高頻動畫全面改走 GPU opacity/transform"],
     /* ===== v1.7.23 效能：P1 三項（讀寫分離／局部重繪／戰報滾動合併） ===== */
     [fxSrc.indexOf("const marks = [];") >= 0 &&
       fxSrc.indexOf("marks.push({ shot: x.shot") >= 0 &&
@@ -7751,7 +8158,7 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
 
   for (const [okc, name] of jsChecks) report(okc, name);
   if (CLI.only && CLI.filter === "rdi") {
-    const metaSrc = fs.readFileSync(path.join(ROOT, "js/meta-progression.js"), "utf8");
+    const metaSrc = __srcs.metaProgression;
     const enemySrc = fs.readFileSync(path.join(ROOT, "js/enemy-board.js"), "utf8");
     const battleSrc = fs.readFileSync(path.join(ROOT, "js/battle.js"), "utf8");
     const flowSrc = fs.readFileSync(path.join(ROOT, "js/battle-flow.js"), "utf8");
@@ -7788,8 +8195,7 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
     });
   }
 
-  for (const handle of trackedIntervals) clearInterval(handle);
-  trackedIntervals.clear();
+  stopFakeClock();
 
   const elapsed = ((Date.now() - T0) / 1000).toFixed(2);
   console.log("\n==== 結果：" + pass + " 通過 / " + fail + " 失敗（" + elapsed + "s）====");

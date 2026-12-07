@@ -26,10 +26,7 @@
   font-weight: bold;
   line-height: 1;
   overflow: hidden;
-  box-shadow:
-    inset 2px 2px 0 #6d28d9,                  /* 左上亮紫 */
-    inset -2px -2px 0 #180a2b,                /* 右下深紫 */
-    2px 2px 0 rgba(11, 67, 117, .55);         /* 落影（與玩家卡同一組像素陰影語彙） */
+  box-shadow: none;
   cursor: help;                               /* 拿起狀態可滑過／點擊看說明（data-desc） */
 }
 
@@ -50,9 +47,7 @@
   font-size: 22px;
   letter-spacing: .5px;
   color: #ffffff;
-  text-shadow:
-    1px 1px 0 #6d28d9,
-    0 0 6px rgba(192, 132, 252, .75);
+  text-shadow: none;
 }
 
 /* 敵方機制卡：圖示＋角標（右上）＋名稱（底部），與玩家機制卡同一組語彙 */
@@ -62,8 +57,8 @@
 .cell.enemy-pawn .ep-card-mech .ep-mech-icon { margin-top: -5px; }
 .cell.enemy-pawn .ep-card-mech .ep-mech-icon svg,
 .cell.enemy-pawn .ep-card-mech .ep-mech-icon .px-icon {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   image-rendering: pixelated;
   opacity: 1;                                 /* 蓋掉 style.css 對敵格 svg 的 .9 淡化 */
 }
@@ -76,7 +71,7 @@
   color: #180a2b;
   background: #d8b4fe;
   border: 1px solid #a855f7;
-  box-shadow: 1px 1px 0 rgba(11, 67, 117, .45);
+  box-shadow: none;
   white-space: nowrap;
 }
 .cell.enemy-pawn .ep-card-mech .ep-mech-name {
@@ -129,9 +124,10 @@
    這裡只讓紫卡跟著一起呼吸，避免「格子閃紅、卡面不動」的撕裂感） */
 .cell.enemy-pawn.enemy-warning .ep-card {
   border-color: #ff3b3b;
+  box-shadow: 0 0 10px rgba(255, 59, 59, .65), inset 2px 2px 0 #7f1d1d;
   animation: epCardWarn 1.1s ease-in-out infinite;
 }
 @keyframes epCardWarn {
-  0%, 100% { box-shadow: 0 0 0 rgba(255, 59, 59, .0), inset 2px 2px 0 #6d28d9; }
-  50%      { box-shadow: 0 0 12px rgba(255, 59, 59, .75), inset 2px 2px 0 #7f1d1d; }
+  0%, 100% { opacity: .86; transform: scale(1); }
+  50%      { opacity: 1; transform: scale(1.02); }
 }

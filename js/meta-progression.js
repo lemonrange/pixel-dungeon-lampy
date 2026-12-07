@@ -424,17 +424,42 @@ const META_MODAL_CONTENT = {
   "meta-tech-modal": "meta-tech-nodes",
 };
 
-function closeMetaModal(modal) {
+function openMetaModal(modal) {
   if (!modal) return;
-  modal.classList.add("hidden");
-  const hostId = META_MODAL_CONTENT[modal.id];
-  const host = hostId && document.getElementById(hostId);
-  if (host) host.innerHTML = "";
-  if (modal.id === "meta-prep-modal") {
-    document.getElementById("meta-stage-bg")?.remove();
-    const embers = document.getElementById("meta-abyss-embers");
-    if (embers) embers.innerHTML = "";
+  const box = modal.querySelector ? modal.querySelector(".meta-modal-box") : null;
+  if (typeof openDeckDrawerPopup === "function") openDeckDrawerPopup(modal, box);
+  else modal.classList.remove("hidden");
+}
+
+function closeMetaModal(modal, instant) {
+  if (!modal) return;
+  const cleanup = () => {
+    const hostId = META_MODAL_CONTENT[modal.id];
+    const host = hostId && document.getElementById(hostId);
+    if (host) host.innerHTML = "";
+    if (modal.id === "meta-prep-modal") {
+      document.getElementById("meta-stage-bg")?.remove();
+      const embers = document.getElementById("meta-abyss-embers");
+      if (embers) embers.innerHTML = "";
+    }
+  };
+  const box = modal.querySelector ? modal.querySelector(".meta-modal-box") : null;
+  if (!instant && typeof closeDeckDrawerPopup === "function") {
+    closeDeckDrawerPopup(modal, box, cleanup);
+    return;
   }
+  const state = modal.__deckDrawerState;
+  if (state) {
+    if (state.timer) clearTimeout(state.timer);
+    state.timer = null;
+    state.token++;
+    state.closing = false;
+    state.open = false;
+  }
+  modal.classList.remove("deck-drawer-open");
+  if (box && box.classList) box.classList.remove("is-entering", "is-leaving");
+  modal.classList.add("hidden");
+  cleanup();
 }
 
 function openAdventurePrep() {
@@ -448,7 +473,7 @@ function openAdventurePrep() {
   lastStampedLevel = 0;
   metaRdiDetailOpen = false;
   renderMetaEdicts();
-  document.getElementById("meta-prep-modal").classList.remove("hidden");
+  openMetaModal(document.getElementById("meta-prep-modal"));
 }
 
 let metaRdiDetailOpen = false;
@@ -537,7 +562,7 @@ function renderMetaEdicts() {
     box.classList.remove("tier-0", "tier-1", "tier-2", "tier-3");
     box.classList.add(`tier-${tier}`);
     if (isHigher && (tier > lastMetaTier || lastStampedLevel >= 3 || depth >= 11)) {
-      box.classList.remove("modal-shake");
+      box.classList.remove("is-entering", "modal-shake");
       void box.offsetWidth;
       box.classList.add("modal-shake");
       const flash = document.getElementById("meta-tier-flash");
@@ -740,7 +765,53 @@ function setMetaPureChallenge(enabled) {
     : (metaIsEnglish() ? "Pure Challenge: OFF" : "純淨挑戰：關閉（科技加成生效）"));
 }
 
-function renderMetaTechTree() {
+function triggerFolderSlide(el) {
+  if (!el || !el.classList) return;
+  el.classList.remove("meta-folder-slide");
+  if (el.offsetWidth !== undefined) void el.offsetWidth;
+  el.classList.add("meta-folder-slide");
+}
+
+function metaTechTierLabel(node) {
+  return node.tier === 2 ? "T2.5" : node.tier === 3 ? "T3" : node.tier === 4 ? "T4" : `T${node.tier + 1}`;
+}
+
+function renderMetaTechNodeCard(node, selectedId, lang, english) {
+  if (!node) return "";
+  const unlocked = metaProgression.techNodes.includes(node.id);
+  const prereqOk = node.prereqs.every(id => metaProgression.techNodes.includes(id));
+  const depthOk = metaProgression.bestDepth >= node.reqDepth;
+  const locked = !unlocked && (!prereqOk || !depthOk);
+  const tierLabel = metaTechTierLabel(node);
+  const stateCls = unlocked ? " unlocked" : locked ? " locked" : " ready";
+  const badge = unlocked
+    ? `<small class="meta-tech-node-badge">★ ${metaProgression.pureChallenge ? (english ? "PAUSED" : "暫停") : (english ? "LIT" : "已點亮")}</small>`
+    : `<small class="meta-tech-node-badge">${node.cost} ${english ? "sh" : "晶"}</small>`;
+  return `<button type="button" class="meta-tech-node${stateCls}${node.id === selectedId ? " selected" : ""}" data-tech-node="${node.id}">` +
+    `<span class="meta-tech-node-top"><b>${node.name[lang]}</b><i>${tierLabel}</i></span>` +
+    `<span class="meta-tech-node-bot"><span>${english ? "Depth" : "深度"} ${node.reqDepth}</span>${badge}</span>` +
+    `</button>`;
+}
+
+function renderMetaTechFork(litLeft, litRight) {
+  const stemLit = litLeft || litRight;
+  return `<div class="meta-tech-conn meta-tech-fork" aria-hidden="true">` +
+    `<span class="meta-tech-v${stemLit ? " lit" : ""}"></span>` +
+    `<span class="meta-tech-h${stemLit ? " lit" : ""}"></span>` +
+    `<span class="meta-tech-split"><span class="meta-tech-v${litLeft ? " lit" : ""}"></span><span class="meta-tech-v${litRight ? " lit" : ""}"></span></span>` +
+    `</div>`;
+}
+
+function renderMetaTechMerge(litLeft, litRight) {
+  const stemLit = litLeft && litRight;
+  return `<div class="meta-tech-conn meta-tech-merge" aria-hidden="true">` +
+    `<span class="meta-tech-split"><span class="meta-tech-v${litLeft ? " lit" : ""}"></span><span class="meta-tech-v${litRight ? " lit" : ""}"></span></span>` +
+    `<span class="meta-tech-h${stemLit ? " lit" : ""}"></span>` +
+    `<span class="meta-tech-v${stemLit ? " lit" : ""}"></span>` +
+    `</div>`;
+}
+
+function renderMetaTechTree(slideDetail = true) {
   const root = document.getElementById("meta-tech-modal");
   if (!root) return;
   const english = metaIsEnglish();
@@ -749,62 +820,112 @@ function renderMetaTechTree() {
   const tree = document.getElementById("meta-tech-nodes");
   const detail = document.getElementById("meta-tech-detail");
   if (!rail || !tree || !detail) return;
-  const nav = document.getElementById("meta-tech-branches");
-  if (nav) nav.setAttribute("aria-label", english ? "Tech branches" : "科技路線");
+  rail.setAttribute("aria-label", english ? "Tech branches" : "科技路線");
   const intro = document.getElementById("meta-tech-intro-copy");
   if (intro) metaSetText(intro, english
-    ? " · Focus on draw flow, supplies, and defense. Prerequisites and depth gates apply."
-    : " · 聚焦調度容錯・經濟補給・防禦底線；前置節點與歷練深度皆須達標。");
+    ? "Focus on draw flow, supplies, and defense. Prerequisites and depth gates apply."
+    : "聚焦調度容錯・經濟補給・防禦底線；前置節點與歷練深度皆須達標。");
   const progress = document.getElementById("meta-tech-progress");
   if (progress) metaSetText(progress, english
-    ? `Unlocked ${metaProgression.techNodes.length} / 20`
+    ? `Lit ${metaProgression.techNodes.length} / 20`
     : `已點亮 ${metaProgression.techNodes.length} / 20`);
-  rail.innerHTML = META_TECH_BRANCHES.map(branch =>
-    `<button type="button" class="meta-tech-rail${branch.id === metaTechBranch ? " active" : ""}" data-tech-branch="${branch.id}">` +
-    `<b>${branch.rail[lang]}</b><span>${branch.label[lang]}</span></button>`).join("");
+  const shardEl = document.getElementById("meta-tech-shards");
+  if (shardEl) metaSetText(shardEl, String(metaProgression.shards));
+
+  rail.innerHTML = META_TECH_BRANCHES.map(branch => {
+    const branchNodes = META_TECH_NODES.filter(item => item.branch === branch.id);
+    const litCount = branchNodes.filter(item => metaProgression.techNodes.includes(item.id)).length;
+    return `<button type="button" class="meta-tech-rail${branch.id === metaTechBranch ? " active" : ""}" data-tech-branch="${branch.id}">` +
+      `<b>${branch.rail[lang]}</b><span>${litCount}/${branchNodes.length}</span></button>`;
+  }).join("");
   rail.querySelectorAll("[data-tech-branch]").forEach(button => button.addEventListener("click", () => {
     metaTechBranch = button.dataset.techBranch;
     metaTechSelected = META_TECH_NODES.find(node => node.branch === metaTechBranch).id;
-    renderMetaTechTree();
+    renderMetaTechTree(true);
   }));
+
   const nodes = META_TECH_NODES.filter(node => node.branch === metaTechBranch);
-  tree.innerHTML = nodes.map((node, index) => {
-    const unlocked = metaProgression.techNodes.includes(node.id);
-    const prereqOk = node.prereqs.every(id => metaProgression.techNodes.includes(id));
-    const depthOk = metaProgression.bestDepth >= node.reqDepth;
-    const locked = !unlocked && (!prereqOk || !depthOk);
-    const tierLabel = node.tier === 2 ? "T2.5" : node.tier === 3 ? "T3" : node.tier === 4 ? "T4" : `T${node.tier + 1}`;
-    return `<button type="button" class="meta-tech-node${unlocked ? " unlocked" : ""}${locked ? " locked" : ""}${node.id === metaTechSelected ? " selected" : ""}" data-tech-node="${node.id}">` +
-      `<b>${node.name[lang]}</b><span>${tierLabel} · ${english ? "Depth" : "深度"} ${node.reqDepth}</span>` +
-      `<small>${unlocked ? (metaProgression.pureChallenge ? (english ? "PAUSED" : "純淨暫停") : (english ? "ACTIVE" : "已點亮")) : `${node.cost} ${english ? "shards" : "碎晶"}`}</small></button>` +
-      (index < nodes.length - 1 ? `<i class="meta-tech-link${unlocked ? " lit" : ""}" aria-hidden="true"></i>` : "");
-  }).join("");
+  const baseNode = nodes.find(n => n.prereqs.length === 0) || nodes[0];
+  const fork1 = nodes.filter(n => n.prereqs.length === 1 && n.prereqs[0] === baseNode.id);
+  const mergeNode = nodes.find(n => n.prereqs.length >= 2);
+  const coreNode = mergeNode
+    ? nodes.find(n => n.prereqs.length === 1 && n.prereqs[0] === mergeNode.id && nodes.some(c => c.prereqs.includes(n.id)))
+    : null;
+  const trunkTail = coreNode || mergeNode || baseNode;
+  const apexNodes = nodes.filter(n => n.id !== baseNode.id && !fork1.includes(n) && n !== mergeNode && n !== coreNode);
+  const baseLit = metaProgression.techNodes.includes(baseNode.id);
+  const f1LeftLit = fork1[0] ? metaProgression.techNodes.includes(fork1[0].id) : false;
+  const f1RightLit = fork1[1] ? metaProgression.techNodes.includes(fork1[1].id) : false;
+  const mergeLit = mergeNode ? metaProgression.techNodes.includes(mergeNode.id) : false;
+  const tailLit = metaProgression.techNodes.includes(trunkTail.id);
+
+  tree.innerHTML =
+    `<div class="meta-tech-trunk meta-tech-trunk-base">${renderMetaTechNodeCard(baseNode, metaTechSelected, lang, english)}</div>` +
+    renderMetaTechFork(baseLit, baseLit) +
+    `<div class="meta-tech-row-split">${fork1.map(n => renderMetaTechNodeCard(n, metaTechSelected, lang, english)).join("")}</div>` +
+    (mergeNode ? (
+      renderMetaTechMerge(f1LeftLit, f1RightLit) +
+      `<div class="meta-tech-trunk">${renderMetaTechNodeCard(mergeNode, metaTechSelected, lang, english)}</div>`
+    ) : "") +
+    (coreNode ? (
+      `<div class="meta-tech-conn" aria-hidden="true"><span class="meta-tech-v${mergeLit ? " lit" : ""}"></span></div>` +
+      `<div class="meta-tech-trunk">${renderMetaTechNodeCard(coreNode, metaTechSelected, lang, english)}</div>`
+    ) : "") +
+    (apexNodes.length ? (
+      renderMetaTechFork(tailLit, tailLit) +
+      `<div class="meta-tech-row-split">${apexNodes.map(n => renderMetaTechNodeCard(n, metaTechSelected, lang, english)).join("")}</div>`
+    ) : "");
+
   tree.querySelectorAll("[data-tech-node]").forEach(button => button.addEventListener("click", () => {
     metaTechSelected = button.dataset.techNode;
-    renderMetaTechTree();
+    renderMetaTechTree(true);
   }));
-  const node = META_TECH_NODES.find(item => item.id === metaTechSelected) || nodes[0];
+
+  const node = META_TECH_NODES.find(item => item.id === metaTechSelected && item.branch === metaTechBranch) || baseNode;
+  metaTechSelected = node.id;
   const unlocked = metaProgression.techNodes.includes(node.id);
   const prereqOk = node.prereqs.every(id => metaProgression.techNodes.includes(id));
   const depthOk = metaProgression.bestDepth >= node.reqDepth;
-  const canUnlock = !unlocked && prereqOk && depthOk && metaProgression.shards >= node.cost;
-  const prereqNames = node.prereqs.map(id => META_TECH_NODES.find(item => item.id === id)?.name[lang]).filter(Boolean);
+  const enoughShards = metaProgression.shards >= node.cost;
+  const canUnlock = !unlocked && prereqOk && depthOk && enoughShards;
+  const prereqNodes = node.prereqs.map(id => META_TECH_NODES.find(item => item.id === id)).filter(Boolean);
+  const statusBadge = unlocked
+    ? `<span class="meta-tech-badge-pill lit">${metaProgression.pureChallenge ? (english ? "PAUSED" : "純淨暫停") : (english ? "★ UNLOCKED" : "★ 已解鎖")}</span>`
+    : canUnlock
+      ? `<span class="meta-tech-badge-pill ready">${english ? "READY" : "可點亮"}</span>`
+      : `<span class="meta-tech-badge-pill locked">${english ? "LOCKED" : "鎖定中"}</span>`;
   const status = unlocked
     ? (metaProgression.pureChallenge ? (english ? "Unlocked; paused by Pure Challenge." : "已解鎖；純淨挑戰期間暫停生效。") : (english ? "Unlocked and active." : "已解鎖並生效。"))
-    : !prereqOk ? (english ? `Unlock prerequisites first: ${prereqNames.join(", ")}` : `請先解鎖前置：${prereqNames.join("、")}`)
+    : !prereqOk ? (english ? `Unlock prerequisites first: ${prereqNodes.map(r => r.name[lang]).join(", ")}` : `請先解鎖前置：${prereqNodes.map(r => r.name[lang]).join("、")}`)
       : !depthOk ? (english ? `Reach depth ${node.reqDepth} first.` : `歷練深度需達 ${node.reqDepth}。`)
-        : (english ? "Ready to unlock." : "條件達成，可以解鎖。");
-  detail.innerHTML = `<span class="meta-tech-kicker">${META_TECH_BRANCHES.find(b => b.id === node.branch).label[lang]}</span>` +
-    `<h3>${node.name[lang]}</h3><p>${node.desc[lang]}</p><b>${english ? "Effect: " : "效果："}${node.effect[lang]}</b>` +
-    `<p class="meta-tech-status">${status}</p><button type="button" id="meta-tech-unlock" ${canUnlock ? "" : "disabled"}>` +
-    `${unlocked ? (english ? "Unlocked" : "已解鎖") : `${english ? "Unlock for" : "解鎖花費"} ${node.cost} ${english ? "shards" : "碎晶"}`}</button>` +
-    `<div class="meta-tech-wallet">${english ? "Available Ember Shards" : "可用餘燼碎晶"}<strong>${metaProgression.shards}</strong></div>`;
+        : !enoughShards ? (english ? `Need ${node.cost - metaProgression.shards} more shards.` : `碎晶不足（缺 ${node.cost - metaProgression.shards}）。`)
+          : (english ? "Ready to unlock." : "條件達成，可立即點亮。");
+  const prereqHtml = prereqNodes.length
+    ? prereqNodes.map(r => {
+      const done = metaProgression.techNodes.includes(r.id);
+      return `<span class="${done ? "ok" : "wait"}">${done ? "✓" : "○"} ${r.name[lang]}</span>`;
+    }).join(" ")
+    : (english ? "None" : "無");
+
+  detail.innerHTML = `<div class="meta-tech-detail-body${slideDetail ? " meta-folder-slide" : ""}">` +
+    `<div class="meta-tech-detail-head"><span class="meta-tech-kicker">${META_TECH_BRANCHES.find(b => b.id === node.branch).label[lang]} · ${metaTechTierLabel(node)}</span>${statusBadge}</div>` +
+    `<h3>${node.name[lang]}</h3><p>${node.desc[lang]}</p>` +
+    `<div class="meta-tech-effect-box"><b>${english ? "Effect: " : "效果："}${node.effect[lang]}</b></div>` +
+    `<div class="meta-tech-specs">` +
+    `<div><span>${english ? "Depth Gate" : "歷練門檻"}</span><b>${english ? "Depth" : "深度"} ${node.reqDepth}</b></div>` +
+    `<div><span>${english ? "Prerequisites" : "前置節點"}</span><span>${prereqHtml}</span></div>` +
+    `</div>` +
+    `<p class="meta-tech-status">${status}</p>` +
+    `<button type="button" id="meta-tech-unlock" ${canUnlock ? "" : "disabled"}>` +
+    `${unlocked ? (english ? "Completed" : "已完成點亮") : `${english ? "Unlock for" : "解鎖花費"} ${node.cost} ${english ? "shards" : "碎晶"}`}</button>` +
+    `<div class="meta-tech-wallet">${english ? "Available Ember Shards" : "可用餘燼碎晶"}<strong>${metaProgression.shards}</strong></div></div>`;
+
   const unlock = document.getElementById("meta-tech-unlock");
   if (unlock && canUnlock) unlock.addEventListener("click", () => {
     metaProgression.shards -= node.cost;
     metaProgression.techNodes.push(node.id);
     saveMetaProgression();
-    renderMetaTechTree();
+    renderMetaTechTree(false);
   });
   const pure = document.getElementById("meta-tech-pure-toggle");
   if (pure) {
@@ -861,8 +982,9 @@ function metaCodexUnlocked(entry) {
     : metaProgression.totalClears >= entry.threshold;
 }
 
-function renderMetaCodexDetails(entry) {
+function renderMetaCodexDetails(entry, slide = true) {
   if (!entry) return;
+  if (slide) triggerFolderSlide(document.getElementById("meta-codex-dossier-body"));
   const english = metaIsEnglish();
   const unlocked = metaCodexUnlocked(entry);
   const depth = metaProgression.bestDepth;
@@ -885,7 +1007,7 @@ function renderMetaCodexDetails(entry) {
     : (unlocked ? entry.note : "燈燈筆記：「等你解鎖後，本燈再來吐槽！」"));
 }
 
-function renderMetaCodex() {
+function renderMetaCodex(slideDetail = true) {
   const host = document.getElementById("meta-codex-groups");
   if (!host) return;
   const stamps = META_CODEX_ENTRIES.filter(item => item.category === "stamp" && metaCodexUnlocked(item)).length;
@@ -908,9 +1030,9 @@ function renderMetaCodex() {
   }).join("");
   host.querySelectorAll("[data-meta-codex]").forEach(button => button.addEventListener("click", () => {
     metaCodexSelected = button.dataset.metaCodex;
-    renderMetaCodex();
+    renderMetaCodex(true);
   }));
-  renderMetaCodexDetails(META_CODEX_ENTRIES.find(item => item.id === metaCodexSelected) || entries[0]);
+  renderMetaCodexDetails(META_CODEX_ENTRIES.find(item => item.id === metaCodexSelected) || entries[0], slideDetail);
 }
 
 function renderMetaProgression() {
@@ -961,20 +1083,61 @@ function renderMetaProgression() {
   }
   const laneWall = document.getElementById("meta-lane-wall");
   if (laneWall) {
+    const prevAccordion = laneWall.querySelector ? laneWall.querySelector(".meta-lane-accordion") : null;
+    const wasOpen = !!(prevAccordion && (prevAccordion.open || (prevAccordion.classList && prevAccordion.classList.contains("open"))));
     const litCount = META_LANE_LOADOUTS.filter(([id]) => metaProgression.laneRecords[id].clears > 0).length;
-    laneWall.innerHTML = `<details class="meta-lane-accordion"><summary class="meta-lane-progress">${english
+    const renderGrid = () => META_LANE_LOADOUTS.map(([id, name], idx) => {
+      const record = metaProgression.laneRecords[id];
+      const lit = record.clears > 0;
+      const status = lit
+        ? (english ? `Crest · ${record.clears} wins` : "烙印 · " + record.clears + "勝")
+        : (english ? "Locked" : "待點亮");
+      const shownName = english && typeof LANG_EN !== "undefined" ? (LANG_EN.ui[name] || name) : name;
+      return `<div class="meta-lane-stamp stamp-tile${lit ? " lit" : ""}" style="--tile-idx:${idx}">` +
+        `<b>${id}</b><div class="stamp-meta"><span>${shownName}</span><small>${status}</small></div></div>`;
+    }).join("");
+    const titleCopy = english
       ? `Class crests ${litCount} / 10 · Any-depth clear unlocks a crest`
-      : `流派烙印 ${litCount} / 10 · 任意深度通關即可點亮`}</summary>` +
-      `<div class="meta-lane-grid">${META_LANE_LOADOUTS.map(([id, name]) => {
-        const record = metaProgression.laneRecords[id];
-        const lit = record.clears > 0;
-        const status = lit
-          ? (english ? `Crest · ${record.clears} wins` : "烙印 · " + record.clears + "勝")
-          : (english ? "Locked" : "待點亮");
-        const shownName = english && typeof LANG_EN !== "undefined" ? (LANG_EN.ui[name] || name) : name;
-        return `<div class="meta-lane-stamp${lit ? " lit" : ""}">` +
-          `<b>${id}</b><span>${shownName}</span><small>${status}</small></div>`;
-      }).join("")}</div></details>`;
+      : `流派烙印 ${litCount} / 10 · 任意深度通關即可點亮`;
+    laneWall.innerHTML = `<div class="meta-lane-accordion${wasOpen ? " open" : ""}">` +
+      `<button type="button" class="meta-lane-progress accordion-trigger" aria-expanded="${wasOpen}">` +
+      `<span class="acc-text">${titleCopy}</span><span class="acc-sign" aria-hidden="true">${wasOpen ? "-" : "+"}</span>` +
+      `</button>` +
+      `<div class="accordion-drawer ${wasOpen ? "expanded" : "collapsed"}">` +
+      `<div class="meta-lane-grid stamp-inner-box">${wasOpen ? renderGrid() : ""}</div>` +
+      `</div></div>`;
+    const accordion = laneWall.querySelector ? laneWall.querySelector(".meta-lane-accordion") : null;
+    const trigger = laneWall.querySelector ? laneWall.querySelector(".accordion-trigger") : null;
+    const sign = laneWall.querySelector ? laneWall.querySelector(".acc-sign") : null;
+    const drawer = laneWall.querySelector ? laneWall.querySelector(".accordion-drawer") : null;
+    const grid = laneWall.querySelector ? laneWall.querySelector(".meta-lane-grid") : null;
+    if (accordion && trigger && drawer && grid) {
+      if (wasOpen && drawer.scrollHeight) drawer.style.maxHeight = Math.max(drawer.scrollHeight + 16, 460) + "px";
+      trigger.addEventListener("click", () => {
+        const nextOpen = !accordion.classList.contains("open");
+        if (drawer._closeTimer) {
+          clearTimeout(drawer._closeTimer);
+          drawer._closeTimer = null;
+        }
+        accordion.classList.toggle("open", nextOpen);
+        trigger.setAttribute("aria-expanded", String(nextOpen));
+        if (sign) sign.textContent = nextOpen ? "-" : "+";
+        if (nextOpen) {
+          grid.innerHTML = renderGrid();
+          drawer.classList.remove("collapsed");
+          drawer.classList.add("expanded");
+          if (drawer.style) drawer.style.maxHeight = Math.max(drawer.scrollHeight || 0, 460) + "px";
+        } else {
+          drawer.classList.remove("expanded");
+          drawer.classList.add("collapsed");
+          if (drawer.style) drawer.style.maxHeight = "0px";
+          drawer._closeTimer = setTimeout(() => {
+            if (!accordion.classList.contains("open")) grid.innerHTML = "";
+            drawer._closeTimer = null;
+          }, 360);
+        }
+      });
+    }
   }
 }
 
@@ -1082,8 +1245,9 @@ function metaMarkRunEnded() {
 
 let metaDepartureInProgress = false;
 
-function playMetaDepartureTransition(depth, onComplete) {
+function playMetaDepartureTransition(depth, onComplete, onReady) {
   if (typeof __test !== "undefined" || typeof document === "undefined") {
+    if (typeof onReady === "function") onReady();
     if (typeof onComplete === "function") onComplete();
     return;
   }
@@ -1132,6 +1296,7 @@ function playMetaDepartureTransition(depth, onComplete) {
 
   requestAnimationFrame(() => {
     overlay.classList.add("is-visible");
+    if (typeof onReady === "function") setTimeout(onReady, 280);
     const started = performance.now();
     const rollDuration = 760;
     const tick = now => {
@@ -1176,7 +1341,10 @@ function confirmMetaDeparture() {
   run.metaEdicts = { ...metaProgression.selectedByGroup };
   run.rdi = computeRunRDI(run.metaEdicts);
   const prepBox = prep.querySelector(".meta-modal-box");
-  if (prepBox) prepBox.classList.add("meta-prep-box-crt-off");
+  if (prepBox) {
+    prepBox.classList.remove("is-entering", "is-leaving");
+    prepBox.classList.add("meta-prep-box-crt-off");
+  }
   setTimeout(() => {
     let sequenceComplete = false;
     let runReady = false;
@@ -1186,11 +1354,18 @@ function confirmMetaDeparture() {
       }
     };
     try {
-      closeMetaModal(prep);
+      const hidePrepNow = () => {
+        closeMetaModal(prep, true);
+        const metaTemplate = document.getElementById("deferred-meta-modals");
+        if (metaTemplate && prep) {
+          if (metaTemplate.content) metaTemplate.content.appendChild(prep);
+          else metaTemplate.appendChild(prep);
+        }
+      };
       playMetaDepartureTransition(depth, () => {
         sequenceComplete = true;
         revealFirstFloor();
-      });
+      }, hidePrepNow);
       newRun({
         choose: true,
         deferFirstFloorEntry: true,
@@ -1243,21 +1418,24 @@ function initTitleCommandTabs() {
   }
 }
 
+function initTitleEmbers() {
+  const emberLayer = document.getElementById("title-embers");
+  if (!emberLayer || emberLayer.children.length > 0) return;
+  for (let i = 0; i < 18; i++) {
+    const ember = document.createElement("span");
+    ember.className = `title-ember${i % 3 === 0 ? " cyan" : ""}`;
+    ember.style.left = `${Math.random() * 100}%`;
+    ember.style.animationDuration = `${6 + Math.random() * 6}s`;
+    ember.style.animationDelay = `${-Math.random() * 10}s`;
+    emberLayer.appendChild(ember);
+  }
+}
+
 function initMetaProgression() {
   initTitleCommandTabs();
   if (metaSaveNeedsRewrite) saveMetaProgression();
   else renderMetaProgression();
-  const emberLayer = document.getElementById("title-embers");
-  if (emberLayer) {
-    for (let i = 0; i < 18; i++) {
-      const ember = document.createElement("span");
-      ember.className = `title-ember${i % 3 === 0 ? " cyan" : ""}`;
-      ember.style.left = `${Math.random() * 100}%`;
-      ember.style.animationDuration = `${6 + Math.random() * 6}s`;
-      ember.style.animationDelay = `${-Math.random() * 10}s`;
-      emberLayer.appendChild(ember);
-    }
-  }
+  initTitleEmbers();
   const prep = document.getElementById("meta-prep-modal");
   const workshop = document.getElementById("meta-workshop-modal");
   const codex = document.getElementById("meta-codex-modal");
@@ -1279,16 +1457,16 @@ function initMetaProgression() {
     renderMetaCodex();
   });
   document.getElementById("meta-workshop-btn").addEventListener("click", () => {
-    renderMetaWorkshop(); workshop.classList.remove("hidden");
+    renderMetaWorkshop(); openMetaModal(workshop);
   });
   document.getElementById("meta-codex-btn").addEventListener("click", () => {
     renderMetaProgression();
     renderMetaCodex();
-    codex.classList.remove("hidden");
+    openMetaModal(codex);
   });
   document.getElementById("meta-tech-btn").addEventListener("click", () => {
     renderMetaTechTree();
-    tech.classList.remove("hidden");
+    openMetaModal(tech);
   });
   document.getElementById("meta-tech-pure-toggle").addEventListener("click", () =>
     setMetaPureChallenge(!metaProgression.pureChallenge));

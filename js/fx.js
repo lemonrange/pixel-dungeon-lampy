@@ -313,25 +313,37 @@ function fxMergeBurst(host) {
   document.body.appendChild(b);
 })();
 
-// 滑鼠移動：更新 #tipbox 內容與位置（游標貼近頂部時自動翻到下方）
+// 滑鼠移動：rAF 節流更新 #tipbox 內容與 transform 位移（不改 left/top，避免高頻重排重繪）
 if (typeof document !== "undefined" && document.addEventListener) {
   let tipTarget = null;
-  document.addEventListener("mousemove", (e) => {
+  let pendingTip = null;
+  let tipRaf = 0;
+  const flushTip = () => {
+    tipRaf = 0;
+    const req = pendingTip;
+    pendingTip = null;
+    if (!req) return;
     const box = document.getElementById("tipbox");
     if (!box) return;
-    const t = e.target && e.target.closest ? e.target.closest("[data-desc]") : null;
+    const t = req.target && req.target.closest ? req.target.closest("[data-desc]") : null;
     if (t !== tipTarget) {
       tipTarget = t;
       box.textContent = t ? (t.getAttribute("data-desc") || "") : "";
       box.style.opacity = t ? "1" : "0";
     }
     if (t) {
-      const below = e.clientY < 140;   // 游標貼近視窗頂部 → 顯示在下方
-      box.style.left = e.clientX + "px";
-      box.style.top = below ? (e.clientY + 18) + "px" : e.clientY + "px";
-      box.style.transform = below ? "translate(-50%, 0)" : "translate(-50%, calc(-100% - 14px))";
+      const below = req.y < 140;   // 游標貼近視窗頂部 → 顯示在下方
+      const ty = below ? (req.y + 18) : req.y;
+      box.style.transform = below
+        ? `translate3d(${req.x}px, ${ty}px, 0) translate(-50%, 0)`
+        : `translate3d(${req.x}px, ${ty}px, 0) translate(-50%, calc(-100% - 14px))`;
     }
-  });
+  };
+  document.addEventListener("mousemove", (e) => {
+    pendingTip = { target: e.target, x: e.clientX, y: e.clientY };
+    if (typeof requestAnimationFrame !== "function") { flushTip(); return; }
+    if (!tipRaf) tipRaf = requestAnimationFrame(flushTip);
+  }, { passive: true });
 }
 
 // 勝利彩帶：獎勵畫面從天而降的像素方塊

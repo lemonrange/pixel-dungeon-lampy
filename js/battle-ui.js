@@ -317,7 +317,7 @@ function buildBoardCell(r, c, effByCell, displayMode) {
   // 冰霜法師：凍結格不能放卡
   if (!card && battle.frozenCells && battle.frozenCells.has(r + "," + c)) {
     cell.classList.add("frozen");
-    cell.textContent = "❄";
+    cell.innerHTML = pxSvg("ui_ice_crystal");
     cell.setAttribute("data-desc", "被冰霜法師凍結：本回合不能放卡");
   }
   // v1.5.0/5.1 敵方棋子（AI 3 平行層）：board 格為 null 但 enemyAt(r,c) 有棋 → 渲染敵方棋子。
@@ -407,6 +407,13 @@ function buildBoardCell(r, c, effByCell, displayMode) {
             mechAffectsEnemy(card, r, c)) {
           cell.classList.add("aura-danger");
         }
+      }
+      // 升級／融合後的星數：棋盤格右上角也要顯示（手牌用 cardHtml 已有）
+      if (card.level > 0 && card.type !== "curse") {
+        const lvEl = document.createElement("span");
+        lvEl.className = "lvl";
+        lvEl.textContent = "★" + card.level;
+        cell.appendChild(lvEl);
       }
     } else {
       cell.classList.add("multi-body");
@@ -653,7 +660,7 @@ function showFieldFusePreview(card, r, c, x, y) {
   panel.className = "merge-preview field-fuse-preview";
   const title = document.createElement("p");
   title.className = "mp-title";
-  title.textContent = "⚗️ 戰地熔合預覽（確認攻擊時自動合成）";
+  title.innerHTML = `${pxInlineIcon("ui_alembic")} 戰地熔合預覽（確認攻擊時自動合成）`;
   panel.appendChild(title);
   const row = document.createElement("div");
   row.className = "mp-row";
@@ -860,7 +867,7 @@ function paintPreBattleZones() {
   const roundTrue = (tp && tp.total) || 0;
   const cut = roundTrue > 0 ? Math.min(curHp, roundTrue) : 0;
   if (bar && bar.classList) {
-    if (!roundTrue) {
+    if (!roundTrue || curHp <= 0) {
       bar.classList.add("hidden");
       bar.classList.remove("is-full");
     } else {
@@ -877,7 +884,7 @@ function paintPreBattleZones() {
   }
   const tag = document.getElementById("monster-hp-true-tag");
   if (tag && tag.classList) {
-    if (!roundTrue) {
+    if (!roundTrue || curHp <= 0) {
       tag.classList.add("hidden");
       tag.innerHTML = "";
     } else {
@@ -1145,7 +1152,7 @@ function fitHandRow(row) {
   if (!row || !row.style || !row.style.setProperty) return;
   const count = row.children ? row.children.length : 0;
   if (!count) return;
-  const MAXW = 716;   // 手牌框內寬上限（1000px 版面 − 側欄與 padding 後的安全值）
+  const MAXW = 472;   // 置中手牌框內寬上限（與右側 248px 動作欄保持安全間距）
   const w = Math.max(44, Math.min(60, Math.floor((MAXW - 4 * (count - 1)) / count)));
   row.style.setProperty("--cw", w + "px");
   if (row.classList) row.classList.toggle("crowded", w < 60);
@@ -1409,7 +1416,7 @@ function highlightFuseHint(entry) {
   if (el.appendChild) {
     const pin = document.createElement("span");
     pin.className = "fuse-land-pin";
-    pin.textContent = "📍";
+    pin.innerHTML = pxInlineIcon("ui_fuse_pin");
     el.appendChild(pin);
     fuseHintPinEls.push(pin);
   }
@@ -1439,8 +1446,8 @@ function renderFusionHints() {
     const fusionPlus = typeof I18N !== "undefined" && I18N && I18N.active() ? "+" : "＋";
     const landingHtml = entry.auto
       ? (entry.landing
-        ? `<span class="fh-land">📍 第${entry.landing.r + 1}列第${entry.landing.c + 1}行</span>`
-        : `<span class="fh-land">📍 放不下→手牌</span>`)
+        ? `<span class="fh-land">${pxInlineIcon("ui_fuse_pin")} 第${entry.landing.r + 1}列第${entry.landing.c + 1}行</span>`
+        : `<span class="fh-land">${pxInlineIcon("ui_fuse_pin")} 放不下→手牌</span>`)
       : "";
     row.innerHTML =
       fuseHintChipHtml(entry.a) +
@@ -1451,7 +1458,7 @@ function renderFusionHints() {
       landingHtml +
       fuseHintCostHtml(entry.cost) +
       (entry.affordable === false ? `<span class="fh-lack">${fuseHintLackText(entry.cost)}</span>` : "") +
-      (fromHand ? `<span class="fh-hand-tag">✋ 手牌</span>` : "");
+      (fromHand ? `<span class="fh-hand-tag">${pxInlineIcon("ui_hand_plus")} 手牌</span>` : "");
     row.addEventListener("mouseenter", () => highlightFuseHint(entry));
     row.addEventListener("mouseleave", clearFuseHintGlow);
     row.addEventListener("click", () => {
@@ -1562,7 +1569,7 @@ function addExposeMark() {
     removeExposeMark();
     const mark = document.createElement("span");
     mark.className = "expose-mark";
-    mark.textContent = "🔻";
+    mark.innerHTML = pxInlineIcon("ui_vuln_down");
     av.appendChild(mark);
   }
   const wrap = document.getElementById("monster-hp-wrap");
@@ -1593,16 +1600,14 @@ function getMonsterDeathHud() {
   return hud?.classList && hud.style && typeof hud.addEventListener === "function" ? hud : null;
 }
 
-function prepareMonsterDeathHud(hud, percent) {
+function prepareMonsterDeathHud(hud) {
   monsterHudDeath = { hud, finish: null, playing: null };
-  hud.style.setProperty("--hud-death-from", Math.max(0, Math.min(100, percent)) + "%");
-  hud.classList.add("hud-death-prepared");
 }
 
 function rememberLethalMonsterHud(hpBefore) {
   if (monsterHudDeath || !(hpBefore > 0 && battle.monsterHp <= 0) || feedbackMotionOff()) return;
   const hud = getMonsterDeathHud();
-  if (hud) prepareMonsterDeathHud(hud, 100 * hpBefore / Math.max(1, battle.monsterMaxHp || 0));
+  if (hud) prepareMonsterDeathHud(hud);
 }
 
 function clearMonsterDeathMarks() {
@@ -1613,6 +1618,8 @@ function clearMonsterDeathMarks() {
     effect.hud.style.removeProperty("--hud-death-from");
     effect.finish?.();
   }
+  const mWrap = document.getElementById("monster-hp-wrap");
+  mWrap?.classList?.toggle("is-zero", battle.monsterHp <= 0);
   const avatar = document.getElementById("monster-avatar");
   avatar?.classList?.remove("monster-death");
   const scene = document.getElementById("stage-scene");

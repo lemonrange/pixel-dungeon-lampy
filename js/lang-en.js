@@ -480,8 +480,11 @@ const LANG_EN = {
     "中文": "中文",
     "English": "English",
     "繁體中文（預設）": "Traditional Chinese (default)",
-    "切換後自動重新載入": "Reloads automatically after switching",
+    "切換後立即套用，不需重新載入": "Applies immediately without reloading",
     "字體大小": "Font Size",
+    "數字字體": "Numeral Font",
+    "原本字體": "Original",
+    "王墓碑刻": "Lamp Carved",
     "傷害呈現": "Damage Display",
     "結算方式": "Resolution Mode",
     "小": "Small",
@@ -493,6 +496,10 @@ const LANG_EN = {
       "Up to 2× when the window is large enough — UI and text grow together",
     "視窗夠大時放大上限提高到 2.4 倍，眼睛最輕鬆":
       "Up to 2.4× when the window is large enough — easiest on the eyes",
+    "沿用原本的 DotGothic16／Press Start 2P 數字（預設）":
+      "Keep the original DotGothic16 / Press Start 2P numerals (default)",
+    "石刻襯線數字：只換 0–9 與 + − × / % . , :，中英文不變":
+      "Carved serif numerals: changes only 0–9 and + − × / % . , :; Chinese and English remain unchanged",
     "大字＋劃線原值": "Big + Strikethrough",
     "5 → 10 箭頭": "5 → 10 Arrows",
     "只顯示數字": "Numbers Only",
@@ -731,7 +738,7 @@ const LANG_EN = {
     [/^⬆️ 升級一張卡：從牌組挑一張升級（數字卡上下限 \+2，機制卡效果變強）$/, "⬆️ Upgrade a card: choose one from your deck (dice range +2; Sigil effect improved)"],
     [/^🌟 ★\+2 直升：從牌組挑一張卡直接升 2 級（數字卡上下限 \+4，機制卡效果連升兩級）——不限次數，錢多就買$/, "🌟 ★+2 upgrade: choose a card from your deck to gain 2 levels (dice range +4; Sigil effect improves twice) — unlimited purchases"],
     [/^🗑️ 刪除一張卡：從牌組永久移除一張卡（牌組至少保留 (\d+) 張）$/, "🗑️ Remove a card: permanently remove one from your deck (keep at least $1 cards)"],
-    [/^🔗 熔合兩張卡：同卡升 ★\+1；同類型不同卡依配方合成進階卡（無配方時取較強的一張升 ★1）；跨類型奇蹟配方需金幣或行動值$/, "🔗 Merge two cards: matching cards gain ★1; different cards of the same type fuse by recipe (without a recipe, the stronger gains ★1); cross-type miracle recipes cost gold or AP"],
+    [/^🔗 熔合兩張卡：適用新星等規則（含 0 星為星等相加 \+1；皆非 0 星直接相加），適用同名升級／配方合成／同類通用融合；跨類型奇蹟配方需金幣或行動值$/, "🔗 Merge two cards: star sum applies to same-card upgrade, recipes, and generic merges (a+b+1 if either is ★0, else a+b); cross-type miracle recipes cost gold or AP"],
     [/^💊 回復 (\d+) 行動值：立即補充（行動值無上限，可直接超過滿格刻度）$/, "💊 Restore $1 AP immediately (AP is uncapped and can exceed the gauge)"],
     [/^確定重新進貨（🪙\s*(\d+)）？未售出的商品會全部換掉。$/, "Restock for $1 gold? All unsold items will be replaced."],
     [/^🔥 營火休整：行動值已滿，最大行動值 \+5（(\d+) → (\d+)）$/, "🔥 Camp Rest: AP is full; max AP +5 ($1 → $2)"],

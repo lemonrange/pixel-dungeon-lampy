@@ -77,6 +77,13 @@
 - 持久化：`setOption("fontScale", …)` → `saveOptions()` 寫 `localStorage["pixel-dungeon-options"]`；
   開機 `main.js` 呼叫 `loadOptions()` → `applyFontScale()` 立刻把屬性補回 `<html>`，
   所以重新整理或切換戰鬥／商店都不會重置。
+- 數字字體（`data-numeral`）：`:root` 預設 `classic` 堆疊與原本完全相同；
+  `html[data-numeral="carved"]` 將 Lamp Carved 放在原字體前，`@font-face` 的
+  `unicode-range: U+0025, U+002B-003A, U+00D7, U+2212` 只涵蓋 0–9 與 `+ − × / % . , :`，
+  不含 CJK，因此中文、英文仍由原本字體呈現。`setOption("numeral", …)` 只切 CSS 屬性，
+  不重繪戰鬥；預設為 `classic`，未含新欄位的舊存檔也沿用預設。
+- 刻意不切換的終端機裝飾讀數：`.cell.aura-danger::after`、`.core-boss-warning span`、
+  `.tx-crt-label`、`.abyss-memory-seal`、`.abyss-terminal-box` 維持各自的 `monospace`。
 
 ## 六、大字模式（lg = 1.16）實測結果
 
