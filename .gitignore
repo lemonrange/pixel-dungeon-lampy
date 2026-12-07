@@ -18,3 +18,6 @@ Thumbs.db
 desktop.ini
 .DS_Store
 *.log
+logs/
+timer/current-task.json
+tools/node-v22.23.5-win-x64-root-copy/
