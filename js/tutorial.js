@@ -441,22 +441,18 @@ function finishTutorial() {
   }
   battle.active = false;
   battle.gameOver = false;
+  if (typeof clearBattleFx === "function") clearBattleFx();
   updateHud();
-  // v1.8.x：教學結束（完成或跳過）→ 先彈開局起手三選一，確認後才進地圖；
-  //   測試沙盒或缺少彈窗節點時維持原本直接回地圖（既有斷言不變）。
-  const loadoutModal = (typeof document !== "undefined" && document) ? document.getElementById("loadout-popup") : null;
-  if (typeof __test === "undefined" && loadoutModal && typeof showLoadoutChoice === "function") {
-    showLoadoutChoice(function (id) {
-      applyStarterLoadout(id);
-      renderMap();
-      showScreen("map");
-      scheduleMapIntro();   // v1.7.4：8 種地圖圖示延後到這裡才介紹（只播一次）
-    });
-    return;
+  if (typeof renderMetaProgression === "function") renderMetaProgression();
+  if (typeof metaLampLine === "function") {
+    const quotes = [
+      "教學完成！點「開始冒險」選擇標準模式或深淵戒律，再正式出征。",
+      "歡迎回來！燈燈已準備好，去選擇你的下一場挑戰吧。",
+    ];
+    metaLampLine(quotes[Math.floor(Math.random() * quotes.length)]);
   }
-  renderMap();
-  showScreen("map");
-  scheduleMapIntro();   // v1.7.4：8 種地圖圖示延後到這裡才介紹（只播一次）
+  if (typeof cleanupReturnToTitle === "function") cleanupReturnToTitle();
+  showScreen("title");
 }
 
 /* ============================================================

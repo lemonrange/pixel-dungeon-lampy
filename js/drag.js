@@ -25,8 +25,7 @@ function setupPointerDrag(el, src, card, clickAction) {
       startX: e.clientX, startY: e.clientY,
       active: false, ghost: null, card, clickAction,
       overCell: null, overHand: false,
-      overKey: "",          // 上一幀懸停的格子／手牌簽章（同格不重算）
-      hoverIdx: -1
+      overHandEl: null, hoverIdx: -1, hoverBoard: null, hoverPhase: null
     };
   });
 }
@@ -157,31 +156,32 @@ function handleDragMove(e) {
   }
   moveDragGhost(e.clientX, e.clientY);
   const under = document.elementFromPoint(e.clientX, e.clientY);
-  const cell = under && under.closest ? under.closest(".cell") : null;
+  const candidate = under && under.closest ? under.closest(".cell") : null;
+  const idx = candidate ? boardCellIndexOf(document.getElementById("board"), candidate) : -1;
+  const cell = idx >= 0 && idx < CONFIG.gridSize * CONFIG.gridSize ? candidate : null;
   const hand = !cell && under && under.closest ? under.closest("#hand") : null;
-  // 同一格／同一區塊內移動：只更新鬼影，預覽與 class 一律不重算（省掉每幀 DOM 查詢）
-  const key = cell ? ("cell:" + boardCellIndexOf(document.getElementById("board"), cell))
-    : (hand ? "hand" : "");
-  if (key && key === drag.overKey) return;
-  drag.overKey = key;
+  const hoverIdx = cell ? idx : -1;
+  const board = cell ? battle.board : null;
+  const phase = cell ? battle.phase : null;
+  // 同一 DOM 目標（含盤外）不重建預覽；重繪後同索引的新格子仍須更新。
+  if (cell === drag.overCell && hand === drag.overHandEl && hoverIdx === drag.hoverIdx &&
+      board === drag.hoverBoard && phase === drag.hoverPhase) return;
   drag.overCell = cell;
   drag.overHand = !!hand;
+  drag.overHandEl = hand;
+  drag.hoverIdx = hoverIdx;
+  drag.hoverBoard = board;
+  drag.hoverPhase = phase;
   clearDragHighlights();
-  hideFieldFusePreview();   // 離開格子／懸在非格子上：先收，進到格子上方再重算
-  hideEnemyAuraPreview();   // v1.5.1 敵方光環警告預覽：同步收
+  hideFieldFusePreview();
+  hideEnemyAuraPreview();
   if (cell) {
     markDragClass(cell, "drag-over");
     if (drag.from === "hand" && drag.card) {
-      const boardEl = document.getElementById("board");
-      const idx = boardCellIndexOf(boardEl, cell);
-      if (idx >= 0) {
-        const rr = Math.floor(idx / CONFIG.gridSize), cc = idx % CONFIG.gridSize;
-        previewPlacement(drag.card, rr, cc);
-        // v1.4.5 戰地熔合放置預覽：這格放下去會自動合成 → 游標旁浮出「A＋B→產物」
-        showFieldFusePreview(drag.card, rr, cc, e.clientX, e.clientY);
-        // v1.5.1 敵方光環警告預覽：機制卡光環範圍涵蓋敵方棋子 → 該格紅框脈動＋數值預演
-        showEnemyAuraPreview(drag.card, rr, cc);
-      }
+      const rr = Math.floor(idx / CONFIG.gridSize), cc = idx % CONFIG.gridSize;
+      previewPlacement(drag.card, rr, cc);
+      showFieldFusePreview(drag.card, rr, cc, e.clientX, e.clientY);
+      showEnemyAuraPreview(drag.card, rr, cc);
     }
     return;
   }
@@ -199,16 +199,21 @@ document.addEventListener("pointerup", (e) => {
   const d = drag;
   drag = null;
   if (d.active) {
-    let cell = d.overCell;
-    let hand = d.overHand ? document.getElementById("hand") : null;
-    if (!cell && !hand) {
-      const under = document.elementFromPoint(e.clientX, e.clientY);
-      cell = under && under.closest ? under.closest(".cell") : null;
-      hand = under && under.closest ? under.closest("#hand") : null;
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    let cell = under && under.closest ? under.closest(".cell") : null;
+    let hand = !cell && under && under.closest ? under.closest("#hand") : null;
+    // 僅在座標落於棋盤內格子縫隙時才降級使用上一幀快取 d.overCell
+    if (!cell && !hand && under && under.closest && under.closest("#board")) {
+      cell = d.overCell;
     }
     if (cell) {
       const idx = boardCellIndexOf(document.getElementById("board"), cell);
-      onDropCell(Math.floor(idx / CONFIG.gridSize), idx % CONFIG.gridSize, d);
+      const total = CONFIG.gridSize * CONFIG.gridSize;
+      if (idx >= 0 && idx < total) {
+        onDropCell(Math.floor(idx / CONFIG.gridSize), idx % CONFIG.gridSize, d);
+      } else {
+        log("拖曳落點無效，卡牌已放回原位。");
+      }
     } else if (hand) {
       onDropHand(d);
     } else {

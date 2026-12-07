@@ -27,6 +27,9 @@ const CONFIG = {
   // 無盡模式難度成長（每輪 Boss 後 +1 輪）
   // 血量成長（見 screens.js scaledMonsterConfig）：小怪每輪 ×1.5~3 隨機；
   // Boss 改「溫和指數」×1.6/輪（v1.3.3——原 ×3~5 隨機讓第 2 輪 450~750 直接撞牆）
+  standardClearCycle: 5,      // 標準通關終點：擊敗第 5 層（第 5 輪）最終首領
+  standardClearShardsBase: 40,// 標準通關基礎餘燼碎晶
+  endlessLayerBonusShards: 20,// 無盡模式（第 6 層＋）每推進 1 層額外追加碎晶
   endlessDiceGrowth: 1,       // 每輪怪物骰子上限 +1
   endlessCardGrowth: 2,       // 每幾輪怪物多擺 1 張卡
   endlessGoldGrowth: 0.08,    // 每輪金幣掉落 +8%（經濟降溫：回收站接手後期消耗）

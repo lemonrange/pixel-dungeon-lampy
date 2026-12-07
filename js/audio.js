@@ -96,19 +96,21 @@ const sfx = {
   // rate：播放速率倍率（>1 升調、<1 降調）。齊射連鎖時每顆落地音調遞升，連鎖越高音越尖
   play(key, rate) {
     if (this.muted) return;
-    // 同一個音效 30ms 內不重複，避免多段命中時爆音
-    const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
-    if (this._last[key] && now - this._last[key] < 30) return;
-    this._last[key] = now;
-
     const r = (typeof rate === "number" && isFinite(rate) && rate > 0) ? rate : 1;
+    // 依鍵與音高倍率分開節流（24ms），防止同幀爆音同時避免高頻連擊升調被吞音
+    const throttleKey = r !== 1 ? `${key}:${r.toFixed(2)}` : key;
+    const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    if (this._last[throttleKey] && now - this._last[throttleKey] < 24) return;
+    this._last[throttleKey] = now;
+
     if (SFX_FILES[key]) {
       try {
         const a = this._getAudio(key);
         a.volume = 0.6;
         if (a.playbackRate != null) a.playbackRate = Math.min(2.5, Math.max(0.5, r));
         a.currentTime = 0;   // 重播池元素時倒帶
-        a.play();
+        const p = a.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
       } catch (e) { /* 忽略播放失敗 */ }
       return;
     }
@@ -142,6 +144,76 @@ const sfx = {
     osc.stop(start + dur + 0.02);
   },
 
+  /**
+   * 深淵戒律升降級音效：升階時播半音階三連音＋低頻鼓點，降級／清空時播柔和下行解決和弦。
+   */
+  playEscalation(depth, isHigher, tierChanged) {
+    if (this.muted) return;
+    this.unlock();
+    const ctx = this.ctx;
+    if (!ctx || typeof ctx.createOscillator !== "function") return;
+    try {
+      const now = ctx.currentTime;
+      const playStep = (freq, type, start, dur, vol, slideTo) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, start);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, start + dur);
+        gain.gain.setValueAtTime(vol, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+        osc.connect(gain);
+        gain.connect(this.master || ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur);
+      };
+      if (isHigher && depth > 0) {
+        const baseFreq = 250 + depth * 18;
+        playStep(baseFreq, "sawtooth", now, 0.08, 0.065);
+        playStep(baseFreq * 1.19, "square", now + 0.055, 0.09, 0.07);
+        playStep(baseFreq * 1.414, "sawtooth", now + 0.11, 0.16, 0.085);
+        playStep(depth >= 25 ? 68 : 94, "triangle", now, 0.24, 0.12, 42);
+        if (tierChanged) {
+          playStep(baseFreq * 1.68, "sawtooth", now + 0.17, 0.09, 0.085);
+          playStep(baseFreq * 2.0, "square", now + 0.24, 0.2, 0.095);
+        }
+      } else {
+        const playSoothing = (freq, start, dur, vol) => {
+          const osc = ctx.createOscillator();
+          const sub = ctx.createOscillator();
+          const filter = typeof ctx.createBiquadFilter === "function" ? ctx.createBiquadFilter() : null;
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, start);
+          sub.type = "sine";
+          sub.frequency.setValueAtTime(freq * 0.5, start);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(vol, start + 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+          if (filter) {
+            filter.type = "lowpass";
+            filter.frequency.setValueAtTime(520, start);
+            osc.connect(filter);
+            sub.connect(filter);
+            filter.connect(gain);
+          } else {
+            osc.connect(gain);
+            sub.connect(gain);
+          }
+          gain.connect(this.master || ctx.destination);
+          osc.start(start);
+          sub.start(start);
+          osc.stop(start + dur + 0.03);
+          sub.stop(start + dur + 0.03);
+        };
+        playSoothing(349.23, now, 0.42, 0.11);
+        playSoothing(329.63, now + 0.11, 0.46, 0.11);
+        playSoothing(261.63, now + 0.22, 0.56, 0.13);
+        playSoothing(196.00, now + 0.32, 0.68, 0.12);
+      }
+    } catch (e) { /* 忽略音訊合成失敗 */ }
+  },
+
   toggle() {
     this.muted = !this.muted;
     try {
@@ -159,8 +231,11 @@ const sfx = {
   renderButton() {
     const btn = (typeof document !== "undefined") ? document.getElementById("sfx-btn") : null;
     if (!btn) return;
-    btn.textContent = this.muted ? "🔇" : "🔊";
-    btn.setAttribute("title", this.muted ? "音效：關（點擊開啟）" : "音效：開（點擊靜音）");
+    const label = this.muted ? "音效：關（點擊開啟）" : "音效：開（點擊靜音）";
+    btn.innerHTML = pxInlineIcon(this.muted ? "speaker_mute" : "speaker");
+    btn.setAttribute("title", label);
+    btn.setAttribute("aria-label", label);
+    btn.setAttribute("aria-pressed", String(this.muted));
     if (btn.classList && btn.classList.toggle) btn.classList.toggle("muted", this.muted);
   },
 };

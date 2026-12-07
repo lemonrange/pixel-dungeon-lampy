@@ -30,14 +30,14 @@ function cardName(card) {
 function cardDesc(card) {
   const lv = card.level ? `（★${card.level}）` : "";
   if (card.type === "curse") {
-    return "☠ 詛咒卡：放上棋盤不會造成傷害，只會佔用格子；回合結束後進棄牌堆";
+    return "詛咒卡：放上棋盤不會造成傷害，只會佔用格子；回合結束後進棄牌堆";
   }
   if (card.type === "number") {
     const t = cardTrait(card);
     // 防禦：漏帶 min/max 的卡（如怪物場上的數字卡）以當前擲出值顯示
     const lo = card.min ?? card.value ?? "?";
     const hi = card.max ?? card.value ?? "?";
-    const head = `🎲 ${t ? t.name : "骰子"} ${lo}~${hi}${lv}：本回合數值 ${card.value ?? "-"}`;
+    const head = `${t ? t.name : "骰子"} ${lo}~${hi}${lv}：本回合數值 ${card.value ?? "-"}`;
     return t ? `${head} ／ ${t.desc}` : head;
   }
   if (card.type === "mech") {

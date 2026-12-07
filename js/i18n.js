@@ -193,12 +193,42 @@ const I18N = {
     if (typeof document !== "undefined" && document.body) this.apply(document.body);
   },
 
+  bindLanguageToggles() {
+    if (typeof document === "undefined") return;
+    document.querySelectorAll("[data-language-toggle]").forEach((button) => {
+      if (button.dataset.languageToggleBound) return;
+      button.dataset.languageToggleBound = "true";
+      button.addEventListener("click", () => this.setLang(this.lang === "en" ? "zh" : "en"));
+    });
+    this.updateLanguageToggles();
+  },
+
+  updateLanguageToggles() {
+    if (typeof document === "undefined") return;
+    const english = this.lang === "en";
+    document.querySelectorAll("[data-language-toggle]").forEach((button) => {
+      const label = english ? "繁中" : "EN";
+      const ariaLabel = english ? "Switch to Traditional Chinese" : "切換為英文";
+      button.__zh = label;
+      button.textContent = label;
+      if (!button.__zhAttr) button.__zhAttr = {};
+      button.__zhAttr["aria-label"] = ariaLabel;
+      button.__zhAttr.title = ariaLabel;
+      button.setAttribute("aria-label", ariaLabel);
+      button.setAttribute("title", ariaLabel);
+    });
+  },
+
   /* ---------- 啟動 ---------- */
   init() {
     if (!this.dict) return;
+    this.bindLanguageToggles();
     if (this.lang !== "en") return;
+    if (typeof document !== "undefined" && document.title) document.title = this.t(document.title);
     this.localizeData(true);
     if (typeof document !== "undefined" && document.body) this.apply(document.body);
+    if (typeof renderMetaProgression === "function") renderMetaProgression();
+    this.updateLanguageToggles();
     this.observe();
   },
 };

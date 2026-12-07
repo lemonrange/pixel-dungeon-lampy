@@ -14,10 +14,14 @@ function diceHintParts(card) {
   return { famClass, iconHtml };
 }
 
-// 蓄力骰的蓄能進度角標（⚡N/2）；已過載時不顯示（改由 primed 紅光＋💥角標表示）
+// 蓄力骰的面值和蓄能用相同像素風格；過載保留獨立紅光與角標。
+function numberFaceHtml(card) {
+  const face = numberFace(card);
+  return face === "🪞" ? pxInlineIcon("mirror") : face;
+}
 function chargeTagHtml(card) {
   if (card.type !== "number" || card.dice !== "charge" || card.primed) return "";
-  return `<span class="charge-tag">⚡${Math.min(2, card.chargeRounds || 0)}/2</span>`;
+  return `<span class="charge-tag">${pxInlineIcon("bolt")}${Math.min(2, card.chargeRounds || 0)}/2</span>`;
 }
 
 /* ============================================================
@@ -76,17 +80,17 @@ function mechBadgeText(card) {
 
 function mechBadgeHtml(card) {
   const t = mechBadgeText(card);
-  return t ? `<span class="mech-badge">${t}</span>` : "";
+  return t ? `<span class="mech-badge">${t.startsWith("盾") ? pxInlineIcon("block") : ""}${t}</span>` : "";
 }
 
 function cardHtml(card) {
   const lv = card.level ? `<span class="lvl">★${card.level}</span>` : "";
   if (card.type === "number") {
     const hint = diceHintParts(card);
-    return `<div class="card number big${hint.famClass}">${numberFace(card)}${lv}${hint.iconHtml}${chargeTagHtml(card)}</div>`;
+    return `<div class="card number big${hint.famClass}">${numberFaceHtml(card)}${lv}${hint.iconHtml}${chargeTagHtml(card)}</div>`;
   }
   if (card.type === "curse") {
-    return `<div class="card curse big">☠${lv}</div>`;
+    return `<div class="card curse big">${pxInlineIcon("curse")}${lv}</div>`;
   }
   if (card.type === "mech") {
     const m = MECHANISMS[card.mech];
@@ -99,6 +103,7 @@ function cardHtml(card) {
 
 // 怪物名稱與頭像（種類由 MONSTER_TYPES 決定；雙特性時名稱追加第二特性出處）
 function renderMonsterInfo() {
+  if (battle.monsterHp > 0 && monsterHudDeath) clearMonsterDeathMarks();
   const def = MONSTER_TYPES[battle.monsterType];
   if (!def) return;
   // 雙特性顯示：附加特性來自哪隻怪物，就借用它的名字標記（例：史萊姆 × 冰霜）
@@ -392,7 +397,7 @@ function buildBoardCell(r, c, effByCell, displayMode) {
           if (cellHint.iconHtml) cell.innerHTML = cellHint.iconHtml + shown;
           else cell.textContent = shown;
         }
-      } else if (card.type === "curse") { cell.classList.add("curse-cell"); cell.textContent = "☠"; }
+      } else if (card.type === "curse") { cell.classList.add("curse-cell"); cell.innerHTML = pxInlineIcon("curse"); }
       else {
         cell.innerHTML = (card.type === "mech"
           ? pxSvg(MECHANISMS[card.mech].icon) + mechBadgeHtml(card)
@@ -517,7 +522,7 @@ function showEnemyAuraPreview(card, r, c, opts) {
  *      在怪物血條與棋盤上緣之間留出舞台高度，敵棋依原欄位（col 0..4）
  *      「跳出」並排站在棋盤正後方舞台線（盤內原格留虛線佔位）。
  *      v1.5.3：手牌區與操作提示列維持原位置可見（不再 display:none），
- *      所以右下角「✋ 拿起棋盤」與「確認攻擊」兩態座標完全相同；
+ *      所以右下角「拿起棋盤」與「確認攻擊」兩態座標完全相同；
  *      操作鎖定交給 .is-resolving（真的按下確認攻擊、播結算動畫時才鎖）。
  *      DAMAGE 總傷害框已搬到右側欄聖物卡下方，只在結算演出期間（.is-resolving）出現。
  *   純 UI 狀態（#battle-view.is-gauntlet），不碰任何傷害計算；
@@ -537,7 +542,7 @@ function setBoardLift(lifted) {
   else { v.classList.add("is-gauntlet"); v.classList.add("board-down"); }
   const btn = document.getElementById("lift-btn");
   if (btn) {
-    btn.textContent = lifted ? "👁️ 放下棋盤" : "✋ 拿起棋盤";
+    btn.textContent = lifted ? "放下棋盤" : "拿起棋盤";
     // 視角切換鈕是 toggle：讓讀屏與樣式知道目前是不是「放下」狀態
     if (typeof btn.setAttribute === "function") {
       btn.setAttribute("aria-pressed", lifted ? "false" : "true");
@@ -973,9 +978,9 @@ function renderBattle(opts) {
     const lv = card.level ? `<span class="lvl">★${card.level}</span>` : "";
     if (card.type === "number") {
       const hint = diceHintParts(card);
-      div.innerHTML = `<div class="card number ${i === battle.selectedHandIndex ? "selected" : ""} ${card.primed ? "primed" : ""}${hint.famClass}" data-desc="${cardDesc(card)}${card.primed ? " ／ 💥 過載：打出或自動引爆時 ×3" : ""}">${numberFace(card)}${lv}${hint.iconHtml}${chargeTagHtml(card)}${card.primed ? `<span class="primed-tag">💥</span>` : ""}</div>`;
+      div.innerHTML = `<div class="card number ${i === battle.selectedHandIndex ? "selected" : ""} ${card.primed ? "primed" : ""}${hint.famClass}" data-desc="${cardDesc(card)}${card.primed ? " ／ 過載：打出或自動引爆時 ×3" : ""}">${numberFaceHtml(card)}${lv}${hint.iconHtml}${chargeTagHtml(card)}${card.primed ? `<span class="primed-tag">${pxInlineIcon("bolt")}</span>` : ""}</div>`;
     } else if (card.type === "curse") {
-      div.innerHTML = `<div class="card curse ${i === battle.selectedHandIndex ? "selected" : ""}" data-desc="${cardDesc(card)}">☠${lv}</div>`;
+      div.innerHTML = `<div class="card curse ${i === battle.selectedHandIndex ? "selected" : ""}" data-desc="${cardDesc(card)}">${pxInlineIcon("curse")}${lv}</div>`;
     } else if (card.type === "mech") {
       const m = MECHANISMS[card.mech];
       div.innerHTML = `<div class="card mech ${card.mech && GREEN_MECHS && GREEN_MECHS.includes(card.mech) ? "green" : ""} ${i === battle.selectedHandIndex ? "selected" : ""}" data-desc="${cardDesc(card)}">${pxSvg(m.icon)}${lv}${mechBadgeHtml(card)}<div class="card-name">${m.name}</div></div>`;
@@ -1024,6 +1029,7 @@ function renderBattleSide() {
   const relicEl = document.getElementById("side-relic-body");
   if (!relicEl) return;
   const T = (s) => (typeof I18N !== "undefined" && I18N ? I18N.t(s) : s);
+  const colon = typeof I18N !== "undefined" && I18N && I18N.active() ? ": " : "：";
   const rows = [];
   const board = (battle.board || []).flat().filter(Boolean);
   const numberCards = board.filter(c => c.type === "number").length;
@@ -1102,10 +1108,10 @@ function renderBattleSide() {
     const r = (typeof RELICS !== "undefined") ? (RELICS[id] || (typeof STARTER_RELICS !== "undefined" ? STARTER_RELICS[id] : null)) : null;
     if (r) {
       const state = relicDisplay(id, r);
-      rows.push(`<div class="relic-row" title="${T(r.name)}：${T(r.desc)}">` +
-        `<div class="relic-top"><span class="relic-name-wrap"><span class="relic-icon">${r.icon}</span>${T(r.name)}</span>` +
-        `<span class="state-pill${state.active ? " active" : ""}">${state.status}</span></div>` +
-        `<div class="sub-formula">${state.formula}</div></div>`);
+      rows.push(`<div class="relic-row" title="${T(r.name)}${colon}${T(r.desc)}">` +
+        `<div class="relic-top"><span class="relic-name-wrap"><span class="relic-icon px-inline-icon" aria-hidden="true">${getRelicIconSvg(id)}</span><span>${T(r.name)}</span></span>` +
+        `<span class="state-pill${state.active ? " active" : ""}">${T(state.status)}</span></div>` +
+        `<div class="sub-formula">${T(state.formula)}</div></div>`);
     }
   }
   // 商店永久被動（沿用舊聖物欄的顯示，加上 Tooltip）
@@ -1120,8 +1126,8 @@ function renderBattleSide() {
           : "每場戰鬥開場護盾 +5 ×" + n);
       passiveRows.push(`<div class="relic-row" title="${T(g.desc)}">` +
         `<div class="relic-top"><span class="relic-name-wrap"><span class="relic-icon">${g.icon}</span>${T(g.name)} ×${n}</span>` +
-        `<span class="state-pill active">${status}</span></div>` +
-        `<div class="sub-formula">${formula}</div></div>`);
+        `<span class="state-pill active">${T(status)}</span></div>` +
+        `<div class="sub-formula">${T(formula)}</div></div>`);
     }
   }
   const all = rows.concat(passiveRows);
@@ -1430,6 +1436,7 @@ function renderFusionHints() {
     if (entry.auto) row.classList.add("auto");
     if (entry.affordable === false) row.classList.add("unaffordable");
     const fromHand = entry.aRef.src === "hand" || entry.bRef.src === "hand";
+    const fusionPlus = typeof I18N !== "undefined" && I18N && I18N.active() ? "+" : "＋";
     const landingHtml = entry.auto
       ? (entry.landing
         ? `<span class="fh-land">📍 第${entry.landing.r + 1}列第${entry.landing.c + 1}行</span>`
@@ -1437,7 +1444,7 @@ function renderFusionHints() {
       : "";
     row.innerHTML =
       fuseHintChipHtml(entry.a) +
-      `<span class="fh-arrow">＋</span>` +
+      `<span class="fh-arrow">${fusionPlus}</span>` +
       fuseHintChipHtml(entry.b) +
       `<span class="fh-arrow">→</span>` +
       `<span class="fh-out">${cardName(entry.product)}</span>` +
@@ -1578,38 +1585,78 @@ function clearRoundMarks() {
   removeExposeMark();
 }
 
-/* ============================================================
- * 【怪物死亡演出】白閃 → 抖動 → 碎成像素 → 聚光燈熄滅
- *   playMonsterDeath 回傳 Promise，結算流程 await 它播完才進勝利畫面
- * ============================================================ */
+/* 怪物總 HP 歸零：先保留上一格血量，擊破節拍才縮條並閃滅。 */
+let monsterHudDeath = null;
+
+function getMonsterDeathHud() {
+  const hud = document.getElementById("monster-hp-wrap")?.closest?.(".bv-monster");
+  return hud?.classList && hud.style && typeof hud.addEventListener === "function" ? hud : null;
+}
+
+function prepareMonsterDeathHud(hud, percent) {
+  monsterHudDeath = { hud, finish: null, playing: null };
+  hud.style.setProperty("--hud-death-from", Math.max(0, Math.min(100, percent)) + "%");
+  hud.classList.add("hud-death-prepared");
+}
+
+function rememberLethalMonsterHud(hpBefore) {
+  if (monsterHudDeath || !(hpBefore > 0 && battle.monsterHp <= 0) || feedbackMotionOff()) return;
+  const hud = getMonsterDeathHud();
+  if (hud) prepareMonsterDeathHud(hud, 100 * hpBefore / Math.max(1, battle.monsterMaxHp || 0));
+}
+
 function clearMonsterDeathMarks() {
-  ["monster-avatar"].forEach(id => {
-    const el = document.getElementById(id);
-    if (el && el.classList) el.classList.remove("monster-death");
-  });
+  const effect = monsterHudDeath;
+  monsterHudDeath = null;
+  if (effect) {
+    effect.hud.classList.remove("hud-death-prepared", "hud-death-glitch");
+    effect.hud.style.removeProperty("--hud-death-from");
+    effect.finish?.();
+  }
+  const avatar = document.getElementById("monster-avatar");
+  avatar?.classList?.remove("monster-death");
   const scene = document.getElementById("stage-scene");
-  if (scene && scene.classList) scene.classList.remove("stage-dark");
+  scene?.classList?.remove("stage-dark");
 }
 
 async function playMonsterDeath() {
-  const mAvatar = document.getElementById("monster-avatar");
-  const scene = document.getElementById("stage-scene");
-  const def = (typeof MONSTER_TYPES !== "undefined") ? MONSTER_TYPES[battle.monsterType] : null;
-
-  clearMonsterDeathMarks();
-  if (mAvatar && mAvatar.classList) {
-    void mAvatar.offsetWidth;           // 強制 reflow，動畫才會重播
-    mAvatar.classList.add("monster-death");
-  }
-  if (scene && scene.classList) scene.classList.add("stage-dark");
-  if (typeof monsterDeathPixels === "function") monsterDeathPixels(mAvatar, 18);
+  if (!(battle.monsterHp <= 0)) return;
+  if (monsterHudDeath?.playing) return monsterHudDeath.playing;
+  const def = typeof MONSTER_TYPES !== "undefined" ? MONSTER_TYPES[battle.monsterType] : null;
   if (typeof sfx !== "undefined") sfx.play("slay");
-
   battle.damageNote = "擊破！";
   renderDamagePanel();
-  log(`💀 ${def ? def.name : "怪物"} 被擊破，倒下！`);
+  log(`${def ? def.name : "怪物"} 被擊破，倒下！`);
 
-  await sleep(CONFIG.animDeathMs != null ? CONFIG.animDeathMs : 720);
+  const hud = feedbackMotionOff() ? null : getMonsterDeathHud();
+  const fill = document.getElementById("monster-hp");
+  const label = document.getElementById("monster-hp-label");
+  if (!hud || !fill || !label) { clearMonsterDeathMarks(); return; }
+  if (monsterHudDeath?.hud !== hud) {
+    clearMonsterDeathMarks();
+    const width = fill.style?.width || "";
+    const percent = width.endsWith("%") ? parseFloat(width) : 0;
+    prepareMonsterDeathHud(hud, percent || 0);
+  }
+  const scene = document.getElementById("stage-scene");
+  scene?.classList?.add("stage-dark");
+  const effect = monsterHudDeath;
+  effect.playing = new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      hud.removeEventListener("animationend", onEnd);
+      effect.finish = null;
+      resolve();
+    };
+    const onEnd = e => {
+      if (e.target === hud && e.animationName === "hudGlitchKill") finish();
+    };
+    const timer = setTimeout(finish, 550);
+    effect.finish = finish;
+    hud.addEventListener("animationend", onEnd);
+    hud.classList.add("hud-death-glitch");
+  });
+  return effect.playing;
 }
 
 function removeShieldAura() {

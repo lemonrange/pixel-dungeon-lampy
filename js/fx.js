@@ -29,6 +29,10 @@ const FX_COLORS = {
   diagonal: "47,136,196",   // 斜光稜鏡：藍
 };
 
+function fxText(text) {
+  return typeof I18N !== "undefined" && I18N ? I18N.t(text) : text;
+}
+
 function fxColor(mech) {
   return FX_COLORS[mech] || "214,37,61";
 }
@@ -376,6 +380,10 @@ function transitionDone() {
 function transitionRunning() {
   return pxWipeBusy;
 }
+
+function coreStageMotion() {
+  return typeof __test === "undefined" && screenTransitionEnabled();
+}
 const SHUTTER_CLOSE_MS = 400;    // 與 CSS 閘門閉合 transition 對齊
 const SHUTTER_BEAM_DELAY_MS = 300;
 const SHUTTER_BEAM_MS = 100;
@@ -385,7 +393,7 @@ const SHUTTER_OPEN_MS = 300;     // 與 CSS 開閘 transition 對齊
 const LIFT_ENTER_MS = 400;
 const LIFT_HOLD_MS = 700;
 const LIFT_EXIT_MS = 400;
-function pixelTransition(midAction, transitionType) {
+function pixelTransition(midAction, transitionType, status) {
   const body = (typeof document !== "undefined" && document) ? document.body : null;
   if (!body || !body.appendChild) { if (midAction) midAction(); return; }
   if (pxWipeBusy) { if (midAction) midAction(); return; }   // 播放中：直接切換，不重播
@@ -403,8 +411,9 @@ function pixelTransition(midAction, transitionType) {
     if (pxWipeActive === myDone) pxWipeActive = null;
   };
   const isLift = transitionType === "lift";
+  const isCrt = transitionType === "crt";
   const layer = document.createElement("div");
-  layer.className = isLift ? "tx-layer tx-lift busy" : "tx-layer tx-shutter busy";
+  layer.className = isLift ? "tx-layer tx-lift busy" : isCrt ? "tx-layer tx-crt busy" : "tx-layer tx-shutter busy";
   let slab = null;
   let beam = null;
   if (isLift) {
@@ -420,6 +429,15 @@ function pixelTransition(midAction, transitionType) {
     slab.appendChild(warning);
     slab.appendChild(floorNum);
     layer.appendChild(slab);
+  } else if (isCrt) {
+    slab = document.createElement("div");
+    slab.className = "tx-crt-mask";
+    beam = document.createElement("div");
+    beam.className = "tx-crt-label";
+    beam.textContent = status;
+    beam.setAttribute("role", "status");
+    layer.appendChild(slab);
+    layer.appendChild(beam);
   } else {
     const top = document.createElement("div");
     top.className = "tx-shutter-top";
@@ -438,9 +456,11 @@ function pixelTransition(midAction, transitionType) {
     else if (layer.classList) layer.classList.add("closed");
   };
   // 先讓初始位移被算進版面，下一幀再加 .closed，transition 才會真的跑
-  if (typeof requestAnimationFrame === "function") {
-    requestAnimationFrame(() => requestAnimationFrame(closeNow));
-  } else setTimeout(closeNow, 24);
+  const scheduleClose = (start) => {
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => requestAnimationFrame(start));
+    else setTimeout(start, 24);
+  };
+  if (!isCrt) scheduleClose(closeNow);
   // 閘門與延遲紅線都完成後才切畫面；沒有事件時用時長保險。
   let switched = false;
   let openTimer = null;
@@ -467,6 +487,28 @@ function pixelTransition(midAction, transitionType) {
     pxWipeBusy = false;
     finishDone();   // 收尾保險：任何情況都不讓 await transitionDone() 的呼叫端卡住
   };
+  if (isCrt) {
+    const crtHalfMs = 210; // 對齊 .tx-crt-mask 的 transform 時長
+    const onMaskEnd = (event) => {
+      if (event.target !== slab || event.propertyName !== "transform") return;
+      if (switched) removeLayer();
+      else switchAtCover();
+    };
+    const switchAtCover = () => {
+      if (switched || !alive()) return;
+      switched = true;
+      clearTimeout(openTimer);
+      try { if (midAction) midAction(); } catch (e) { console.error("Screen transition action failed:", e); }
+      layer.classList.remove("closed");
+      doneTimer = setTimeout(removeLayer, crtHalfMs + 25);
+    };
+    slab.addEventListener("transitionend", onMaskEnd);
+    scheduleClose(() => {
+      closeNow();
+      openTimer = setTimeout(switchAtCover, crtHalfMs + 25);
+    });
+    return;
+  }
   if (isLift) {
     const exitLift = () => {
       if (!alive() || !slab || !slab.classList) { finishDone(); return; }
@@ -494,6 +536,29 @@ function pixelTransition(midAction, transitionType) {
  *   純視覺：pointer-events: none，900ms 後自動收起，不影響出牌
  *   重複呼叫會重播動畫（連續短回合也不會卡住）
  * ============================================================ */
+function mountCoreStageEffect(kind) {
+  const layer = document.createElement("div");
+  layer.className = "core-stage-effect " + kind;
+  layer.setAttribute("aria-hidden", "true");
+  document.body.appendChild(layer);
+  return layer;
+}
+
+function showBossEntrance(view, current, done) {
+  const layer = mountCoreStageEffect("core-boss-warning");
+  const banner = document.createElement("span");
+  banner.textContent = "WARNING // FLOOR BOSS";
+  layer.appendChild(banner);
+  view.classList.add("core-boss-arrive");
+  sfx.play("start");
+  setTimeout(() => {
+    layer.remove();
+    if (!current()) return;
+    view.classList.remove("core-boss-arrive");
+    done();
+  }, 550);
+}
+
 const ROUND_BANNER_MS = 900;   // 與 CSS 的 rbFade 長度一致
 let roundBannerEl = null;
 let roundBannerNumEl = null;
@@ -527,7 +592,7 @@ function ensureRoundBanner() {
   main.className = "rb-main";
   const unit = document.createElement("span");
   unit.className = "rb-unit";
-  unit.textContent = "回合";
+  unit.textContent = fxText("回合");
   const num = document.createElement("span");
   num.className = "rb-num";
   num.textContent = "1";
@@ -548,7 +613,7 @@ function showRoundBanner(n) {
   if (roundBannerNumEl) roundBannerNumEl.textContent = String(round);
   if (wrap.setAttribute) {
     wrap.setAttribute("role", "status");
-    wrap.setAttribute("aria-label", "第 " + round + " 回合");
+    wrap.setAttribute("aria-label", fxText("第 " + round + " 回合"));
   }
   // 重播：先收掉再強制 reflow，第二次以後才會有動畫
   wrap.classList.remove("show");
@@ -598,7 +663,7 @@ function ensureBattleStartBanner() {
   main.className = "rb-main";
   const title = document.createElement("span");
   title.className = "rb-title";
-  title.textContent = "戰鬥開始";
+  title.textContent = fxText("戰鬥開始");
   main.appendChild(title);
   box.appendChild(cap);
   box.appendChild(main);
@@ -616,7 +681,7 @@ function showBattleStartBanner(done) {
   }
   if (wrap.setAttribute) {
     wrap.setAttribute("role", "status");
-    wrap.setAttribute("aria-label", "戰鬥開始");
+    wrap.setAttribute("aria-label", fxText("戰鬥開始"));
   }
   wrap.classList.remove("show");
   if (typeof wrap.offsetWidth === "number") void wrap.offsetWidth;
@@ -653,7 +718,8 @@ function chainStep(n, big) {
     const host = document.getElementById("battle-view") || document.body;
     host.appendChild(chainEl);
   }
-  chainEl.textContent = "連鎖 ×" + n;
+  delete chainEl.__zh;
+  chainEl.textContent = fxText("連鎖 ×" + n);
   if (chainEl.classList) {
     chainEl.classList.toggle("chain-big", !!big || n >= 6);
     chainEl.classList.add("show");

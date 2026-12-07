@@ -164,19 +164,11 @@ function getLampRunState(variant) {
 function createLampSvg(size) {
   const px = size || 44;
   return '<svg viewBox="0 0 12 12" width="' + px + '" height="' + px +
-    '" aria-hidden="true" focusable="false">' +
-    '<rect class="lamp-flame" x="5" y="1" width="2" height="2" fill="#d6253d"/>' +
-    '<rect x="4" y="2" width="4" height="1" fill="#ffd43b"/>' +
-    '<rect x="3" y="3" width="6" height="1" fill="#0b4375"/>' +
-    '<rect x="3" y="4" width="6" height="5" fill="#ffffff"/>' +
-    '<rect x="2" y="4" width="1" height="5" fill="#0b4375"/>' +
-    '<rect x="9" y="4" width="1" height="5" fill="#0b4375"/>' +
-    '<rect x="4" y="5" width="1" height="2" fill="#0b4375"/>' +
-    '<rect x="7" y="5" width="1" height="2" fill="#0b4375"/>' +
-    '<rect x="4" y="8" width="1" height="1" fill="#0b4375"/>' +
-    '<rect x="6" y="8" width="1" height="1" fill="#0b4375"/>' +
-    '<rect x="8" y="8" width="1" height="1" fill="#0b4375"/>' +
-    '<rect x="3" y="9" width="6" height="1" fill="#0b4375"/>' +
+    '" aria-hidden="true" focusable="false" shape-rendering="crispEdges">' +
+    '<path class="lamp-flame" fill="#d6253d" d="M5 1h2v2H5z"/>' +
+    '<path fill="#ffd43b" d="M4 2h4v1H4z"/>' +
+    '<path fill="#0b4375" d="M3 3h6v1H3zM2 4h1v5H2zM9 4h1v5H9zM4 5h1v2H4zM7 5h1v2H7zM4 8h1v1H4zM6 8h1v1H6zM8 8h1v1H8zM3 9h6v1H3z"/>' +
+    '<path fill="#ffffff" d="M3 4h6v5H3z"/>' +
     "</svg>";
 }
 
@@ -474,7 +466,11 @@ function renderLampMapDialogue(dialogue) {
   const line = dialogue || getLampDialogue(getLampRunState(lampMapVariant));
   const bubble = document.getElementById("lamp-map-message");
   const sprite = document.getElementById("lamp-map-sprite");
-  if (bubble) bubble.textContent = "燈燈：「" + line.text + "」";
+  const T = (text) => typeof I18N !== "undefined" && I18N ? I18N.t(text) : text;
+  if (bubble) {
+    delete bubble.__zh;
+    bubble.textContent = T("燈燈：「" + line.text + "」");
+  }
   if (sprite && !sprite.innerHTML) sprite.innerHTML = createLampSvg(48);
   const dock = document.getElementById("lamp-map-dock");
   if (dock && line.urgent && line.id !== lampMapDialogueId) lampMapBubbleOpen = true;
@@ -482,7 +478,8 @@ function renderLampMapDialogue(dialogue) {
   if (bubble && bubble.classList) bubble.classList.toggle("is-hidden", !lampMapBubbleOpen);
   const toggle = document.getElementById("lamp-map-toggle");
   if (toggle) {
-    toggle.textContent = lampMapBubbleOpen ? "收起" : "展開";
+    delete toggle.__zh;
+    toggle.textContent = T(lampMapBubbleOpen ? "收起" : "展開");
     toggle.setAttribute("aria-expanded", lampMapBubbleOpen ? "true" : "false");
   }
   return line;
@@ -516,7 +513,11 @@ function renderLampLoadoutComment(loadout, variant) {
   const line = getLampLoadoutDialogue(loadout, variant);
   const comment = document.getElementById("lamp-loadout-comment");
   const sprite = document.getElementById("lamp-loadout-sprite");
-  if (comment) comment.textContent = "燈燈：「" + line.text + "」";
+  if (comment) {
+    delete comment.__zh;
+    comment.textContent = "燈燈：「" + line.text + "」";
+    if (typeof I18N !== "undefined" && typeof I18N.apply === "function") I18N.apply(comment);
+  }
   if (sprite && !sprite.innerHTML) sprite.innerHTML = createLampSvg(42);
   lampLoadoutId = line.id;
   return line;

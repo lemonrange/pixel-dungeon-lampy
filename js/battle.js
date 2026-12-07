@@ -108,7 +108,11 @@ function currentHandSize() {
 function startBattle(nodeType) {
   const shrine = run.shrineNextBattle || createShrinePending();
   run.shrineNextBattle = createShrinePending();
-  const cfg = scaledMonsterConfig(nodeType, run.cycle || 1);
+  const cfg = { ...scaledMonsterConfig(nodeType, run.cycle || 1) };
+  // 首領血量：基準表（150/340/820）＋對數掛鉤 RDI，取代舊的 1.6^(輪次-1) 指數曲線
+  if (nodeType === "boss" && typeof abyssBossHp === "function") {
+    cfg.hp = abyssBossHp(run.cycle || 1, typeof currentRunRdi === "function" ? currentRunRdi() : 100);
+  }
   const shrineWeaken = Math.max(0, Math.min(0.35, shrine.weaken || 0));
   if (shrineWeaken > 0) {
     cfg.hp = Math.max(1, Math.round(cfg.hp * (1 - shrineWeaken)));
@@ -118,6 +122,17 @@ function startBattle(nodeType) {
   const pool = MONSTER_POOLS[nodeType] || MONSTER_POOLS.normal;
   battle.monsterType = pool[rand(pool.length)];
   const mdef = MONSTER_TYPES[battle.monsterType];
+  // 套於新戰的原始設定一次；續玩直接還原既有怪物與敵棋。
+  const edicts = !battle.tutorial && typeof metaEdictProfile === "function"
+    ? metaEdictProfile(run.metaEdicts) : null;
+  if (edicts?.depth > 0) {
+    const elite = nodeType === "elite" || nodeType === "boss";
+    cfg.hp *= edicts.hp * (1 + metaEdictAmount(0, edicts.levels[0]) / 100)
+      * (elite ? 1 + metaEdictAmount(2, edicts.levels[2]) / 100 : 1);
+    cfg.powerMul *= edicts.attack * (1 + metaEdictAmount(1, edicts.levels[1]) / 100);
+    cfg.abyssRules = 1;
+    cfg.abyssArmor = edicts.armor;
+  }
   const maxHp = Math.round(cfg.hp * (mdef.hpMul || 1));
   // 雙特性：主特性跟隨種類；第 3 輪起隨機附加第二特性（全怪物適用，難度來自機制而非純數值）
   battle.monsterExtraTrait = null;
@@ -201,23 +216,31 @@ function startBattle(nodeType) {
   log(`⚔️ 戰鬥開始！（${NODE_NAMES[nodeType === "normal" ? "battle" : nodeType]}）手牌上限 ${currentHandSize()}` +
     (itemCount ? `＋${itemCount} 張一次性物品卡` : ""));
   log(`👹 ${mdef.name}：${mdef.desc}`);
+  if (edicts?.depth > 0) {
+    log(`深淵共鳴：生命 ×${edicts.hp.toFixed(2)}／攻擊 ×${edicts.attack.toFixed(2)}／防護 ×${edicts.armor.toFixed(2)}`);
+  }
   if (shrine.trialDamage > 0) {
     log(`🌓 雙面泉水反噬：開局先承受 ${shrine.trialDamage} 點考驗；戰勝獲得 ${battle.shrineTrialReward} 金幣。`);
   }
   // 「下回合攻擊 N」不再重複寫進日誌：bv-top 意圖列與怪物縮圖條已常駐顯示（v1.3.5 去冗余）
   applyMonsterRoundStart();   // 怪物回合開始機制（毒／冰凍／詛咒／虛空）
   relicsOnTurnStart();        // 局內聖物：回合開始鉤子（破冰重錘在凍結後敲冰）
+  cancelDefeatMotion();
   const battleView = document.getElementById("battle-view");
   const animateBattleEntry = typeof __test === "undefined" && screenTransitionEnabled();
   if (battleView && battleView.classList) {
-    battleView.classList.remove("battle-pending", "battle-arrive");
+    battleView.classList.remove("battle-pending", "battle-arrive", "core-boss-arrive");
     if (animateBattleEntry) battleView.classList.add("battle-pending");
   }
   showScreen("battle");
   // v1.5.0 一鏡到底：不再有觀戰／佈陣鏡頭切換，戰鬥永遠停在正面 5×5 主戰場
   setBattleView("play", { silent: true });
   renderBattle();
+  const introGen = battle.animGen;
+  const currentIntro = () => battle.animGen === introGen && battle.active &&
+    !battle.gameOver && document.getElementById("screen-battle")?.classList.contains("active");
   const playBattleIntro = () => {
+    if (animateBattleEntry && !currentIntro()) return;
     if (animateBattleEntry && battleView && battleView.classList) {
       battleView.classList.remove("battle-pending");
       battleView.classList.add("battle-arrive");
@@ -229,7 +252,11 @@ function startBattle(nodeType) {
       settleLiftPace();
     }
     // 戰鬥開始彈窗（停留較久）→ 收起後才彈回合 1；測試環境立即接續，不拖慢測試
-    showBattleStartBanner(() => showRoundBanner(1));
+    if (nodeType !== "boss" || battle.tutorial || !animateBattleEntry || !battleView) {
+      showBattleStartBanner(() => showRoundBanner(1));
+    } else {
+      showBossEntrance(battleView, currentIntro, () => showRoundBanner(1));
+    }
   };
   if (transitionRunning()) transitionDone().then(playBattleIntro);
   else playBattleIntro();
@@ -618,6 +645,7 @@ function placeOnCell(r, c) {
   }
   // v1.7.23：只重建這張卡的佔格＋八鄰域，其餘格與手牌照舊
   renderBattle({ deferHints: true });
+  if (typeof checkpointBattle === "function") checkpointBattle();
   popCell(r, c);
   tutorialEvent("place", card);
 }
@@ -630,6 +658,7 @@ function removeFromCell(r, c) {
   battle.selectedHandIndex = battle.hand.length - 1;
   // v1.7.23：這張卡空出來的格＋八鄰域（預覽數字／可熔合高光都可能變）
   renderBattle({ deferHints: true });
+  if (typeof checkpointBattle === "function") checkpointBattle();
 }
 
 function onDropCell(r, c, src) {
@@ -657,6 +686,7 @@ function onDropCell(r, c, src) {
     }
     // v1.7.23：只重建這張卡的佔格＋八鄰域，其餘格與手牌照舊
     renderBattle({ deferHints: true });
+    if (typeof checkpointBattle === "function") checkpointBattle();
     popCell(r, c);
     tutorialEvent("place", card);
   } else {
@@ -684,6 +714,7 @@ function onDropCell(r, c, src) {
     battle.board[r][c].anchor = { r, c };
     if (target) battle.board[sr][sc].anchor = { r: sr, c: sc };
     renderBattle({ deferHints: true });   // v1.7.24：換位回到全量重建（格層增量會漏格）
+    if (typeof checkpointBattle === "function") checkpointBattle();
   }
 }
 
@@ -693,5 +724,6 @@ function onDropHand(src) {
   if (card) {
     battle.hand.push(card);
     renderBattle({ deferHints: true });
+    if (typeof checkpointBattle === "function") checkpointBattle();
   }
 }

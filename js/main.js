@@ -11,13 +11,8 @@ document.addEventListener("dragstart", (e) => e.preventDefault());
     if (typeof document === "undefined" || !document.getElementById) return;
     const hidden = document.visibilityState === "hidden" || document.hidden === true;
     const bg = document.getElementById("bg-lift");
-    if (!bg) return;
-    const layers = [bg].concat(bg.querySelectorAll ? Array.prototype.slice.call(bg.querySelectorAll("*")) : []);
-    layers.forEach(el => {
-      if (!el || !el.style) return;
-      // 回前景清空內聯值，讓 CSS 的 animation 定義重新接手（不寫死狀態）
-      el.style.animationPlayState = hidden ? "paused" : "";
-    });
+    if (!bg || !bg.classList) return;
+    bg.classList.toggle("is-paused", hidden);
   };
   if (typeof document !== "undefined" && document.addEventListener) {
     document.addEventListener("visibilitychange", sync);
@@ -25,13 +20,64 @@ document.addEventListener("dragstart", (e) => e.preventDefault());
   sync();
 })();
 if (typeof window !== "undefined") {
-  window.addEventListener("resize", scheduleFitScale);
+  window.addEventListener("resize", scheduleFitScale, { passive: true });
+  window.addEventListener("orientationchange", scheduleFitScale, { passive: true });
+  if (window.visualViewport && window.visualViewport.addEventListener) {
+    window.visualViewport.addEventListener("resize", scheduleFitScale, { passive: true });
+  }
 }
-document.getElementById("confirm-btn").addEventListener("click", () => {
-  setBoardLift(false);   // v1.5.2 確認攻擊 → 自動放下棋盤（交鋒舞台：敵棋跳出並排）
-  // v1.5.2 放下動畫：先讓 .is-gauntlet 轉場（約 .45s）播完，再開始結算
-  setTimeout(() => { confirmAttack(); }, 470);
-});
+
+/**
+ * 綁定防連點按鈕監聽器，在冷卻期間內忽略重複點擊。
+ */
+function bindGuardedClick(id, handler, cooldownMs = 350) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let lockedUntil = 0;
+  el.addEventListener("click", (e) => {
+    const now = Date.now();
+    if (now < lockedUntil) return;
+    lockedUntil = now + cooldownMs;
+    handler(e);
+  });
+}
+
+{
+  const confirmBtn = document.getElementById("confirm-btn");
+  if (confirmBtn) confirmBtn.addEventListener("click", () => {
+    if (!battle.active || battle.animating || battle.gameOver || battle.phase !== "PLANNING") return;
+    if (typeof settlementBusy === "function" && settlementBusy()) return;
+    const placed = battle.board.flat().filter(Boolean).length;
+    if (placed === 0) { log("請先放至少一張卡！"); return; }
+    battle.phase = "SETTLING";
+    const wasDown = typeof isBoardDown === "function" && isBoardDown();
+    setBoardLift(false);   // v1.5.2 確認攻擊 → 自動放下棋盤（交鋒舞台：敵棋跳出並排）
+    if (wasDown) {
+      confirmAttack();
+      return;
+    }
+    const battleView = document.getElementById("battle-view");
+    const stageEl = battleView && battleView.querySelector ? battleView.querySelector(".board-stage") : null;
+    let fired = false;
+    let fallbackTimer = null;
+    const onEnd = (e) => {
+      if (!e || e.target !== stageEl) return;
+      if (e.propertyName && e.propertyName !== "transform" && e.propertyName !== "top") return;
+      runAttack();
+    };
+    const runAttack = () => {
+      if (fired) return;
+      fired = true;
+      clearTimeout(fallbackTimer);
+      if (stageEl && stageEl.removeEventListener) stageEl.removeEventListener("transitionend", onEnd);
+      confirmAttack();
+    };
+    if (stageEl && stageEl.addEventListener) {
+      stageEl.addEventListener("transitionend", onEnd);
+    }
+    fallbackTimer = setTimeout(runAttack, 470);
+  });
+}
 // v1.5.2 棋盤拿起（佈陣）／放下（交鋒）視角切換鈕
 {
   const liftBtn = document.getElementById("lift-btn");
@@ -42,7 +88,7 @@ document.getElementById("confirm-btn").addEventListener("click", () => {
     setBoardLift(isBoardDown());
   });
 }
-document.getElementById("reward-upgrade-btn").addEventListener("click", pickRewardUpgrade);
+bindGuardedClick("reward-upgrade-btn", pickRewardUpgrade);
 document.getElementById("shop-leave-btn").addEventListener("click", () => finishNode());
 document.getElementById("shop-refresh-btn").addEventListener("click", () => {
   showConfirm(`確定重新進貨（🪙 ${shopRefreshPrice()}）？未售出的商品會全部換掉。`, () => buyShopRefresh(), "重新進貨");
@@ -66,10 +112,13 @@ document.getElementById("deck-cancel-btn").addEventListener("click", () => {
     showScreen("reward");
   }
 });
-document.getElementById("cycle-hp").addEventListener("click", () => applyCycleGrowth("hp"));
-document.getElementById("cycle-upgrade").addEventListener("click", () => applyCycleGrowth("upgrade"));
-document.getElementById("cycle-cards").addEventListener("click", () => applyCycleGrowth("cards"));
-document.getElementById("end-restart-btn").addEventListener("click", () => newRun());
+bindGuardedClick("cycle-hp", () => applyCycleGrowth("hp"));
+bindGuardedClick("cycle-upgrade", () => applyCycleGrowth("upgrade"));
+bindGuardedClick("cycle-cards", () => applyCycleGrowth("cards"));
+bindGuardedClick("end-restart-btn", () => newRun());
+bindGuardedClick("end-title-btn", () => showScreen("title"));
+bindGuardedClick("victory-claim-btn", () => chooseVictoryExit());
+bindGuardedClick("victory-endless-btn", () => chooseEndlessMode());
 
 /* ===== 音效 ===== */
 sfx.init();
@@ -86,6 +135,7 @@ loadOptions();
   if (btn) btn.addEventListener("click", () => openOptions());
   const closeBtn = document.getElementById("options-close-btn");
   if (closeBtn) closeBtn.addEventListener("click", () => closeOptions());
+  if (typeof bindSaveBackupControls === "function") bindSaveBackupControls();
 })();
 
 /* ===== 戰鬥鏡頭綁定：點棋盤出牌、道具抽屜、日誌收折 =====
@@ -96,28 +146,97 @@ loadOptions();
   // v1.3.5 戰鬥日誌收折：點「📜 戰報」展開／收起
   const logBtn = document.getElementById("log-btn");
   const logWrap = document.getElementById("log-wrap");
+  let logMotion = null;
+  let logMotionTimer = null;
   if (logBtn && logWrap) logBtn.addEventListener("click", () => {
-    logWrap.classList.toggle("collapsed");
-    logWrap.classList.toggle("open");
+    const open = !logWrap.classList.contains("open");
+    const animate = coreStageMotion() && typeof logWrap.animate === "function";
+    const closedFrame = { transform: "scaleY(.05)", opacity: 0 };
+    const openFrame = { transform: "scaleY(1)", opacity: 1 };
+    const current = animate && logMotion ? getComputedStyle(logWrap) : null;
+    const from = current ? { transform: current.transform, opacity: Number(current.opacity) } :
+      (open ? closedFrame : openFrame);
+    logMotion?.cancel();
+    logMotion = null;
+    clearTimeout(logMotionTimer);
+    logWrap.classList.remove("is-closing", "collapsed", "open");
+    logWrap.classList.add(open ? "open" : "collapsed");
+    if (animate && !open) logWrap.classList.add("is-closing");
+    logWrap.inert = !open;
+    logWrap.setAttribute("aria-hidden", String(!open));
+    logBtn.setAttribute("aria-expanded", String(open));
     const inner = document.getElementById("log");
-    if (inner && !logWrap.classList.contains("collapsed")) inner.scrollTop = inner.scrollHeight;
+    if (inner && open) inner.scrollTop = inner.scrollHeight;
+    if (!animate) return;
+    const motion = logMotion = logWrap.animate([from, open ? openFrame : closedFrame],
+      { duration: 180, easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards" });
+    const finish = () => {
+      if (logMotion !== motion) return;
+      logMotion = null;
+      clearTimeout(logMotionTimer);
+      logWrap.classList.remove("is-closing");
+      motion.cancel();
+    };
+    motion.onfinish = finish;
+    logMotionTimer = setTimeout(finish, 220);
   });
 })();
 
+const DEFERRED_GAME_SCREEN_IDS = [
+  "screen-map", "screen-battle", "screen-reward", "screen-shop",
+  "screen-rest", "screen-deck", "screen-cycle", "screen-end",
+  "guide", "guide-arrow",
+];
+const DEFERRED_GAME_OVERLAY_IDS = [
+  "options-modal", "card-popup", "relic-popup",
+  "deck-overview", "loadout-details", "victory-modal",
+];
+
+function deferInitialGameUI() {
+  const screens = document.getElementById("deferred-game-screens");
+  const overlays = document.getElementById("deferred-game-overlays");
+  if (!screens || !overlays || !screens.content || !overlays.content) return;
+  DEFERRED_GAME_SCREEN_IDS.forEach(id => {
+    const element = document.getElementById(id);
+    if (element) screens.content.appendChild(element);
+  });
+  DEFERRED_GAME_OVERLAY_IDS.forEach(id => {
+    const element = document.getElementById(id);
+    if (element) overlays.content.appendChild(element);
+  });
+}
+
+function materializeGameUI() {
+  ["deferred-game-screens", "deferred-game-overlays"].forEach(id => {
+    const template = document.getElementById(id);
+    if (!template || !template.content || !template.parentNode) return;
+    template.parentNode.insertBefore(template.content, template);
+    template.remove();
+  });
+  DEFERRED_GAME_SCREEN_IDS.concat(DEFERRED_GAME_OVERLAY_IDS).forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.style) el.style.display = "";
+  });
+}
+
+function setPixelAvatar(host, type) {
+  if (!host) return;
+  const image = document.createElement("img");
+  image.className = "px-icon";
+  image.alt = "";
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pxSvg(type))}`;
+  host.innerHTML = "";
+  host.appendChild(image);
+}
+
 /* ===== 像素頭像初始化 ===== */
 (function initAvatars() {
-  const mAv = document.getElementById("monster-avatar");
-  if (mAv) mAv.innerHTML = pxSvg("monster");
-  const pAv = document.getElementById("player-avatar");
-  if (pAv) pAv.innerHTML = pxSvg("player");
-  const tP = document.getElementById("title-player");
-  if (tP) tP.innerHTML = pxSvg("player");
-  const tM = document.getElementById("title-monster");
-  if (tM) tM.innerHTML = pxSvg("monster");
-  const tG = document.getElementById("title-mascot");
-  if (tG) tG.innerHTML = pxSvg("mascot");
-  const gG = document.getElementById("guide-mascot");
-  if (gG) gG.innerHTML = pxSvg("mascot");
+  setPixelAvatar(document.getElementById("monster-avatar"), "monster");
+  setPixelAvatar(document.getElementById("player-avatar"), "player");
+  setPixelAvatar(document.getElementById("title-player"), "player");
+  setPixelAvatar(document.getElementById("title-monster"), "monster");
+  setPixelAvatar(document.getElementById("title-mascot"), "mascot");
+  setPixelAvatar(document.getElementById("guide-mascot"), "mascot");
 })();
 
 /* ===== 吉祥物提示框按鈕 ===== */
@@ -134,13 +253,38 @@ loadOptions();
 })();
 
 /* ===== 啟動：資料初始化後直接啟用主畫面（同步，不播轉場） ===== */
-initRunState();
+initRunState({ renderUI: false });
 activateScreen("title");
 if (typeof I18N !== "undefined") I18N.init();   // 英文模式：載入時套用翻譯
+function updatePageClock() {
+  const now = new Date();
+  const pad = (value) => String(value).padStart(2, "0");
+  const value = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  document.querySelectorAll("[data-local-clock]").forEach((clock) => {
+    clock.__zh = value;
+    clock.textContent = value;
+    clock.dateTime = now.toISOString();
+  });
+  document.querySelectorAll(".clock-label").forEach((label) => {
+    const text = OPTIONS.lang === "en" ? "LOCAL TIME" : "本地時間";
+    label.__zh = text;
+    label.textContent = text;
+  });
+}
+updatePageClock();
+setInterval(updatePageClock, 1000);
+
+const titleContinueBtn = document.getElementById("title-continue-btn");
+if (titleContinueBtn && typeof continueAdventureFromTitle === "function") titleContinueBtn.addEventListener("click", continueAdventureFromTitle);
 
 document.getElementById("title-start-btn").addEventListener("click", () => {
-  // v1.5.5：看過（或跳過）教學就直進地圖；想看：選項 →「重看新手教學」
+  if (typeof loadActiveRun === "function" && loadActiveRun()) {
+    showConfirm("確認新冒險的起手配置後，會取代目前的續玩斷點。", openAdventurePrep, "前往整備");
+    return;
+  }
+  // 第一次啟動先教學；完成／跳過後回主畫面，再由玩家選擇標準或深淵出征。
   if (tutorialShouldAutoStart()) {
+    materializeGameUI();
     try {
       startTutorial();
     } catch (err) {
@@ -152,5 +296,6 @@ document.getElementById("title-start-btn").addEventListener("click", () => {
     }
     if (tutorial.active) return;   // 教學已成功進入戰鬥畫面
   }
-  newRun({ choose: true });   // v1.8.x：先抽 3 套起手配置再進地圖
+  openAdventurePrep();
 });
+deferInitialGameUI();

@@ -17,7 +17,7 @@ function showConfirm(message, onConfirm, okText) {
   bar.id = "confirm-bar";
   const msg = document.createElement("span");
   msg.className = "cb-msg";
-  msg.textContent = message;
+  msg.textContent = String(message ?? "").replace(/（🪙\s*(\d+)）/g, "（$1 金幣）");
   bar.appendChild(msg);
   const ok = document.createElement("button");
   ok.textContent = okText || "確定";
@@ -106,24 +106,31 @@ function openShop() {
   showScreen("shop");
 }
 
+// 金幣報價只加價一次；貨架、結帳、待處理服務均保留同一實扣價。
+function abyssShopPrice(base) {
+  return typeof metaEdictShopPrice === "function" ? metaEdictShopPrice(base) : base;
+}
+
 // 商店進貨（首次與「重新進貨」共用）：3 張卡＋4 種服務
 function rollShopStock() {
   shopStock = [];
+  const starChance = typeof rdiHighStarChance === "function" ? rdiHighStarChance(currentRunRdi()) : 0;
   shuffle(CARD_POOL).slice(0, 3).forEach(tpl => {
-    shopStock.push({ kind: "card", tpl, price: randBetween(22, 30) });
+    const star = starChance > 0 && rand(100) < starChance ? 3 + rand(3) : 0;
+    shopStock.push({ kind: "card", tpl, star, price: abyssShopPrice(randBetween(22, 30)) });
   });
-  shopStock.push({ kind: "upgrade", price: 28 });
-  shopStock.push({ kind: "star", price: CONFIG.starUpgradePrice });   // 金幣回收站：不限次數
-  shopStock.push({ kind: "heal", amount: 15, price: 18 });
+  shopStock.push({ kind: "upgrade", price: abyssShopPrice(28) });
+  shopStock.push({ kind: "star", price: abyssShopPrice(CONFIG.starUpgradePrice) });   // 金幣回收站：不限次數
+  shopStock.push({ kind: "heal", amount: 15, price: abyssShopPrice(18) });
   shopStock.push({ kind: "remove", price: shopRemovePrice() });
-  shopStock.push({ kind: "merge", price: CONFIG.shopMergePrice });
+  shopStock.push({ kind: "merge", price: abyssShopPrice(CONFIG.shopMergePrice) });
 }
 
 /* ----- 刪牌服務的每店遞增價（v1.6.1）：本店第 N 次刪牌 = 基礎價 + 遞增 ×N，
  *       次數上限由牌組保底（serviceAvailable → minDeckSize）把關 ----- */
 let shopRemoveCount = 0;
 function shopRemovePrice() {
-  return CONFIG.shopRemovePrice + (CONFIG.shopRemoveStep || 10) * shopRemoveCount;
+  return abyssShopPrice(CONFIG.shopRemovePrice + (CONFIG.shopRemoveStep || 10) * shopRemoveCount);
 }
 // 完成一次刪牌後：本店次數 +1，並把貨架上（含重新進貨後重新上架的）刪牌商品套用新價
 function refreshShopRemovePrice() {
@@ -134,18 +141,52 @@ function refreshShopRemovePrice() {
 
 /* ----- 金幣回收站 1：重新進貨（本店每次 +10 遞增，無上限） ----- */
 let shopRefreshCount = 0;
+let shopRestockBusy = false;
 function shopRefreshPrice() {
-  return CONFIG.shopRefreshBase + CONFIG.shopRefreshStep * shopRefreshCount;
+  return abyssShopPrice(CONFIG.shopRefreshBase + CONFIG.shopRefreshStep * shopRefreshCount);
 }
 function buyShopRefresh() {
   const price = shopRefreshPrice();
-  if (run.gold < price) return;
+  if (shopRestockBusy || run.gold < price) return;
+  const screen = document.getElementById("screen-shop");
+  const row = document.getElementById("shop-items");
+  const cards = Array.from(row?.children || []);
+  const animate = coreStageMotion() && screen?.classList.contains("active") &&
+    cards.length && cards.every(card => typeof card.animate === "function");
+  const unlock = () => {
+    shopRestockBusy = false;
+    screen.inert = wasInert;
+  };
+  const wasInert = screen?.inert;
+  if (animate) {
+    shopRestockBusy = true;
+    screen.inert = true;
+    const refresh = document.getElementById("shop-refresh-btn");
+    if (refresh) refresh.disabled = true;
+  }
   run.gold -= price;
   shopRefreshCount++;
   rollShopStock();
   log(`🔄 商店重新進貨（花費 ${price} 金幣）`);
   updateHud();
-  renderShopItems();
+  if (!animate) { renderShopItems(); return; }
+  const stock = shopStock;
+  cards.forEach(card => card.animate([{}, { transform: "scaleX(.05)", opacity: .2 }],
+    { duration: 130, easing: "ease-in", fill: "forwards" }));
+  setTimeout(() => {
+    if (shopStock !== stock || !screen.classList.contains("active")) { unlock(); return; }
+    renderShopItems();
+    const newCards = Array.from(row.children);
+    const refresh = document.getElementById("shop-refresh-btn");
+    if (refresh) refresh.disabled = true;
+    newCards.forEach((card, i) => card.animate([
+      { transform: "scaleX(.05)", opacity: .2 }, { transform: "scaleX(1)", opacity: 1 },
+    ], { duration: 180, delay: i * 40, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" }));
+    setTimeout(() => {
+      unlock();
+      if (refresh && shopStock === stock) refresh.disabled = run.gold < shopRefreshPrice();
+    }, 180 + Math.max(0, newCards.length - 1) * 40);
+  }, 130);
 }
 
 /* ----- 金幣回收站 2：永久被動（每次回購 +25 遞增，效果終局保留） ----- */
@@ -155,7 +196,7 @@ const PASSIVE_GOODS = [
   { key: "shield",  icon: "🛡️", name: "開局護盾 +5",  desc: "每場戰鬥開場獲得 5 點護盾，先吸收怪物攻擊", base: 40 },
 ];
 function shopPassivePrice(g) {
-  return g.base + CONFIG.shopPassiveStep * ((run.passives && run.passives[g.key]) || 0);
+  return abyssShopPrice(g.base + CONFIG.shopPassiveStep * ((run.passives && run.passives[g.key]) || 0));
 }
 function buyShopPassive(key) {
   const g = PASSIVE_GOODS.find(x => x.key === key);
@@ -182,7 +223,8 @@ function renderShopItems() {
     if (itemEl && itemEl.setAttribute) itemEl.setAttribute("data-desc", shopItemDesc(item));
     const price = document.createElement("div");
     price.className = "price";
-    price.textContent = item.sold ? "🏷️ 已售出" : `🪙 ${item.price}`;
+    if (item.sold) price.textContent = "🏷️ 已售出";
+    else price.innerHTML = pxPrice(item.price);
     div.appendChild(price);
     const btn = document.createElement("button");
     btn.textContent = "購買";
@@ -190,7 +232,7 @@ function renderShopItems() {
       (SERVICE_MODES[item.kind] && !serviceAvailable(item.kind));
     btn.addEventListener("click", () => {
       if (item.sold) return;   // 已售出：不可再買
-      showConfirm(`確定購買「${shopItemLabel(item)}」（🪙 ${item.price}）？`, () => buyShopItem(i, btn), "確定購買");
+      showConfirm(`確定購買「${shopItemLabel(item)}」（${item.price} 金幣）？`, () => buyShopItem(i, btn), "確定購買");
     });
     div.appendChild(btn);
     row.appendChild(div);
@@ -209,10 +251,10 @@ function renderShopItems() {
         `<div class="passive-name">${g.name}${bought ? `（已有 ×${bought}）` : ""}</div>` +
         `<div class="passive-desc">${g.desc}</div>`;
       const btn = document.createElement("button");
-      btn.textContent = `🪙 ${price}`;
+      btn.innerHTML = pxPrice(price);
       btn.disabled = run.gold < price;
       btn.addEventListener("click", () => {
-        showConfirm(`確定購買「${g.name}」（🪙 ${price}）？效果永久保留，之後回購會漲價。`,
+        showConfirm(`確定購買「${g.name}」（${price} 金幣）？效果永久保留，之後回購會漲價。`,
           () => buyShopPassive(g.key), "確定購買");
       });
       div.appendChild(btn);
@@ -222,7 +264,7 @@ function renderShopItems() {
   // 重新進貨按鈕（本店遞增價）
   const refreshBtn = document.getElementById("shop-refresh-btn");
   if (refreshBtn) {
-    refreshBtn.textContent = `🔄 重新進貨（🪙 ${shopRefreshPrice()}）`;
+    refreshBtn.innerHTML = `<span>重新進貨</span> ${pxPrice(shopRefreshPrice())}`;
     refreshBtn.disabled = run.gold < shopRefreshPrice();
   }
   if (typeof renderLampTradeOffer === "function") renderLampTradeOffer("shop");
@@ -246,7 +288,7 @@ function buyShopItem(i, btn) {
 
   run.gold -= item.price;
   if (item.kind === "card") {
-    run.deck.push(makeCard({ ...item.tpl }));
+    run.deck.push(makeCard({ ...item.tpl }, item.star || 0));
     log(`🛒 購買了 ${cardName(run.deck[run.deck.length - 1])}`);
   } else {
     run.act += item.amount;   // v1.4.6：行動值無上限，治療商品不再封頂
@@ -334,6 +376,7 @@ function restChoose(kind) {
 /* ===== 地圖特殊節點 ===== */
 // 鍛造爐：免費升級一張卡（不扣行動點，選完離開）
 function openForgeNode() {
+  if (typeof saveActiveRun === "function") saveActiveRun({ kind: "forge" });
   openDeckScreen("forge");
 }
 
@@ -1069,24 +1112,72 @@ function starUpgradeDeckCard(i) {
 /* ============================================================
  * 【結束一局】
  * ============================================================ */
+let defeatMotion = null;
+
+function cancelDefeatMotion() {
+  if (!defeatMotion) return;
+  const { screen, layer, wasInert, timer } = defeatMotion;
+  defeatMotion = null;
+  clearTimeout(timer);
+  screen.inert = wasInert;
+  screen.classList.remove("core-defeat-fall");
+  layer.remove();
+}
+
 function endRun() {
+  if (defeatMotion) return;
   battle.active = false;
   setResolving(false);   // v1.4.3：敗北離場，解除結算鎖＋清殘留特效
   clearBattleFx();
   sfx.play("defeat");
   const depth = Math.max(1, run.layer + 1);
+  let deathShards = 0;
+  const defeatReview = typeof metaGetDefeatReview === "function" ? metaGetDefeatReview() : null;
+  if (!run.standardCleared && typeof metaAwardDeath === "function") {
+    deathShards = metaAwardDeath();
+  }
+  if (typeof metaMarkRunEnded === "function") metaMarkRunEnded();
+  if (typeof clearActiveRun === "function") clearActiveRun();
   document.getElementById("end-title").textContent = "💀 行動值耗盡…";
   document.getElementById("end-detail").textContent =
-    `存活到第 ${run.cycle} 輪第 ${depth} 層 ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張`;
+    `存活到第 ${run.cycle} 輪第 ${depth} 層 ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張` +
+    (deathShards > 0 ? ` ／ 獲得 +${deathShards} 💠 餘燼碎晶` : "");
+  const review = document.getElementById("defeat-review");
+  if (review && defeatReview) {
+    review.classList.remove("hidden");
+    document.getElementById("defeat-review-title").textContent = `燈燈戰術復盤｜${defeatReview.title}`;
+    document.getElementById("defeat-review-advice").textContent = defeatReview.advice;
+  }
   if (typeof renderLampRunReport === "function") renderLampRunReport("end", false);
-  showScreen("end");
+  const screen = document.getElementById("screen-battle");
+  const end = document.getElementById("screen-end");
+  if (run.act > 0 || !coreStageMotion() || !screen?.classList.contains("active") || !end) {
+    showScreen("end");
+    return;
+  }
+  const wasInert = screen.inert;
+  const layer = mountCoreStageEffect("core-defeat-flash");
+  const gen = battle.animGen;
+  const timer = setTimeout(() => {
+    cancelDefeatMotion();
+    if (battle.animGen !== gen || !screen.classList.contains("active")) return;
+    end.classList.add("core-defeat-result");
+    activateScreen("end");
+    setTimeout(() => end.classList.remove("core-defeat-result"), 260);
+  }, 450);
+  defeatMotion = { screen, layer, wasInert, timer };
+  screen.inert = true;
+  screen.classList.add("core-defeat-fall");
 }
 
 /* ============================================================
  * 【開局】
  * ============================================================ */
-// 只初始化 run 資料（不切畫面）：主畫面載入時先備妥牌組與地圖
-function initRunState() {
+// 初始化 run 資料；renderUI=false 供標題畫面預備資料而不生成地圖與 HUD。
+function initRunState(options) {
+  delete run.runId;   // 整備或教學不建立／覆蓋正式斷點
+  run.arenaBonus = false;
+  const renderUI = !options || options.renderUI !== false;
   run.act = CONFIG.playerMaxAct;
   run.slain = 0;   // 打倒的怪物數：戰後行動值恢復量隨此成長
   run.passives = { hand: 0, recover: 0, shield: 0 };   // 商店永久被動（新局重置）
@@ -1102,6 +1193,9 @@ function initRunState() {
   run.cycle = 1;
   run.layer = -1;
   run.nodeIndex = -1;
+  run.isEndless = false;
+  run.standardCleared = false;
+  run.awardedShards = 0;
   run.restVisits = 0;
   run.restActionsLeft = 0;
   run.deck = [
@@ -1120,31 +1214,177 @@ function initRunState() {
   run.map = generateMap();
   run.reachable = run.map[0].map((_, i) => ({ layer: 0, index: i }));
   run.path = [];
-  updateHud();
-  renderMap();
+  if (renderUI) {
+    updateHud();
+    renderMap();
+  }
+}
+
+const TUTORIAL_ENTRY_BANNER_KEY = "pd_tutorial_entry_banner_seen_v1";
+
+function showSaveLoadTransition(button) {
+  const overlay = document.createElement("div");
+  overlay.className = "abyss-save-transition";
+  overlay.setAttribute("role", "status");
+  overlay.setAttribute("aria-live", "polite");
+  const match = String(button.textContent || "").match(/(?:第|Floor)\s*(\d+)\s*層?/i);
+  const floor = match ? match[1] : "1";
+  const top = document.createElement("div");
+  top.className = "abyss-save-curtain top";
+  const bottom = document.createElement("div");
+  bottom.className = "abyss-save-curtain bottom";
+  const label = document.createElement("span");
+  label.className = "abyss-memory-seal";
+  label.textContent = document.documentElement.lang === "en"
+    ? `◆ MEMORY SYNC · RESTORING FLOOR ${floor} ◆`
+    : `◆ 記憶同步 · 還原第 ${floor} 層戰局 ◆`;
+  overlay.appendChild(top);
+  overlay.appendChild(bottom);
+  overlay.appendChild(label);
+  document.body.appendChild(overlay);
+  requestAnimationFrame(() => {
+    overlay.classList.add("is-closing");
+    label.classList.add("is-visible");
+  });
+  setTimeout(() => {
+    try {
+      if (typeof continueAdventure !== "function") throw new Error("continueAdventure is unavailable");
+      continueAdventure();
+    } catch (error) {
+      console.error("讀取冒險存檔失敗：", error);
+    }
+    overlay.classList.add("is-opening");
+    label.classList.remove("is-visible");
+    label.classList.add("is-fading");
+    setTimeout(() => overlay.remove(), 360);
+  }, 360);
+}
+
+function showFirstFloorEntry() {
+  if (typeof __test !== "undefined" || run.layer !== -1 || run.cycle !== 1) return;
+  const overlay = document.createElement("div");
+  overlay.className = "abyss-lift-gates";
+  overlay.setAttribute("aria-hidden", "true");
+  const left = document.createElement("div");
+  left.className = "abyss-lift-gate left";
+  const right = document.createElement("div");
+  right.className = "abyss-lift-gate right";
+  overlay.appendChild(left);
+  overlay.appendChild(right);
+  document.body.appendChild(overlay);
+  setTimeout(() => {
+    overlay.remove();
+    document.querySelectorAll("#screen-map .node.reachable").forEach((node, index) => {
+      node.style.animationDelay = `${index * 85}ms`;
+      node.classList.add("arrival-lit");
+      node.addEventListener("animationend", () => {
+        node.classList.remove("arrival-lit");
+        node.style.animationDelay = "";
+      }, { once: true });
+    });
+  }, 360);
+}
+
+function showFirstTutorialEntryBanner() {
+  if (typeof __test !== "undefined" || !document.getElementById("screen-battle")?.classList.contains("active") ||
+      !(battle.tutorial || (typeof tutorial !== "undefined" && tutorial.active)) ||
+      document.getElementById("tutorial-entry-banner")) return;
+  try {
+    if (localStorage.getItem(TUTORIAL_ENTRY_BANNER_KEY) === "1") return;
+    localStorage.setItem(TUTORIAL_ENTRY_BANNER_KEY, "1");
+  } catch (error) {
+    console.warn("無法記錄首次教學橫幅狀態：", error);
+  }
+  const english = document.documentElement.lang === "en";
+  const banner = document.createElement("div");
+  banner.id = "tutorial-entry-banner";
+  banner.className = "tutorial-entry-banner";
+  banner.setAttribute("role", "button");
+  banner.setAttribute("tabindex", "0");
+  const mascot = document.createElement("strong");
+  mascot.className = "tutorial-entry-mascot";
+  mascot.textContent = english ? "LAMPY" : "燈燈";
+  const message = document.createElement("span");
+  message.textContent = english
+    ? "First time in the dungeon? Follow me to learn one Field Fusion trick and you'll be set!"
+    : "第一次進地城？跟著本燈學一招戰地熔合就穩了！";
+  banner.appendChild(mascot);
+  banner.appendChild(message);
+  const dismiss = () => {
+    banner.classList.add("is-closing");
+    setTimeout(() => banner.remove(), 240);
+    document.removeEventListener("pointerdown", dismissOnPlay, true);
+  };
+  const dismissOnPlay = event => {
+    const target = event.target;
+    if (target && target.closest && target.closest("#hand .card, #board .cell")) dismiss();
+  };
+  banner.addEventListener("click", dismiss);
+  banner.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") dismiss();
+  });
+  document.addEventListener("pointerdown", dismissOnPlay, true);
+  document.body.appendChild(banner);
+  requestAnimationFrame(() => banner.classList.add("is-visible"));
+}
+
+function installAbyssEntryTransitions() {
+  if (typeof document === "undefined" || typeof __test !== "undefined") return;
+  document.addEventListener("click", event => {
+    const button = event.target && event.target.closest && event.target.closest("#title-continue-btn");
+    if (!button || button.hidden) return;
+    if (button.dataset.saveTransition) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    button.dataset.saveTransition = "1";
+    showSaveLoadTransition(button);
+    setTimeout(() => { delete button.dataset.saveTransition; }, 760);
+  }, true);
+  const battleScreen = document.getElementById("screen-battle");
+  if (battleScreen && typeof MutationObserver === "function") {
+    const observer = new MutationObserver(showFirstTutorialEntryBanner);
+    observer.observe(battleScreen, { attributes: true, attributeFilter: ["class"] });
+  }
 }
 
 function newRun(opts) {
   const o = opts || {};
   initRunState();
+  const enterStartedRun = () => {
+    if (typeof metaTechHas === "function" && metaTechHas("econ-relay")) run.gold += 15;
+    if (typeof startActiveRun === "function") startActiveRun();
+    if (o.deferFirstFloorEntry) {
+      showScreen("map");
+      if (typeof o.onStartedRun === "function") o.onStartedRun();
+      return;
+    }
+    showFirstFloorEntry();
+    showScreen("map");
+  };
   // v1.8.x：指定配置直接套；測試環境或沒有彈窗節點時一律套 01，不卡流程
-  if (o.loadoutId) { applyStarterLoadout(o.loadoutId); showScreen("map"); return; }
+  if (o.loadoutId) { applyStarterLoadout(o.loadoutId); enterStartedRun(); return; }
   const modal = (typeof document !== "undefined" && document) ? document.getElementById("loadout-popup") : null;
   if (typeof __test !== "undefined") {
     // 自動化測試：不卡彈窗；未指定配置時維持既有開局狀態（既有測試全數相容）
-    if (!o.loadoutId) { showScreen("map"); return; }
+    if (!o.loadoutId) { enterStartedRun(); return; }
     applyStarterLoadout(o.loadoutId);
-    showScreen("map");
+    enterStartedRun();
     return;
   }
+
+  installAbyssEntryTransitions();
   if (o.noPopup || !modal) {
     applyStarterLoadout(STARTER_LOADOUT_DEFAULT);
-    showScreen("map");
+    enterStartedRun();
     return;
   }
   showLoadoutChoice(function (id) {
     applyStarterLoadout(id);
-    showScreen("map");
+    enterStartedRun();
   });
 }
 
@@ -1200,7 +1440,7 @@ function showRelicChoice(ids, onDone) {
     div.className = "relic-choice";
     div.setAttribute("data-relic", id);
     div.setAttribute("data-desc", `${r.name}：${r.desc} ／ 點擊領取`);
-    div.innerHTML = `<div class="relic-choice-icon">${r.icon}</div>` +
+    div.innerHTML = `<div class="relic-choice-icon"><span class="px-inline-icon" aria-hidden="true">${getRelicIconSvg(id)}</span></div>` +
       `<div class="relic-choice-name">${r.name}</div>` +
       `<div class="relic-choice-desc">${r.desc}</div>`;
     div.addEventListener("pointerdown", (e) => {
@@ -1221,7 +1461,7 @@ function pickRelicChoice(id, onDone) {
   if (isDeckDrawerPopupClosing(modal)) return;
   if (grantRelic(id)) {
     const r = RELICS[id];
-    log(`💎 拾獲聖物：${r.icon} ${r.name}——${r.desc}`);
+    log(`拾獲聖物：${r.name}——${r.desc}`);
   }
   if (typeof renderBattleSide === "function") renderBattleSide();   // 側欄聖物欄即時更新
   updateHud();
@@ -1244,15 +1484,15 @@ function skipRelicChoice(onDone) {
  *   4 個卡包不同金額，內容不可見，隨機開一張加入牌組
  * ============================================================ */
 const POST_PACKS = [
-  { kind: "blue",    icon: "🃏", name: "戰士卡包", desc: "必出特殊骰，有機率超新星／重裝骰", price: 15 },
-  { kind: "red",     icon: "⚙",  name: "機關卡包", desc: "開 3 張紅卡挑 1 張（精準構築）", price: 25 },
-  { kind: "green",   icon: "🌿", name: "秘術卡包",
+  { kind: "blue",    icon: "blue", name: "戰士卡包", desc: "必出特殊骰，有機率超新星／重裝骰", price: 15 },
+  { kind: "red",     icon: "red",  name: "機關卡包", desc: "開 3 張紅卡挑 1 張（精準構築）", price: 25 },
+  { kind: "green",   icon: "green", name: "秘術卡包",
     desc: "綠色特殊卡（第 2 層起必定上架，每店限購 1）",
     tag: "含回復／護盾／追加傷稀有綠卡",
     price: 25 },
-  { kind: "rainbow", icon: "✨", name: "奇蹟卡包", desc: "全卡池：含特殊骰與融合產物", price: 60 },
+  { kind: "rainbow", icon: "rainbow", name: "奇蹟卡包", desc: "全卡池：含特殊骰與融合產物", price: 60 },
   // v1.4.6：物品（白色）卡包——開 3 張挑 1；物品卡跟其他卡一起洗進牌堆、抽到手裡
-  { kind: "item",    icon: "🎒", name: "物品卡包",
+  { kind: "item",    icon: "item", name: "物品卡包",
     desc: "開 3 張白色物品卡挑 1 張（每店限購 1）",
     tag: "回復／護盾／增傷／控制",
     price: 30 },
@@ -1286,20 +1526,28 @@ function postShopPool(kind) {
   ];
 }
 
-function openPostShop(goldEarned) {
+let postShopGoldEarned = 0;
+function savePostShopCheckpoint() {
+  if (typeof saveActiveRun === "function") saveActiveRun({
+    kind: "postShop", gold: postShopGoldEarned, stock: postShopStock.map(pack => pack.kind), bought: [...postShopBought],
+  });
+}
+
+function openPostShop(goldEarned, saved = null) {
   const panel = document.getElementById("post-shop");
   if (!panel) { finishNode(); return; }   // 沒有面板就照舊完成節點
   openDeckDrawerPopup(panel, panel, { backdrop: false });
-  sfx.play("mystery");   // 戰後商店開箱音
-  // 每店重新上架：第 2 層起秘術包必定上架（前期就能入手綠卡）；第 1 層維持機率刷出
-  postShopStock = POST_PACKS.filter(p =>
-    p.kind !== "green" || run.layer >= (CONFIG.greenPackFromLayer || 1) ||
-    rand(100) < CONFIG.greenPackChance);
-  postShopBought = new Set();
+  if (!saved) sfx.play("mystery");
+  // 續玩沿用已上架的卡包，不重抽也不重發金幣。
+  postShopStock = saved ? saved.stock.map(kind => POST_PACKS.find(pack => pack.kind === kind)) : POST_PACKS.filter(p =>
+    p.kind !== "green" || run.layer >= (CONFIG.greenPackFromLayer || 1) || rand(100) < CONFIG.greenPackChance);
+  postShopBought = new Set(saved ? saved.bought : []);
+  postShopGoldEarned = goldEarned || 0;
   clearPostPackChoice();
-  document.getElementById("post-shop-earned").textContent = goldEarned || 0;
+  document.getElementById("post-shop-earned").textContent = postShopGoldEarned;
   document.getElementById("post-shop-result").textContent = "挑一個卡包試試手氣（第 2 層起秘術包必定上架）";
   renderPostPacks();
+  savePostShopCheckpoint();
 }
 
 function renderPostPacks() {
@@ -1309,21 +1557,23 @@ function renderPostPacks() {
   const goldEl = document.getElementById("post-shop-gold");
   if (goldEl) goldEl.textContent = run.gold;
   const stock = postShopStock.length ? postShopStock : POST_PACKS;
-  stock.forEach(p => {
+  stock.forEach(base => {
+    const p = { ...base, price: abyssShopPrice(base.price) };
     const div = document.createElement("div");
     div.className = "pack " + p.kind + (run.gold < p.price ? " disabled" : "");
-    // 價格一律取 POST_PACKS[].price（單一來源），不在別處硬寫數字
+    // 基價取 POST_PACKS；標價與扣款共用同一個通膨算式。
     div.innerHTML =
-      `<div class="pack-icon">${p.icon}</div><div class="pack-name">${p.name}</div>` +
+      `<div class="pack-icon"><span class="px-inline-icon" aria-hidden="true">${getPackIconSvg(p.kind || p.icon)}</span></div><div class="pack-name">${p.name}</div>` +
       `<div class="pack-desc">${p.desc}</div>` +
       (p.tag ? `<div class="pack-tag">${p.tag}</div>` : "") +
-      `<div class="pack-price">🪙 ${p.price}</div>`;
-    div.addEventListener("pointerdown", (e) => { e.preventDefault(); buyPostPack(p); });
+      `<div class="pack-price">${pxPrice(p.price)}</div>`;
+    div.addEventListener("pointerdown", (e) => { e.preventDefault(); buyPostPack(base); });
     row.appendChild(div);
   });
 }
 
-function buyPostPack(p) {
+function buyPostPack(base) {
+  const p = { ...base, price: abyssShopPrice(base.price) };
   // 秘術包／機關包每店限購 1：買過就下架（機關包是構築性三選一，不該有錢就能刷）
   if (p.kind === "green" && postShopBought.has("green")) {
     const res = document.getElementById("post-shop-result");
@@ -1366,10 +1616,11 @@ function buyPostPack(p) {
   run.deck.push(card);
   updateHud();
   sfx.play("pickup");   // 開包出卡（抽牌音）
-  log(`🎁 ${p.name}開出：「${cardName(card)}」`);
+  log(`${p.name}開出：「${cardName(card)}」`);
   const res = document.getElementById("post-shop-result");
-  if (res) res.textContent = `🎁 ${p.name}開出：「${cardName(card)}」${cardDesc(card)}`;
+  if (res) res.textContent = `${p.name}開出：「${cardName(card)}」${cardDesc(card)}`;
   renderPostPacks();
+  savePostShopCheckpoint();
   showCardPopup(card, "獲得卡牌", null, "收下");   // 全屏彈窗展示開到的卡
 }
 
@@ -1384,7 +1635,7 @@ function showPostPackChoice(pack, picks) {
   postPackChoiceEl = choiceEl;
   const label = document.createElement("div");
   label.className = "choice-label";
-  label.textContent = `${pack.name}進貨了：挑 1 張帶走（🪙 ${pack.price}，點卡結帳）`;
+  label.textContent = `${pack.name}進貨了：挑 1 張帶走（${pack.price} 金幣，點卡結帳）`;
   choiceEl.appendChild(label);
   picks.forEach(tpl => {
     const card = makeCard({ ...tpl });
@@ -1407,11 +1658,12 @@ function showPostPackChoice(pack, picks) {
       run.deck.push(got);
       updateHud();
       sfx.play("pickup");
-      log(`🎁 ${pack.name}選購：「${cardName(got)}」`);
+      log(`${pack.name}選購：「${cardName(got)}」`);
       const res = document.getElementById("post-shop-result");
-      if (res) res.textContent = `🎁 ${pack.name}選購：「${cardName(got)}」${cardDesc(got)}`;
+      if (res) res.textContent = `${pack.name}選購：「${cardName(got)}」${cardDesc(got)}`;
       clearPostPackChoice();
       renderPostPacks();
+      savePostShopCheckpoint();
       showCardPopup(got, "獲得卡牌", null, "收下");
     });
     choiceEl.appendChild(el);
@@ -1455,10 +1707,100 @@ function scaledMonsterConfig(nodeType, cycle) {
   };
 }
 
+/**
+ * 鎖定並發放第 5 層標準通關餘燼碎晶，防止凱旋或無盡途中陣亡重複/遺失獎勵。
+ */
+function lockStandardClearReward(outcome) {
+  if (run.standardCleared) return run.awardedShards || 0;
+  run.standardCleared = true;
+  const base = CONFIG.standardClearShardsBase || 40;
+  const gained = (typeof metaAwardClear === "function") ? metaAwardClear(base, outcome) : 0;
+  run.awardedShards = Math.max(run.awardedShards || 0, gained);
+  return gained;
+}
+
+/**
+ * 無盡模式（第 6 層＋）每推進一層額外追加餘燼碎晶並寫入存檔。
+ */
+function awardEndlessLayerShards() {
+  if (!run.isEndless || typeof metaProgression === "undefined") return 0;
+  const base = CONFIG.endlessLayerBonusShards || 20;
+  const bonus = typeof metaAwardEndlessNode === "function" ? metaAwardEndlessNode(base) : base;
+  if (typeof metaAwardEndlessNode !== "function") {
+    metaProgression.shards += base;
+    run.awardedShards = (run.awardedShards || 0) + base;
+    if (typeof saveMetaProgression === "function") saveMetaProgression();
+  }
+  if (!bonus) return 0;
+  log(`♾️ 無盡深淵推進獎勵：+${bonus} 💠 餘燼碎晶`);
+  return bonus;
+}
+
+/**
+ * 擊敗第 5 層（第 5 輪）最終首領時，彈出「榮耀凱旋／踏入無盡深淵」雙軌抉擇彈窗。
+ */
+function showVictoryChoice() {
+  battle.active = false;
+  // An older checkpoint can replay the boss rewards but not the already committed branch choice.
+  if (!run.standardCleared && typeof metaRunReceipt === "function" && metaRunReceipt()?.standardOutcome === "endless") {
+    chooseEndlessMode();
+    return;
+  }
+  if (typeof saveActiveRun === "function") saveActiveRun({ kind: "victory" });
+  if (typeof sfx !== "undefined" && sfx.play) sfx.play("victory");
+  const base = CONFIG.standardClearShardsBase || 40;
+  const depth = Math.max(0, Math.min(33, Number(run.metaDepth) || 0));
+  const firstBonus = (depth > 0 && typeof metaProgression !== "undefined" && !metaProgression.firstEdictClear) ? 25 : 0;
+  const preview = Math.round(base * (1 + depth * 0.25)) + firstBonus;
+  const modal = (typeof document !== "undefined" && document.getElementById) ? document.getElementById("victory-modal") : null;
+  const summary = (typeof document !== "undefined" && document.getElementById) ? document.getElementById("victory-modal-summary") : null;
+  if (summary) {
+    summary.innerHTML =
+      `<div><div style="color:#f5b942;font-weight:bold;">已達成第 ${CONFIG.standardClearCycle} 層標準通關（深淵 ${depth} 階）</div>` +
+      `<div style="font-size:12px;color:#cbd5e1;">最高通關深度紀錄將刷新並解鎖高階戒律</div></div>` +
+      `<div style="font-size:16px;font-weight:bold;color:#38bdf8;">+${preview} 💠 餘燼碎晶</div>`;
+  }
+  if (modal && modal.classList) {
+    modal.classList.remove("hidden");
+  }
+}
+
+function chooseVictoryExit() {
+  const modal = (typeof document !== "undefined" && document.getElementById) ? document.getElementById("victory-modal") : null;
+  if (modal && modal.classList) modal.classList.add("hidden");
+  const gained = lockStandardClearReward("exit");
+  if (typeof metaMarkRunEnded === "function") metaMarkRunEnded();
+  if (typeof clearActiveRun === "function") clearActiveRun();
+  if (typeof sfx !== "undefined" && sfx.play) sfx.play("victory");
+  const titleEl = document.getElementById("end-title");
+  const detailEl = document.getElementById("end-detail");
+  const defeatReview = document.getElementById("defeat-review");
+  if (defeatReview) defeatReview.classList.add("hidden");
+  if (titleEl) titleEl.textContent = "🏆 榮耀凱旋！5 層標準通關勝利";
+  if (detailEl) {
+    detailEl.textContent =
+      `通關第 ${run.cycle} 輪（深淵 ${run.metaDepth || 0} 階） ／ 獲得 +${gained} 💠 餘燼碎晶 ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張`;
+  }
+  if (typeof renderLampRunReport === "function") renderLampRunReport("end", true);
+  showScreen("end");
+}
+
+function chooseEndlessMode() {
+  const modal = (typeof document !== "undefined" && document.getElementById) ? document.getElementById("victory-modal") : null;
+  if (modal && modal.classList) modal.classList.add("hidden");
+  const gained = lockStandardClearReward("endless");
+  run.isEndless = true;
+  log(`♾️ 已將 +${gained} 💠 通關碎晶保底入袋，踏入第 6 層起無盡深淵！`);
+  showCycleClear();
+}
+
 // Boss 打完：輪次結算 + 三選一永久成長
 function showCycleClear() {
   battle.active = false;
-  document.getElementById("cycle-title").textContent = `🏅 第 ${run.cycle} 輪完成！`;
+  if (typeof saveActiveRun === "function") saveActiveRun({ kind: "cycle" });
+  document.getElementById("cycle-title").textContent = run.isEndless
+    ? `♾️ 第 ${run.cycle} 輪完成（無盡深淵）！`
+    : `🏅 第 ${run.cycle} 輪完成！`;
   document.getElementById("cycle-detail").textContent =
     `行動值 ${run.act} ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張` +
     ` ／ 下一輪怪物血量：小怪 ×1.5~3／Boss ×1.6（溫和指數）、攻擊力 +0.8 倍／輪、骰子 +${CONFIG.endlessDiceGrowth}` +
@@ -1496,6 +1838,7 @@ function nextCycle() {
   run.reachable = run.map[0].map((_, i) => ({ layer: 0, index: i }));
   updateHud();
   renderMap();
+  if (typeof saveActiveRun === "function") saveActiveRun({ kind: "map" });
   showScreen("map");
 }
 

@@ -16,7 +16,10 @@ const PX_COLORS = {
   c: "#a9d6ff", // 冰藍
   d: "#0a2b4a", // 暗藍
   s: "#9fb6cd", // 冷灰
-  m: "#b01d33"  // 暗紅（原洋紅）
+  m: "#b01d33", // 暗紅（原洋紅）
+  T: "#ffdf79", // 金幣亮面
+  U: "#cf9436", // 金邊
+  V: "#89541e"  // 金色暗部
 };
 
 const PX_GRIDS = {
@@ -836,20 +839,351 @@ const PX_GRIDS = {
     "................",
     "................"
   ],
+  speaker: [
+    "................",
+    "................",
+    "................",
+    "......k.........",
+    ".....kck...k....",
+    "....kcck....k...",
+    "..kkbcck.k..k...",
+    "..kcbcck..k..k..",
+    "..kcbcck..k..k..",
+    "..kkbcck.k..k...",
+    "....kcck....k...",
+    ".....kck...k....",
+    "......k.........",
+    "................",
+    "................",
+    "................"
+  ],
+  speaker_mute: [
+    "................",
+    "................",
+    "................",
+    "......k.........",
+    ".....kck........",
+    "....kcck.k..k...",
+    "..kkbcck.krk....",
+    "..kcbcck..r.....",
+    "..kcbcck..r.....",
+    "..kkbcck.krk....",
+    "....kcck.k..k...",
+    ".....kck........",
+    "......k.........",
+    "................",
+    "................",
+    "................"
+  ],
+  gear: [
+    "................",
+    "................",
+    "......kkk.......",
+    "......ksk.......",
+    "...kkkssskkk....",
+    "...ksssssssk....",
+    "....ksskkksskk..",
+    "..ksssksdsksk...",
+    "..ksssksdsksk...",
+    "....ksskkksskk..",
+    "...ksssssssk....",
+    "...kkkssskkk....",
+    "......ksk.......",
+    "......kkk.......",
+    "................",
+    "................"
+  ],
+  coin: [
+    "................",
+    "................",
+    "......kkkk......",
+    "....kkUTTUkk....",
+    "...kUTTTTTTUk...",
+    "...kTTwwTTTUk...",
+    "..kTTTwTTTTUUk..",
+    "..kTTTwTTTTUUk..",
+    "..kTTTTTTTUUUk..",
+    "..kUTTTTUUUUUk..",
+    "...kUUUUUUVVk...",
+    "...kUUUVVVVUk...",
+    "....kkUUUUkk....",
+    "......kkkk......",
+    "................",
+    "................"
+  ],
+  shard: [
+    "................",
+    "................",
+    ".......kk.......",
+    "......kwwk......",
+    ".....kwccbk.....",
+    "....kcccbdbk....",
+    "...kwccbbddbk...",
+    "..kTbbccbbdddk..",
+    "..kUbbccbddTUk..",
+    "...kdbbdddUUk...",
+    "....kddbdUUk....",
+    ".....kddUUk.....",
+    "......kUUk......",
+    ".......kk.......",
+    "................",
+    "................"
+  ],
+  curse: [
+    "................",
+    "................",
+    ".....kkkkkk.....",
+    "....kwwssssk....",
+    "...kwwwwssssk...",
+    "..kwwwwssssssk..",
+    "..kwkkwwkksssk..",
+    "..kwkkwwkksssk..",
+    "..kwwwwkssssk...",
+    "...kwwkkskssk...",
+    "....kswssssk....",
+    "....kskskskk....",
+    ".....kkkkkk.....",
+    "................",
+    "................"
+  ],
 };
+
+// 聖物與卡包使用獨立色票，避免影響舊的棋盤／HUD 圖示。
+const PX_LOOT_COLORS = { K: "#0b4375", Y: "#f5b942", R: "#d6253d", B: "#38bdf8", G: "#22c55e" };
+const PX_RELIC_ART = {
+  compass: [
+    "................", "................", "......KKKK......", "....KKYYYYKK....",
+    "...KYYBBBBYYK...", "...KYBBBBBBYK...", "..KYBBBBRBBBYK..", "..KYBBBRRBBBYK..",
+    "..KYBBRKBBBBYK..", "..KYBYYBBBBBYK..", "...KYBBBBBBYK...", "...KYYBBBBYYK...",
+    "....KKYYYYKK....", "......KKKK......", "................", "................"
+  ],
+  tongs: [
+    "................", "................", "..KRRK....KRRK..", "..KRRK....KRRK..",
+    "...KRK....KRK...", "...KRYK..KYRK...", "....KRYKKYRK....", ".....KRYRRK.....",
+    "......KYYK......", ".....KRKKRK.....", "....KRR..RRK....", "...KRRK..KRRK...",
+    "...KKK....KKK...", "................", "................", "................"
+  ],
+  scope: [
+    "................", "................", "......KBBK......", "......KBBK......",
+    ".....KKBBKK.....", "....KBBBBBBK....", "..KKBBK..KBBKK..", "..BBBKBYYBKBBB..",
+    "..BBBKBYYBKBBB..", "..KKBBK..KBBKK..", "....KBBBBBBK....", ".....KKBBKK.....",
+    "......KBBK......", "......KBBK......", "................", "................"
+  ],
+  beads: [
+    "................", "................", "......KYYK......", "....KBKYYKBK....",
+    "...KBK....KBK...", "...KBK....KBK...", "..KYK......KYK..", "..KYK......KYK..",
+    "...KBK....KBK...", "....KBKKKKBK....", ".....KYYYYK.....", "......KYYK......",
+    ".......YK.......", "................", "................", "................"
+  ],
+  shard: [
+    "................", "................", "....KKRRRRKK....", "...KRRYYYYRRK...",
+    "..KRRYYYKKYRRK..", "..KRRYYK.YYRRK..", "..KRRYK.YYYRRK..", "...KRRKKYYYRK...",
+    "....KRRYYYYK....", "....KRKKRRRK....", "...KRRK.KRRK....", "...KRK...KRK....",
+    "...KK.....KK....", "................", "................", "................"
+  ],
+  crucible_twin: [
+    "................", "................", "................", "................",
+    "....BB....YY....", "...BB....YY.....", "..KKKKK.KKKKK...", "..KBBBK.KYYYK...",
+    "..KBBBK.KYYYK...", "...KBK...KYK....", "...KBK...KYK....", "..KKKKK.KKKKK...",
+    "................", "................", "................", "................"
+  ],
+  bulwark: [
+    "................", "................", "..KKKKKKKKKKKK..", "..KYYYYYYYYYYK..",
+    "..KYKKBBKKBBYK..", "..KYKBKKBBBKYK..", "..KYKBBKBBBKYK..", "..KYKKBBKKBBYK..",
+    "..KYBBBBBBBBYK..", "...KYBBBBBBYK...", "....KYBBBBYK....", ".....KYBBYK.....",
+    "......KYYK......", ".......KK.......", "................", "................"
+  ],
+  hourglass: [
+    "................", "................", "...KKKKKKKKKK...", "...KYYYYYYYYK...",
+    "...KBBBBBBBBK...", "....KBBYYBBK....", ".....KBYYBK.....", "......KYYK......",
+    "......KYYK......", ".....KBBBBK.....", "....KBBYYBBK....", "...KBBYYYYBBK...",
+    "...KYYYYYYYYK...", "...KKKKKKKKKK...", "................", "................"
+  ],
+  scale: [
+    "................", "................", ".......KK.......", "......KYYK......",
+    "...KYYYYYYYYK...", "....K..YY..K....", "...KYK.YY.KYK...", "...K.K.YY.K.K...",
+    "..KYYYKYYKYYYK..", "...KKK.YY.KKK...", ".......YY.......", ".....KYYYYK.....",
+    "....KKKKKKKK....", "................", "................", "................"
+  ],
+  cube: [
+    "................", "................", ".......KK.......", ".....KKBBKK.....",
+    "...KKBBYYBBKK...", "..KBBYYBBYYBBK..", "..KRKBYYYYBKYK..", "..KRYKKBBKKBYK..",
+    "..KRRYYKKBYYBK..", "..KYRRRKKBBYYK..", "...KYRRKKYBBK...", ".....KRKKYK.....",
+    ".......KK.......", "................", "................", "................"
+  ],
+  adrenaline: [
+    "................", "................", "..........KYYK..", ".........KYYK...",
+    "........KYYK....", "......KKBYK.....", ".....KBBBK......", "....KBRBK.......",
+    "...KBBRK........", "..KBBBK.........", "...KBK..........", "....K...........",
+    "...B............", "................", "................", "................"
+  ],
+  vampire_clock: [
+    "................", "................", ".......KYYK.....", "........KK......",
+    ".....KKKKKK.....", "....KYYYYYYK....", "...KYRRRRRRYK...", "..KYRRRBRRRRYK..",
+    "..KYRRRBBRRRYK..", "..KYRRRBRRRRYK..", "...KYRRRRRRYK...", "....KYYYYYYK....",
+    ".....KKKKKK.....", "................", "................", "................"
+  ],
+  crucible: [
+    "................", "................", "......BRR.......", ".....BYR........",
+    "....BRR.........", "....KBR.........", "...KKKKKKKKKK...", "...KYYYYYYYYK...",
+    "....KBRBBRBK....", "....KBBRRBBK....", ".....KBBBBK.....", "......KBBK......",
+    "....KKKKKKKK....", "................", "................", "................"
+  ],
+  supercoil: [
+    "................", "................", "................", "................",
+    "..KK............", "..KBBKKKKKK.....", "...KBYBYBYBK....", "...KBYBYBYBBKK..",
+    "...KBYBYBYBYBK..", "...KBYBYBYBBKK..", "...KBYBYBYBK....", "....KKKKKKK.....",
+    "................", "................", "................", "................"
+  ],
+  fuse: [
+    "................", "................", "................", ".....KKKK.......",
+    "....KYYYYK......", ".....KRRK.......", ".....KRRK..BB...", ".....KRYK.BB....",
+    ".....KYYKBB.....", ".....KYRK.......", ".....KRRK.......", "....KYYYYK......",
+    ".....KKKK.......", "................", "................", "................"
+  ],
+  ice_hammer: [
+    "................", "................", "................", "....KKKKKKKK....",
+    "...KBBBBBBBBK...", "..KBBBBYBBBBBK..", "..KBBBBBBBBBBK..", "...KKKKKKKKKK...",
+    ".......KYYK.....", ".......KYYK.....", ".......KYYK.....", ".......KYYK.....",
+    ".......KKKK.....", "................", "................", "................"
+  ],
+  fallback: [
+    "................", "................", "................", "......KKKK......",
+    ".....KYYYYK.....", "....KYYBBYYK....", "...KYYBBBBYYK...", "..KYYBBBBBBYYK..",
+    "...KYYBBBBYYK...", "....KYYBBYYK....", ".....KYYYYK.....", "......KKKK......",
+    "................", "................", "................", "................"
+  ]
+};
+const PX_PACK_ART = {
+  blue: [
+    "................", "................", "...KKKKKKKKKK...", "..KYYYYYYYYYYK..",
+    "..KBBKKKKKKBBK..", "..KBBK....KBBK..", "..KBB..B..BBBK..", "..KBB..B..BBBK..",
+    "..KBB...BB.BBK..", "..KBB..B..BBBK..", "..KBB..B..BBBK..", "..KBBKKKKKKBBK..",
+    "..KYYYYYYYYYYK..", "...KKKKKKKKKK...", "................", "................"
+  ],
+  red: [
+    "................", "................", "...KKKKKKKKKK...", "..KYYYYYYYYYYK..",
+    "..KBBKKKKKKBBK..", "..KBBK....KBBK..", "..KBB..R.R.BBK..", "..KBB.RRRRRBBK..",
+    "..KBB.RRBRRBBK..", "..KBB.RRRRRBBK..", "..KBB..R.R.BBK..", "..KBBKKKKKKBBK..",
+    "..KYYYYYYYYYYK..", "...KKKKKKKKKK...", "................", "................"
+  ],
+  green: [
+    "................", "................", "...KKKKKKKKKK...", "..KYYYYYYYYYYK..",
+    "..KBBKKKKKKBBK..", "..KBBK....KBBK..", "..KBB....G.BBK..", "..KBB...GG.BBK..",
+    "..KBB..GGG.BBK..", "..KBB.GGG..BBK..", "..KBB.G....BBK..", "..KBBKKKKKKBBK..",
+    "..KYYYYYYYYYYK..", "...KKKKKKKKKK...", "................", "................"
+  ],
+  rainbow: [
+    "................", "................", "...KKKKKKKKKK...", "..KYYYYYYYYYYK..",
+    "..KBBKKKKKKBBK..", "..KBBK....KBBK..", "..KBB...B..BBK..", "..KBB..YBY.BBK..",
+    "..KBB.RRBRRBBK..", "..KBB..YBY.BBK..", "..KBB...G..BBK..", "..KBBKKKKKKBBK..",
+    "..KYYYYYYYYYYK..", "...KKKKKKKKKK...", "................", "................"
+  ],
+  item: [
+    "................", "................", "...KKKKKKKKKK...", "..KYYYYYYYYYYK..",
+    "..KBBKKKKKKBBK..", "..KBBK....KBBK..", "..KBB..YYY.BBK..", "..KBB.YK.KYBBK..",
+    "..KBB.YYYYYBBK..", "..KBB.YBBBYBBK..", "..KBB.YYYYYBBK..", "..KBBKKKKKKBBK..",
+    "..KYYYYYYYYYYK..", "...KKKKKKKKKK...", "................", "................"
+  ],
+  fallback: [
+    "................", "................", "...KKKKKKKKKK...", "..KYYYYYYYYYYK..",
+    "..KBBKKKKKKBBK..", "..KBBK....KBBK..", "..KBB...Y..BBK..", "..KBB..YYY.BBK..",
+    "..KBB.YYBYYBBK..", "..KBB..YYY.BBK..", "..KBB...Y..BBK..", "..KBBKKKKKKBBK..",
+    "..KYYYYYYYYYYK..", "...KKKKKKKKKK...", "................", "................"
+  ]
+};
+
+// 舊顯示資料可能只有 Emoji；有 ID 時以 ID 區分雙生／單坩堝。
+const PX_RELIC_ALIASES = {
+  "🧭": "compass",
+  "🔥": "tongs",
+  "🎯": "scope",
+  "📿": "beads",
+  "🩸": "shard",
+  "⚗": "crucible",
+  "🛡": "bulwark",
+  "⏳": "hourglass",
+  "⚖": "scale",
+  "🎲": "cube",
+  "💉": "adrenaline",
+  "🕰": "vampire_clock",
+  "🔌": "supercoil",
+  "🧯": "fuse",
+  "🔨": "ice_hammer"
+};
+const PX_PACK_ALIASES = {
+  "🃏": "blue",
+  "⚙": "red",
+  "🌿": "green",
+  "✨": "rainbow",
+  "🎒": "item"
+};
+
+function pxLootSvg(idOrEmoji, art, aliases) {
+  const key = typeof idOrEmoji === "string" ? idOrEmoji.trim().replace(/[\uFE0E\uFE0F]/g, "") : "";
+  const id = Object.hasOwn(art, key) ? key : (Object.hasOwn(aliases, key) ? aliases[key] : "fallback");
+  return pxGridSvg(art[id], "px-icon", PX_LOOT_COLORS);
+}
+
+function getRelicIconSvg(idOrEmoji) {
+  return pxLootSvg(idOrEmoji, PX_RELIC_ART, PX_RELIC_ALIASES);
+}
+
+function getPackIconSvg(idOrEmoji) {
+  return pxLootSvg(idOrEmoji, PX_PACK_ART, PX_PACK_ALIASES);
+}
 
 /* 將網格轉成 SVG 字串；rows 自動補齊/裁切為 16 寬，避免手誤 */
 function pxSvg(key, cls) {
   const grid = PX_GRIDS[key];
-  if (!grid) return "";
-  let rects = "";
+  return grid ? pxGridSvg(grid, cls, PX_COLORS) : "";
+}
+
+const PX_GRID_SVG_CACHE = new WeakMap();
+function pxGridSvg(grid, cls, palette) {
+  let variants = PX_GRID_SVG_CACHE.get(grid);
+  if (!variants) {
+    variants = new Map();
+    PX_GRID_SVG_CACHE.set(grid, variants);
+  }
+  let classes = variants.get(palette);
+  if (!classes) {
+    classes = new Map();
+    variants.set(palette, classes);
+  }
+  const className = cls || "px-icon";
+  if (classes.has(className)) return classes.get(className);
+
+  const pathsByFill = new Map();
   for (let y = 0; y < grid.length && y < 16; y++) {
     const row = (grid[y] + "................").slice(0, 16);
     for (let x = 0; x < 16; x++) {
-      const fill = PX_COLORS[row[x]];
+      const fill = palette[row[x]];
       if (!fill) continue;
-      rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${fill}"/>`;
+      if (!pathsByFill.has(fill)) pathsByFill.set(fill, []);
+      pathsByFill.get(fill).push(`M${x} ${y}h1v1h-1z`);
     }
   }
-  return `<svg class="${cls || "px-icon"}" viewBox="0 0 16 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">${rects}</svg>`;
+  const paths = [...pathsByFill].map(([fill, segments]) =>
+    `<path fill="${fill}" d="${segments.join("")}"/>`
+  ).join("");
+  const svg = `<svg class="${className}" viewBox="0 0 16 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">${paths}</svg>`;
+  classes.set(className, svg);
+  return svg;
+}
+
+// UI 共用：圖示不取代可讀文字，也不干擾語言包的逐文字節點翻譯。
+function pxInlineIcon(key) {
+  return `<span class="px-inline-icon" aria-hidden="true">${pxSvg(key)}</span>`;
+}
+
+function pxPrice(value, key = "coin") {
+  const unit = key === "shard" ? "餘燼碎晶" : "金幣";
+  return `<span class="px-price">${pxInlineIcon(key)}<span>${Number(value)}</span><span class="px-price-unit">${unit}</span></span>`;
+}
+
+if (typeof document !== "undefined" && document.querySelectorAll) {
+  for (const host of document.querySelectorAll("[data-px-icon]")) {
+    host.innerHTML = pxSvg(host.getAttribute("data-px-icon"));
+  }
 }

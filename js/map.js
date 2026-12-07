@@ -236,13 +236,87 @@ function discardDeckDrawerPopup(overlay) {
   if (overlay.remove) overlay.remove();
 }
 
+function cleanupReturnToTitle() {
+  const gameScreenIds = [
+    "screen-map", "screen-battle", "screen-reward", "screen-shop",
+    "screen-rest", "screen-deck", "screen-cycle", "screen-end",
+    "guide", "guide-arrow",
+  ];
+  const gameOverlayIds = [
+    "options-modal", "card-popup", "relic-popup",
+    "deck-overview", "loadout-details", "victory-modal",
+  ];
+
+  if (typeof clearBattleFx === "function") clearBattleFx();
+  if (typeof hideFieldFusePreview === "function") hideFieldFusePreview();
+  if (typeof hideEnemyAuraPreview === "function") hideEnemyAuraPreview();
+
+  [
+    "board", "hand-blue", "hand-red", "fusion-hint-list", "mult-zone-chips",
+    "splash-breakdown", "log", "side-relic-body", "monster-trait", "monster-avatar",
+    "player-avatar", "post-packs", "reward-cards", "shop-items",
+    "shop-passives", "deck-list", "map", "guide-text",
+    "card-popup-cards", "relic-popup-choices", "deck-overview-list", "victory-modal-summary",
+  ].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = "";
+  });
+
+  if (typeof document.querySelectorAll === "function") {
+    document.querySelectorAll(".dmg-float, .drag-ghost, .fx-bolt, .hit-spark").forEach(el => {
+      if (el && el.remove) el.remove();
+    });
+  }
+
+  gameScreenIds.concat(gameOverlayIds).forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (el.classList) el.classList.remove("active");
+    if (el.style) el.style.display = "none";
+  });
+
+  const app = document.getElementById("app");
+  let screenTemplate = document.getElementById("deferred-game-screens");
+  if (!screenTemplate) {
+    screenTemplate = document.createElement("template");
+    screenTemplate.id = "deferred-game-screens";
+    (app || document.body).appendChild(screenTemplate);
+  }
+  let overlayTemplate = document.getElementById("deferred-game-overlays");
+  if (!overlayTemplate) {
+    overlayTemplate = document.createElement("template");
+    overlayTemplate.id = "deferred-game-overlays";
+    document.body.appendChild(overlayTemplate);
+  }
+  gameScreenIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      if (screenTemplate.content) screenTemplate.content.appendChild(el);
+      else screenTemplate.appendChild(el);
+    }
+  });
+  gameOverlayIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      if (overlayTemplate.content) overlayTemplate.content.appendChild(el);
+      else overlayTemplate.appendChild(el);
+    }
+  });
+}
+
 function activateScreen(name) {
+  if (name !== "battle" && typeof cancelDefeatMotion === "function") cancelDefeatMotion();
   const target = document.getElementById("screen-" + name);
   const wasActive = target.classList.contains("active");
   desiredScreen = name;
   SCREENS.forEach(s => {
-    document.getElementById("screen-" + s).classList.toggle("active", s === name);
+    const screen = document.getElementById("screen-" + s);
+    if (screen) screen.classList.toggle("active", s === name);
   });
+  if (name === "title") {
+    if (typeof cleanupReturnToTitle === "function") cleanupReturnToTitle();
+    if (typeof renderContinueAdventure === "function") renderContinueAdventure();
+  }
   if (!wasActive && (name === "shop" || name === "rest")) {
     openDeckDrawerPopup(target, target, { backdrop: false, force: true });
   }
@@ -476,12 +550,19 @@ function updateLiftScene(name) {
   const boss = !!(node && node.type === "boss");
   const scene = liftSceneFor(floor, boss);
   const tone = Math.max(1, Math.min(3, (hasRun && run.cycle) || 1));
+  // 未出征的整備、教學和主畫面不沿用上一局的照明。
+  const inAdventure = hasRun && run.runId && name !== "title" &&
+    !(typeof tutorial !== "undefined" && tutorial?.active);
+  const depth = inAdventure ? Number(run.metaDepth) : 0;
+  const tier = typeof metaTier === "function" && Number.isFinite(depth)
+    ? metaTier(Math.max(0, Math.min(33, depth))) : 0;
   const stopped = name === "battle";
   const arrived = liftLast.floor !== null && liftLast.floor !== floor;
   const leavingStation = liftLast.stopped === true && !stopped;
   const firstStop = stopped && liftLast.stopped !== true;
   bg.setAttribute("data-scene", scene);
   bg.setAttribute("data-tone", String(tone));
+  bg.setAttribute("data-tier", String(tier));
   bg.classList.toggle("stopped", stopped);
   setLiftPace(name === "map" ? "map" :
     (boss && stopped ? "boss" : (arrived && stopped ? "boost" : "cruise")));
@@ -562,13 +643,14 @@ function scheduleFitScale() {
 }
 
 function updateHud() {
+  const T = (text) => (typeof I18N !== "undefined" && I18N ? I18N.t(text) : text);
   // v1.3.5 去冗余：頂部 HUD 不再顯示 AP——行動值以戰鬥畫面左緣的直式條為準
   const hpEl = document.getElementById("hud-hp");
   if (hpEl) hpEl.textContent = `${run.act}`;
   document.getElementById("hud-gold").textContent = run.gold;
-  document.getElementById("hud-deck").textContent = run.deck.length + " 張";
+  document.getElementById("hud-deck").textContent = T(run.deck.length + " 張");
   document.getElementById("hud-layer").textContent =
-    `輪${run.cycle} 層${run.layer < 0 ? "0" : run.layer + 1}`;
+    T(`輪${run.cycle} 層${run.layer < 0 ? "0" : run.layer + 1}`);
   // v1.8.x 地圖頂列：HP 現值＋起手流派簡稱與聖物數量（皆可點擊查閱）
   const vitals = document.getElementById("hud-vitals");
   if (vitals) vitals.textContent = `${run.act}`;
@@ -577,7 +659,7 @@ function updateHud() {
     const lo = (typeof starterLoadoutById === "function") ? starterLoadoutById(run.loadoutId) : null;
     const rel = getRunRelics().length;
     const cap = (typeof MAX_RELICS !== "undefined") ? MAX_RELICS : 5;
-    loEl.textContent = (lo ? lo.id + " " + lo.name : "未選流派") + " · 聖物 " + rel + "/" + cap;
+    loEl.textContent = T((lo ? lo.id + " " + T(lo.name) : T("未選流派")) + " · 聖物 " + rel + "/" + cap);
   }
   const deckBtn = document.getElementById("hud-deck-btn");
   if (deckBtn) deckBtn.onclick = () => openDeckOverview();
@@ -647,7 +729,7 @@ function openLoadoutDetails() {
   if (lo) {
     rows.push('<p class="hud-detail-row">' + lo.id + ". " + lo.name + "（HP " + lo.hp + " · 手牌 " + lo.handBase +
       " · 每回合放 " + lo.playLimit + " · 初始 " + lo.gold + 'G）</p>');
-    rows.push('<p class="hud-detail-row">起手聖物：' + lo.relic.icon + " " + lo.relic.name + "（" + lo.relic.desc + '）</p>');
+    rows.push(`<p class="hud-detail-row"><span>起手聖物：</span><span class="px-inline-icon" aria-hidden="true">${getRelicIconSvg(lo.relic.id || lo.relic.icon)}</span> <span>${lo.relic.name}</span>（<span>${lo.relic.desc}</span>）</p>`);
   } else {
     rows.push('<p class="hud-detail-row hud-detail-none">本局未選擇起手配置</p>');
   }
@@ -657,7 +739,7 @@ function openLoadoutDetails() {
   relics.forEach(id => {
     const r = (typeof RELICS !== "undefined" && RELICS[id]) ||
       (typeof STARTER_RELICS !== "undefined" && STARTER_RELICS[id]);
-    rows.push('<p class="hud-detail-row">' + (r ? r.icon + " " + r.name + "（" + r.desc + "）" : String(id)) + '</p>');
+    rows.push(`<p class="hud-detail-row">${r ? `<span class="px-inline-icon" aria-hidden="true">${getRelicIconSvg(id)}</span> <span>${r.name}</span>（<span>${r.desc}</span>）` : String(id)}</p>`);
   });
   if (!relics.length) rows.push('<p class="hud-detail-row hud-detail-none">尚未取得（精英／BOSS 掉落）</p>');
   rows.push('<p class="hud-detail-h">永久強化被動</p>');
@@ -826,20 +908,32 @@ function enterNode(layer, index) {
   else if (node.type === "lamp-campfire" && typeof openLampCampfire === "function") openLampCampfire();
   else if (node.type === "forge") openForgeNode();   // 鍛造爐：免費升級一張卡
   else if (node.type === "shrine") openShrineNode(); // 聖泉：回復 40% 最大行動值
+  // 燈燈及聖泉的開場效果均已套用，此時才提交原手牌與敵棋。
+  if (["battle", "elite", "boss", "arena"].includes(node.type) && typeof checkpointBattle === "function") checkpointBattle();
 }
 
 // 完成節點 → 更新可選路線
 function finishNode() {
   const node = run.map[run.layer][run.nodeIndex];
-  if (node.type === "boss") return showCycleClear();   // 無盡模式：進入下一輪
+  if (run.isEndless && typeof awardEndlessLayerShards === "function") {
+    awardEndlessLayerShards();
+  }
+  if (node.type === "boss") {
+    if (run.cycle >= CONFIG.standardClearCycle && !run.isEndless && !run.standardCleared &&
+        typeof showVictoryChoice === "function") {
+      return showVictoryChoice();
+    }
+    return showCycleClear();   // 無盡模式或未滿標準終點：進入下一輪
+  }
   run.reachable = (node.links || []).map(j => ({ layer: run.layer + 1, index: j }));
   updateHud();
   // v1.8.x 旅人指南針：首勝後插入一次免費自選強化
   if (run.pendingForge) {
     run.pendingForge = false;
     run.compassUsed = true;
-    if (typeof openDeckScreen === "function") { openDeckScreen("forge"); return; }
+    if (typeof openForgeNode === "function") { openForgeNode(); return; }
   }
+  if (typeof saveActiveRun === "function") saveActiveRun({ kind: "map" });
   showScreen("map");
   renderMap();
 }

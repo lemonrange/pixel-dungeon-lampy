@@ -164,10 +164,239 @@ function openOptions() {
   const modal = document.getElementById("options-modal");
   if (!modal) return;
   renderOptions();
+  setSaveStatus("");
   openDeckDrawerPopup(modal, modal.querySelector(".options-box"));
 }
 
 function closeOptions() {
   const modal = document.getElementById("options-modal");
   if (modal) closeDeckDrawerPopup(modal, modal.querySelector(".options-box"));
+}
+
+/* ============================================================
+ * 【存檔備份】匯出／匯入全部 localStorage 進度與設定
+ *   供 Tauri 桌面版與網頁版進行跨機搬移或重灌前備份
+ * ============================================================ */
+const SAVE_BACKUP_FORMAT = "pixel-dungeon-save-backup";
+const SAVE_BACKUP_KEYS = [
+  "pd_meta_progression_v1",
+  "pd_active_run_v1",
+  "pixel-dungeon-options",
+  "pixel-dungeon-muted",
+  "pd_mult_zone",
+  "pixelDungeon.tutorialSeen.v156",
+  "pd_tutorial_entry_banner_seen_v1",
+];
+
+function saveT(text) {
+  return (typeof I18N !== "undefined" && typeof I18N.t === "function") ? I18N.t(text) : text;
+}
+
+function setSaveStatus(msg, isError) {
+  const el = document.getElementById("opt-save-status");
+  if (!el) return;
+  el.textContent = msg ? saveT(msg) : "";
+  el.classList.toggle("is-error", !!isError);
+}
+
+function exportSavePayload() {
+  const data = {};
+  if (typeof localStorage !== "undefined" && localStorage) {
+    SAVE_BACKUP_KEYS.forEach(key => {
+      const val = localStorage.getItem(key);
+      if (val !== null) data[key] = val;
+    });
+  }
+  const payload = {
+    format: SAVE_BACKUP_FORMAT,
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data,
+  };
+  if (typeof persistenceChecksum === "function") {
+    payload.checksum = persistenceChecksum(data);
+  }
+  return payload;
+}
+
+function exportSaveJson() {
+  return JSON.stringify(exportSavePayload(), null, 2);
+}
+
+function importSavePayload(rawOrObj) {
+  if (typeof localStorage === "undefined" || !localStorage) {
+    return { ok: false, error: "目前環境不支援本機存檔。" };
+  }
+  let parsed = rawOrObj;
+  if (typeof rawOrObj === "string") {
+    const trimmed = rawOrObj.trim();
+    if (!trimmed) return { ok: false, error: "請先貼上存檔內容或選擇備份檔。" };
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch (_) {
+      return { ok: false, error: "存檔格式錯誤：無法解析 JSON。" };
+    }
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, error: "存檔格式錯誤：無效的備份結構。" };
+  }
+  if (parsed.format !== SAVE_BACKUP_FORMAT) {
+    return { ok: false, error: "這不是《PIXEL DUNGEON》的存檔備份檔。" };
+  }
+  if (!Number.isInteger(parsed.version) || parsed.version < 1) {
+    return { ok: false, error: "存檔版本資訊無效。" };
+  }
+  if (parsed.version > 1) {
+    return { ok: false, error: "此存檔來自較新版本，請更新遊戲後再匯入。" };
+  }
+  const data = parsed.data;
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return { ok: false, error: "存檔內容缺少 data 欄位。" };
+  }
+  if (parsed.checksum !== undefined && typeof persistenceChecksum === "function") {
+    if (parsed.checksum !== persistenceChecksum(data)) {
+      return { ok: false, error: "存檔備份校驗失敗，請確認內容是否完整。" };
+    }
+  }
+  const hasKnownKey = SAVE_BACKUP_KEYS.some(key => Object.prototype.hasOwnProperty.call(data, key));
+  if (!hasKnownKey) {
+    return { ok: false, error: "備份檔內沒有可還原的遊戲存檔資料。" };
+  }
+  if (Object.prototype.hasOwnProperty.call(data, "pd_meta_progression_v1")) {
+    const rawMeta = data.pd_meta_progression_v1;
+    let metaObj = rawMeta;
+    if (typeof rawMeta === "string") {
+      try { metaObj = JSON.parse(rawMeta); } catch (_) {
+        return { ok: false, error: "永久進度資料損毀，無法匯入。" };
+      }
+    }
+    if (!metaObj || typeof metaObj !== "object" || Array.isArray(metaObj)) {
+      return { ok: false, error: "永久進度結構無效，無法匯入。" };
+    }
+    if (Number.isInteger(metaObj.version) && metaObj.version > 1) {
+      return { ok: false, error: "永久進度來自較新版本，請更新遊戲後再匯入。" };
+    }
+  }
+
+  let restoredCount = 0;
+  SAVE_BACKUP_KEYS.forEach(key => {
+    if (Object.prototype.hasOwnProperty.call(data, key) && data[key] != null) {
+      const serialized = typeof data[key] === "string" ? data[key] : JSON.stringify(data[key]);
+      localStorage.setItem(key, serialized);
+      restoredCount++;
+    } else {
+      localStorage.removeItem(key);
+    }
+  });
+
+  if (typeof loadOptions === "function") loadOptions();
+  if (typeof loadMetaProgression === "function") {
+    metaProgression = loadMetaProgression();
+    if (typeof renderMetaProgression === "function") renderMetaProgression();
+  }
+  return { ok: true, restoredCount };
+}
+
+function downloadSaveBackup() {
+  const json = exportSaveJson();
+  const stamp = new Date().toISOString().slice(0, 10);
+  const filename = `pixel-dungeon-save-${stamp}.json`;
+  try {
+    const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setSaveStatus("已下載存檔備份檔！");
+  } catch (_) {
+    const input = document.getElementById("opt-save-input");
+    if (input) {
+      input.value = json;
+      input.classList.remove("hidden");
+    }
+    setSaveStatus("無法直接下載，已將存檔內容顯示在下方文字框。", true);
+  }
+}
+
+async function copySaveBackup() {
+  const json = exportSaveJson();
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(json);
+      setSaveStatus("已複製存檔碼到剪貼簿！");
+      return;
+    }
+  } catch (_) { /* fallback below */ }
+  const input = document.getElementById("opt-save-input");
+  if (input) {
+    input.value = json;
+    input.classList.remove("hidden");
+    input.focus();
+    input.select();
+    try {
+      if (typeof document !== "undefined" && document.execCommand && document.execCommand("copy")) {
+        setSaveStatus("已複製存檔碼到剪貼簿！");
+        return;
+      }
+    } catch (_) { /* ignore */ }
+  }
+  setSaveStatus("已產生存檔碼，請手動全選複製下方內容。", false);
+}
+
+function applyImportedSaveText(rawText) {
+  const result = importSavePayload(rawText);
+  if (!result.ok) {
+    setSaveStatus(result.error, true);
+    return false;
+  }
+  setSaveStatus("存檔匯入成功！即將重新載入頁面套用進度…");
+  if (typeof window !== "undefined" && window.location && typeof window.location.reload === "function") {
+    setTimeout(() => window.location.reload(), 650);
+  }
+  return true;
+}
+
+function bindSaveBackupControls() {
+  const exportBtn = document.getElementById("options-export-file");
+  const copyBtn = document.getElementById("options-copy-save");
+  const importFileBtn = document.getElementById("options-import-file");
+  const fileInput = document.getElementById("options-save-file-input");
+  const pasteToggleBtn = document.getElementById("options-paste-toggle");
+  const pasteArea = document.getElementById("opt-save-paste-wrap");
+  const textInput = document.getElementById("opt-save-input");
+  const applyBtn = document.getElementById("options-import-apply");
+
+  if (exportBtn) exportBtn.addEventListener("click", () => downloadSaveBackup());
+  if (copyBtn) copyBtn.addEventListener("click", () => { copySaveBackup(); });
+  if (importFileBtn && fileInput) {
+    importFileBtn.addEventListener("click", () => {
+      fileInput.value = "";
+      fileInput.click();
+    });
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => applyImportedSaveText(String(reader.result || ""));
+      reader.onerror = () => setSaveStatus("讀取檔案失敗，請重試。", true);
+      reader.readAsText(file, "utf-8");
+    });
+  }
+  if (pasteToggleBtn && pasteArea) {
+    pasteToggleBtn.addEventListener("click", () => {
+      const opening = pasteArea.classList.contains("hidden");
+      pasteArea.classList.toggle("hidden", !opening);
+      if (opening && textInput) {
+        textInput.classList.remove("hidden");
+        textInput.focus();
+      }
+    });
+  }
+  if (applyBtn && textInput) {
+    applyBtn.addEventListener("click", () => applyImportedSaveText(textInput.value));
+  }
 }

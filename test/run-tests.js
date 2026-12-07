@@ -13,15 +13,15 @@ const ROOT = path.resolve(__dirname, "..");
 
 /* ---------- 命令列參數（--quiet／--filter／--only） ---------- */
 function parseCli(argv) {
-  const cli = { quiet: false, filter: null, help: false };
+  const cli = { quiet: false, filter: null, only: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--quiet" || a === "-q") cli.quiet = true;
     else if (a === "--help" || a === "-h") cli.help = true;
     else if (a.indexOf("--filter=") === 0) cli.filter = a.slice(9);
     else if (a === "--filter") cli.filter = argv[++i];
-    else if (a.indexOf("--only=") === 0) cli.filter = a.slice(7);
-    else if (a === "--only") cli.filter = argv[++i];
+    else if (a.indexOf("--only=") === 0) { cli.filter = a.slice(7); cli.only = true; }
+    else if (a === "--only") { cli.filter = argv[++i]; cli.only = true; }
     else return { error: "未知參數：" + a + "（可用：--quiet／-q、--filter=<關鍵字>、--only=<關鍵字>）" };
   }
   if (cli.filter != null) {
@@ -40,6 +40,16 @@ if (CLI.help) {
   process.exit(0);
 }
 const T0 = Date.now();
+function hasMatchingTestLabel(source, keyword) {
+  const labels = /\b(?:ok|eq|check)\s*\(\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`)/g;
+  let match;
+  while ((match = labels.exec(source))) {
+    if ([match[1], match[2], match[3]].some(label =>
+      label != null && label.toLowerCase().indexOf(keyword) >= 0)) return true;
+  }
+  return false;
+}
+const STOP_AFTER_ONLY_MATCH = {};
 
 /* ---------- 最小假 DOM ---------- */
 function makeEl(tag) {
@@ -124,12 +134,21 @@ const documentStub = {
 const windowStub = { innerWidth: 1280, innerHeight: 900, addEventListener() {} };
 
 /* ---------- 建立 context 並依序載入腳本 ---------- */
+const trackedIntervals = new Set();
 const ctx = vm.createContext({
   console,
   setTimeout,
   clearTimeout,
-  setInterval,
-  clearInterval,
+  setInterval(fn, delay, ...args) {
+    const handle = setInterval(fn, delay, ...args);
+    if (handle && typeof handle.unref === "function") handle.unref();
+    trackedIntervals.add(handle);
+    return handle;
+  },
+  clearInterval(handle) {
+    trackedIntervals.delete(handle);
+    return clearInterval(handle);
+  },
   document: documentStub,
   window: windowStub,
   __test: { byId, makeEl },
@@ -160,6 +179,201 @@ const FILES = [
 for (const f of FILES) {
   const code = fs.readFileSync(path.join(ROOT, f), "utf8");
   vm.runInContext(code, ctx, { filename: f });
+}
+
+// 另開真正的腳本順序與假瀏覽器，舊測試的 meta stub 及共用狀態不受影響。
+const PERSISTENCE_SECTION = "雙層持久化存檔";
+function runPersistenceRegressions() {
+  const checks = [];
+  const groupMatchesOnly = CLI.only && PERSISTENCE_SECTION.toLowerCase().indexOf(CLI.filter) >= 0;
+  const check = (name, condition, detail) => {
+    const matchesOnly = !CLI.only || groupMatchesOnly || name.toLowerCase().indexOf(CLI.filter) >= 0;
+    if (matchesOnly) checks.push([Boolean(condition), name, detail]);
+    if (CLI.only && !groupMatchesOnly && matchesOnly) throw STOP_AFTER_ONLY_MATCH;
+  };
+  const eq = (name, actual, expected) => check(name, JSON.stringify(actual) === JSON.stringify(expected),
+    "預期 " + JSON.stringify(expected) + "／實際 " + JSON.stringify(actual));
+  try {
+    const A = "pd_meta_progression_v1", B = "pd_active_run_v1";
+    const disk = new Map([[A, JSON.stringify({
+      shards: "400", bestDepth: "7", clearDepths: [2, "7", "NaN", -1],
+      packs: ["glass", "invalid"], permitCredits: 1, unlockedEdicts: ["g1_3"],
+      blessings: { purse: 2, spare: "broken" }, selectedByGroup: { g1: "g1_1", g9: "invalid" },
+    })]]);
+    let readBlocked = false, writeBlocked = false;
+    const storage = {
+      getItem(key) { if (readBlocked) throw Error("read denied"); return disk.get(key) ?? null; },
+      setItem(key, value) { if (writeBlocked) throw Error("quota"); disk.set(key, String(value)); },
+      removeItem(key) { disk.delete(key); },
+    };
+    const read = key => JSON.parse(disk.get(key) ?? "null");
+    const scripts = Array.from(ctx.__srcs.html.matchAll(/<script src="(js\/[^" ]+)"><\/script>/g), match =>
+      new vm.Script(fs.readFileSync(path.join(ROOT, match[1]), "utf8"), { filename: match[1] }));
+    const boot = () => {
+      const nodes = {};
+      const byId = id => nodes[id] ||= Object.assign(makeEl("div#" + id), { id });
+      const sandbox = vm.createContext({
+        console, document: { ...documentStub, getElementById: byId, body: makeEl("body"), documentElement: makeEl("html") },
+        window: { ...windowStub }, localStorage: storage, __test: { byId: nodes, makeEl },
+        setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+      });
+      for (const script of scripts) script.runInContext(sandbox);
+      vm.runInContext("OPTIONS.transition = false;", sandbox);   // Stub 不執行轉場計時器
+      return { eval: source => vm.runInContext(source, sandbox), byId };
+    };
+    let g = boot();
+    check("無戰局時隱藏續玩，啟動不建立 B", g.byId("title-continue-btn").hidden && !disk.has(B));
+    const legacy = read(A);
+    eq("舊 A 遷移保留碎晶、深度、卡包、已用證與有效祝福",
+      [legacy.version, legacy.shards, legacy.bestDepth, legacy.unlockedPacks, legacy.unlockedPermits,
+        legacy.totalClears, legacy.blessings, legacy.selectedByGroup], [1, 400, 7, ["glass"], 2, 2,
+        { purse: 2, regular: 0, spare: 0 }, { g1: "g1_1" }]);
+    g.eval('buyMetaWorkshopItem("overload"); buyMetaWorkshopItem("permit");');
+    const purchased = read(A);
+    eq("購買立即落盤並更新碎晶 HUD", [purchased.shards, purchased.unlockedPacks,
+      purchased.unlockedPermits, purchased.permitCredits, g.byId("meta-shard-count").textContent],
+      [260, ["glass", "overload"], 3, 2, "260"]);
+    check("A 包含版本與 checksum", /^[0-9a-f]{8}$/.test(purchased.checksum));
+    g.eval('run.metaEdicts = { g1: "g1_1" }; newRun({ loadoutId: STARTER_LOADOUT_DEFAULT });');
+    const started = read(B);
+    check("確認起手配置即存地圖與戒律", started?.stage.kind === "map" && started.run.metaDepth === 1 &&
+      started.run.deck.length > 0 && started.run.reachable.length > 0);
+    g.eval('run.gold = 100; run.lampNextBattleShield = 15; enterNode(0, 0);');
+    check("進入戰鬥存原手牌與燈燈護盾", read(B)?.stage.kind === "battle" && read(B).shield >= 15 &&
+      read(B).run.lampNextBattleShield === 0);
+    g.eval('const support = makeCard({ type: "number", min: 1, max: 6 }); battle.hand.unshift(support);' +
+      'onDropCell(4, 2, { from: "hand", card: support });' +
+      'const wide = makeCard({ type: "mech", mech: "rowboost" }); battle.hand.unshift(wide);' +
+      'battle.chilledUids.add(battle.hand[1].uid); battle.frozenCells.add("3,0"); onDropCell(4, 0, { from: "hand", card: wide });');
+    const savedFight = read(B), savedFightRaw = disk.get(B);
+    check("成功放牌提交多格牌與待用手牌", !!savedFight?.battle?.board[4][0] &&
+      savedFight.battle.board[4][0].uid === savedFight.battle.board[4][1]?.uid);
+    g.eval('battle.phase = "SETTLING"; checkpointBattle();');
+    eq("結算中不覆寫上一個出牌斷點", disk.get(B), savedFightRaw);
+    g = boot();
+    check("重新載入顯示金色續玩入口與樓層／深度", !g.byId("title-continue-btn").hidden &&
+      g.byId("title-continue-btn").textContent.includes("第 1 層・深度 1 階"));
+    g.byId("title-start-btn").dispatch("click");
+    eq("只開啟新局確認不取代舊檔", disk.get(B), savedFightRaw);
+    g.byId("title-continue-btn").dispatch("click");
+    eq("按續玩還原牌組、路徑、同一手牌、敵棋與護盾",
+      JSON.parse(g.eval('JSON.stringify([run.deck, run.path, battle.hand, battle.enemyPieces, battle.shield])')),
+      [savedFight.run.deck, savedFight.run.path, savedFight.battle.hand, savedFight.battle.enemyPieces, savedFight.shield]);
+    check("還原多格共用物件、Set、牌 UID 序及出牌狀態", g.eval('battle.active && battle.phase === "PLANNING" && ' +
+      'battle.board[4][0] === battle.board[4][1] && battle.frozenCells instanceof Set && battle.frozenCells.has("3,0") && ' +
+      'battle.chilledUids instanceof Set && battle.chilledUids.has(battle.hand[0].uid) && uidSeq >= ' + savedFight.uidSeq));
+    g.eval('battle.board = Array.from({length: CONFIG.gridSize}, () => Array(CONFIG.gridSize).fill(null));' +
+      'for (const [r, c, mech] of [[4, 0, "boost"], [4, 1, "boost"], [2, 3, "berserk"], [2, 4, "berserk"]]) {' +
+      'const card = makeCard({type: "mech", mech}); run.deck.push(card); placeCardAt(card, r, c); }' +
+      'tryFieldMerge(); metaRecordFusion(1); battleVictory();');
+    eq("正式勝利立即記擊殺，熔合保留最高值", [read(A).totalSlain, read(A).highestFusion, read(B)?.stage.kind],
+      [1, 2, "postShop"]);
+    // 模擬 A 成功、B 仍停在上個斷點的狀況；重打一場也不能再算一個永久擊殺。
+    disk.set(B, savedFightRaw);
+    g = boot();
+    g.eval('continueAdventure(); battleVictory(); buyPostPack(POST_PACKS.find(p => p.kind === "blue"));');
+    eq("重播已記帳的勝利不重計擊殺", read(A).totalSlain, 1);
+    const post = read(B);
+    check("戰後商店購買後保存貨架與扣款", post?.stage.bought.includes("blue") && post.run.deck.length > savedFight.run.deck.length);
+    g = boot();
+    check("恢復戰後商店而非重打一場", g.eval('continueAdventure() && postShopBought.has("blue") && battle.gameOver'));
+    eq("戰後商店復原不再給金幣", g.eval('run.gold'), post.run.gold);
+    g.eval('closePostShop();');
+    check("離開戰後商店保存可達地圖或指南針鍛造", ["map", "forge"].includes(read(B)?.stage.kind) && read(B).run.reachable.length > 0);
+    g.eval('if (run.deckScreenMode === "forge") finishDeckAction("forge");' +
+      'let p = run.reachable[0]; run.map[p.layer][p.index].type = "shop"; enterNode(p.layer, p.index); run.gold += 11;');
+    const beforeStoreExit = read(B).run.gold;
+    g.byId("shop-leave-btn").dispatch("click");
+    eq("離開一般商店才提交交易與路線", read(B).run.gold, beforeStoreExit + 11);
+    g.eval('p = run.reachable[0]; run.map[p.layer][p.index].type = "lamp-campfire"; enterNode(p.layer, p.index); chooseLampCampfireBlessing("gold");');
+    eq("離開營火提交一次性祝福", [read(B).stage.kind, read(B).run.gold], ["map", beforeStoreExit + 36]);
+    g.eval('p = run.reachable[0]; run.map[p.layer][p.index].type = "elite"; enterNode(p.layer, p.index); battleVictory();');
+    const relic = read(B);
+    check("精英勝利存已抽好的聖物選項", relic?.stage.kind === "relic" && relic.stage.ids.length > 0);
+    g = boot();
+    g.eval('continueAdventure();');
+    g.byId("relic-popup-skip").dispatch("click");
+    const reward = read(B);
+    check("恢復原聖物選項可進入卡牌獎勵斷點", reward?.stage.kind === "reward" && reward.stage.pool.length > 0);
+    g = boot();
+    check("復原卡牌獎勵不重抽或重寫斷點", g.eval('continueAdventure() && document.getElementById("screen-reward").classList.contains("active")') &&
+      JSON.stringify(read(B)) === JSON.stringify(reward));
+    g.eval('run.cycle = CONFIG.standardClearCycle; run.layer = run.map.length - 1; run.nodeIndex = 0; showVictoryChoice();');
+    const pendingVictory = disk.get(B), shardsBefore = read(A).shards;
+    g.eval('chooseEndlessMode();');
+    eq("選無盡保留槽 B，標準通關獎勵只入帳一次", [read(B).stage.kind, read(B).run.isEndless, read(A).totalClears], ["cycle", true, 3]);
+    disk.set(B, pendingVictory);
+    g = boot();
+    check("舊的通關抉擇依收據恢復至無盡成長，不可重選", g.eval('continueAdventure() && run.isEndless && ' +
+      'document.getElementById("screen-cycle").classList.contains("active")') && read(A).shards > shardsBefore);
+    const awarded = read(A).shards;
+    g.eval('nextCycle();');
+    eq("進入下一層換新地圖並以正確層數存檔", [read(B).stage.kind, read(B).run.cycle, read(B).run.layer], ["map", 6, -1]);
+    g.eval('enterNode(0, 0); finishNode(); finishNode();');
+    eq("同一無盡節點不重複發碎晶", read(A).shards, awarded + 20);
+    const staleEnded = disk.get(B);
+    g.eval('endRun();');
+    check("陣亡結算清除 B", !disk.has(B) && read(A).runReceipt.ended);
+    disk.set(B, staleEnded);
+    g = boot();
+    check("終局收據禁止舊斷點復活", g.byId("title-continue-btn").hidden);
+    g.eval('newRun({ loadoutId: STARTER_LOADOUT_DEFAULT }); showVictoryChoice(); chooseVictoryExit();');
+    check("凱旋結束也清除 B 並再記一局通關", !disk.has(B) && read(A).totalClears === 4);
+    const beforeDeath = read(A).shards;
+    g.eval('newRun({ loadoutId: STARTER_LOADOUT_DEFAULT }); enterNode(0, 0); endRun(); endRun();');
+    eq("同一陣亡回呼重入不重複計付", read(A).shards, beforeDeath + g.eval('Math.round(2 * (1 + run.metaDepth * 0.25))'));
+    disk.set(B, savedFightRaw);
+    g = boot();
+    g.eval('startTutorial(); checkpointBattle();');
+    eq("啟動、重玩教學不覆蓋正式斷點", disk.get(B), savedFightRaw);
+    disk.set(B, JSON.stringify({ ...savedFight, checksum: "bad" }));
+    g = boot();
+    check("B 校驗失敗只隱藏續玩，不影響 A", g.byId("title-continue-btn").hidden && read(A).totalClears === 4);
+    g.eval('const corrupt = JSON.parse(localStorage.getItem(ACTIVE_RUN_KEY)); delete corrupt.checksum;' +
+      'corrupt.run.reachable = [{layer:99, index:0}]; localStorage.setItem(ACTIVE_RUN_KEY, JSON.stringify({...corrupt, checksum: persistenceChecksum(corrupt)}));');
+    g = boot();
+    check("即使校驗碼正確也拒絕超出地圖的節點", g.byId("title-continue-btn").hidden);
+    g.eval('newRun({ loadoutId: STARTER_LOADOUT_DEFAULT });');
+    const healthy = disk.get(B);
+    writeBlocked = true;
+    g.eval('enterNode(0, 0);');
+    eq("寫入失敗保留最後有效快照", disk.get(B), healthy);
+    readBlocked = true;
+    g = boot();
+    check("localStorage 不可讀仍可啟動標題與安全預設", g.byId("title-continue-btn").hidden && g.eval('metaProgression.shards === 0'));
+    readBlocked = writeBlocked = false;
+    disk.set(A, JSON.stringify({ ...read(A), shards: "broken", totalSlain: -3, bestDepth: "19" }));
+    g = boot();
+    eq("A 校驗失敗只保留有效欄位並夾逼數值", [read(A).shards, read(A).totalSlain, read(A).bestDepth], [0, 0, 19]);
+    const futureA = '{"version":2,"shards":99}', futureB = '{"version":2,"runId":"future"}';
+    disk.set(A, futureA); disk.set(B, futureB);
+    g = boot();
+    g.eval('saveMetaProgression(); newRun({ loadoutId: STARTER_LOADOUT_DEFAULT });');
+    check("不覆蓋未支援的較新存檔版本", disk.get(A) === futureA && disk.get(B) === futureB && g.byId("title-continue-btn").hidden);
+    disk.clear();
+    g = boot();
+    g.eval('metaProgression.shards = 777; saveMetaProgression(); setOption("fontScale", "lg");');
+    const exportedJson = g.eval('exportSaveJson()');
+    const exportedObj = JSON.parse(exportedJson);
+    check("匯出存檔包含格式標記、checksum 與關鍵存檔",
+      exportedObj.format === "pixel-dungeon-save-backup" && exportedObj.version === 1 &&
+      /^[0-9a-f]{8}$/.test(exportedObj.checksum) &&
+      typeof exportedObj.data[A] === "string" && typeof exportedObj.data["pixel-dungeon-options"] === "string");
+    disk.clear();
+    g = boot();
+    const badFormat = g.eval('importSavePayload({ format: "other", version: 1, data: {} })');
+    const badChecksum = g.eval('importSavePayload(' + JSON.stringify({ ...exportedObj, checksum: "00000000" }) + ')');
+    const badFuture = g.eval('importSavePayload(' + JSON.stringify({ ...exportedObj, version: 2 }) + ')');
+    check("拒絕錯誤格式、校驗失敗或較新版本的存檔匯入",
+      !badFormat.ok && !badChecksum.ok && !badFuture.ok && !disk.has(A));
+    const importOk = g.eval('importSavePayload(' + JSON.stringify(exportedJson) + ')');
+    eq("匯入備份檔正確還原碎晶、選項與本地資料",
+      [importOk.ok, g.eval('metaProgression.shards'), g.eval('OPTIONS.fontScale'), read(A).shards],
+      [true, 777, "lg", 777]);
+  } catch (error) {
+    if (error !== STOP_AFTER_ONLY_MATCH) check("正式腳本重載與局內流程無例外", false, error.stack);
+  }
+  return checks;
 }
 
 /* ---------- 測試本體（在遊戲 context 內執行） ---------- */
@@ -515,7 +729,7 @@ const TEST_CODE = `
   const defaultScreenTransition = CONFIG.screenTransition;
   CONFIG.screenTransition = false;
 
-  /* ===== 1. 開局（主畫面 → 點開始 → 教學關卡 → 地圖） ===== */
+  /* ===== 1. 開局（主畫面 → 點開始 → 教學關卡 → 返回主畫面） ===== */
   ok("啟動時主畫面 active", document.getElementById("screen-title").classList.contains("active"));
   ok("啟動時地圖不 active", !document.getElementById("screen-map").classList.contains("active"));
   const deckBefore = run.deck.length;
@@ -524,9 +738,7 @@ const TEST_CODE = `
   ok("點開始後進入教學戰鬥", document.getElementById("screen-battle").classList.contains("active"));
   ok("教學狀態開啟", tutorial.active === true && battle.tutorial === true);
   finishTutorial();
-  await waitScreen("screen-map");
-  ok("跳過／完成教學後地圖 active", document.getElementById("screen-map").classList.contains("active"));
-  ok("點開始後主畫面不 active", !document.getElementById("screen-title").classList.contains("active"));
+  await waitScreen("screen-title");
   eq("教學結束後還原正式牌組", run.deck.length, deckBefore);
   eq("教學不影響金幣", run.gold, 0);
   eq("地圖 5 層", run.map.length, CONFIG.mapLayout.length);
@@ -537,7 +749,9 @@ const TEST_CODE = `
   /* ===== 2. 新圖示 ===== */
   ok("pxSvg(remove) 有 svg", pxSvg("remove").indexOf("<svg") === 0);
   ok("pxSvg(merge) 有 svg", pxSvg("merge").indexOf("<svg") === 0);
-  ok("吉祥物燈燈有像素圖", pxSvg("mascot").indexOf("<svg") === 0 && pxSvg("mascot").indexOf("<rect") > 0);
+  const mascotSvg = pxSvg("mascot");
+  ok("吉祥物像素圖以 path 繪製", mascotSvg.indexOf("<svg") === 0 &&
+    mascotSvg.indexOf("<path") > 0 && mascotSvg.indexOf("<rect") < 0);
   ok("角色與燈燈精靈圖不繪製深藍背景矩形",
     ["player", "monster", "mascot"].every(key => {
       const svg = pxSvg(key);
@@ -1646,13 +1860,19 @@ const TEST_CODE = `
     sfx.muted = false;
     sfx.toggle();
     ok("音效：toggle 後靜音", sfx.muted === true);
-    ok("音效：靜音按鈕顯示 🔇", document.getElementById("sfx-btn").textContent === "🔇");
+    ok("音效：靜音按鈕有像素圖示與無障礙狀態", T.byId["sfx-btn"].innerHTML === pxInlineIcon("speaker_mute") &&
+      T.byId["sfx-btn"].getAttribute("aria-pressed") === "true" &&
+      T.byId["sfx-btn"].getAttribute("aria-label") === "音效：關（點擊開啟）" &&
+      T.byId["sfx-btn"].getAttribute("title") === "音效：關（點擊開啟）");
     let threw2 = null;
     try { sfx.play("hit"); } catch (e) { threw2 = e; }
     ok("音效：靜音時 play 直接返回不拋錯", threw2 === null);
     sfx.toggle();
     ok("音效：再 toggle 恢復播放", sfx.muted === false);
-    ok("音效：播放按鈕顯示 🔊", document.getElementById("sfx-btn").textContent === "🔊");
+    ok("音效：播放按鈕有像素圖示與無障礙狀態", T.byId["sfx-btn"].innerHTML === pxInlineIcon("speaker") &&
+      T.byId["sfx-btn"].getAttribute("aria-pressed") === "false" &&
+      T.byId["sfx-btn"].getAttribute("aria-label") === "音效：開（點擊靜音）" &&
+      T.byId["sfx-btn"].getAttribute("title") === "音效：開（點擊靜音）");
 
     // HUD 按鈕已綁定點擊
     T.byId["sfx-btn"].dispatch("click");
@@ -1811,7 +2031,6 @@ const TEST_CODE = `
     finishTutorial();
     eq("教學：還原正式牌組", run.deck.length, deckBefore);
     eq("教學：金幣不變", run.gold, goldBefore);
-    ok("教學：回到地圖畫面", document.getElementById("screen-map").classList.contains("active"));
     ok("教學：提示框隱藏", document.getElementById("guide").classList.contains("hidden"));
     ok("教學：狀態完全關閉", tutorial.active === false && battle.tutorial === false);
     ok("教學：不再有任何高亮", !document.getElementById("hand").classList.contains("guide-focus") &&
@@ -2940,7 +3159,7 @@ const TEST_CODE = `
     ok("秘術卡包：有「稀有綠卡」標籤",
       greenPackEl._html.indexOf("pack-tag") >= 0 && greenPackEl._html.indexOf("稀有綠卡") >= 0);
     ok("秘術卡包：價格取 POST_PACKS（" + greenPrice + "）",
-      greenPackEl._html.indexOf("🪙 " + greenPrice) >= 0);
+      greenPackEl._html.includes('<div class="pack-price">' + pxPrice(greenPrice) + '</div>'));
     ok("其他卡包沒有綠卡標籤", packsRow2.children[0]._html.indexOf("pack-tag") < 0);
 
     // v1.3.7 配方一覽：3 張綠色秘術卡的融合配方要在圖鑑以綠框列出
@@ -4561,7 +4780,7 @@ const TEST_CODE = `
     await settleAll();
   }
 
-  /* ===== 25. 怪物死亡演出（v1.5.0 全滅敵棋＝擊破） ===== */
+  /* ===== 25. 怪物銘牌死亡演出（全滅敵棋＝擊破） ===== */
   {
     CONFIG.animStepMs = 1; CONFIG.animHitMs = 1;
     newRun();
@@ -4572,7 +4791,7 @@ const TEST_CODE = `
     ok("死亡：有 playMonsterDeath", typeof playMonsterDeath === "function");
     ok("死亡：有 clearMonsterDeathMarks", typeof clearMonsterDeathMarks === "function");
     ok("死亡：擊破音效 slay 存在", !!SFX_SYNTH.slay);
-    eq("死亡：演出時間可由 CONFIG 調整", typeof CONFIG.animDeathMs, "number");
+    ok("死亡：可保留致死前的血量", typeof rememberLethalMonsterHud === "function");
 
     const avatar = document.getElementById("monster-avatar");
     const scene = document.getElementById("stage-scene");
@@ -4594,10 +4813,10 @@ const TEST_CODE = `
     await confirmAttack();
     await sleepMs(50);
 
-    ok("死亡：頭像加上 monster-death", avatar.classList.contains("monster-death"));
+    ok("死亡：測試模式不殘留新舊銘牌演出", !monsterHudDeath && !avatar.classList.contains("monster-death"));
     ok("死亡：敵棋全滅（alive=false）", battle.enemyPieces.length > 0 && battle.enemyPieces.every(p => !p.alive));
     eq("死亡：存活敵棋數歸零", aliveEnemyPieces().length, 0);
-    ok("死亡：聚光燈熄滅 stage-dark", scene.classList.contains("stage-dark"));
+    ok("死亡：測試模式跳過舞台熄燈", !scene.classList.contains("stage-dark"));
     eq("死亡：傷害面板標成擊破", document.getElementById("damage-note").textContent, "擊破！");
     eq("死亡：聚合血量歸零", battle.monsterHp, 0);
     ok("死亡：普通戰鬥擊破後彈出戰後商店（卡包抽卡）",
@@ -4609,7 +4828,7 @@ const TEST_CODE = `
 
     // 下一場戰鬥要把演出痕跡清掉（怪物復活、燈亮回來、敵棋重新生成）
     startBattle("normal");
-    ok("死亡：下一場清掉 monster-death", !avatar.classList.contains("monster-death"));
+    ok("死亡：下一場不帶銘牌死亡狀態", !monsterHudDeath && !avatar.classList.contains("monster-death"));
     ok("死亡：下一場舞台燈亮回來", !scene.classList.contains("stage-dark"));
     ok("死亡：下一場敵棋重新生成", aliveEnemyPieces().length >= 1);
 
@@ -5583,11 +5802,11 @@ const TEST_CODE = `
     const view = document.getElementById("battle-view");
     setBoardLift(true);
     ok("雙態：拿起時無 is-gauntlet class", !view.classList.contains("is-gauntlet"));
-    eq("雙態：拿起時按鈕文字", document.getElementById("lift-btn")._text, "👁️ 放下棋盤");
+    eq("雙態：拿起時按鈕文字", document.getElementById("lift-btn")._text, "放下棋盤");
     eq("雙態：拿起時 aria-pressed", document.getElementById("lift-btn").attributes["aria-pressed"], "false");
     setBoardLift(false);
     ok("雙態：放下時掛 is-gauntlet class", view.classList.contains("is-gauntlet"));
-    eq("雙態：放下時按鈕文字", document.getElementById("lift-btn")._text, "✋ 拿起棋盤");
+    eq("雙態：放下時按鈕文字", document.getElementById("lift-btn")._text, "拿起棋盤");
     eq("雙態：放下時 aria-pressed", document.getElementById("lift-btn").attributes["aria-pressed"], "true");
     const epCellA = buildBoardCell(0, 0, {}, "off");
     ok("跳出演出：敵棋本體包 .ep-fig", epCellA.innerHTML.indexOf("ep-fig") >= 0);
@@ -6133,8 +6352,6 @@ const TEST_CODE = `
     ok("開局三選一：index.html 有三選一彈窗容器",
       html.indexOf('id="loadout-popup"') >= 0 && html.indexOf('class="loadout-grid"') >= 0);
     ok("開局三選一：載入 js/loadouts.js", html.indexOf("js/loadouts.js") >= 0);
-    ok("開局三選一：教學結束後彈三選一（finishTutorial 掛 showLoadoutChoice）",
-      __srcs.tutorial.indexOf("showLoadoutChoice(") >= 0);
     ok("開局三選一：三欄等寬網格與零圓角",
       cssAll.indexOf("grid-template-columns: repeat(3, minmax(0, 1fr))") >= 0 &&
       cssAll.indexOf(".loadout-card") >= 0);
@@ -6265,6 +6482,113 @@ const TEST_CODE = `
       packCss.indexOf("transform") < 0 && relicCss.indexOf("transform") < 0);
   }
 
+  /* ===== 5 層標準通關與雙軌結算／無盡模式 ===== */
+  {
+    const hadMeta = typeof metaProgression !== "undefined";
+    const hadAward = typeof metaAwardClear === "function";
+    const hadSave = typeof saveMetaProgression === "function";
+    if (!hadMeta) {
+      globalThis.metaProgression = { shards: 100, bestDepth: 0, firstEdictClear: false, clearDepths: [] };
+    }
+    if (!hadSave) {
+      globalThis.saveMetaProgression = () => {};
+    }
+    if (!hadAward) {
+      globalThis.metaAwardClear = (baseClear) => {
+        const depth = Math.max(0, Math.min(33, Number(run.metaDepth) || 0));
+        const amount = Math.round((baseClear || 40) * (1 + depth * 0.25));
+        let bonus = 0;
+        if (depth > 0 && !metaProgression.firstEdictClear) {
+          bonus = 25;
+          metaProgression.firstEdictClear = true;
+        }
+        metaProgression.shards += amount + bonus;
+        if (depth > metaProgression.bestDepth) metaProgression.bestDepth = depth;
+        return amount + bonus;
+      };
+    }
+
+    newRun();
+    const prevShards = metaProgression.shards;
+    const prevBest = metaProgression.bestDepth;
+    const prevFirst = metaProgression.firstEdictClear;
+    run.metaDepth = 4;
+    run.cycle = CONFIG.standardClearCycle;
+    run.layer = CONFIG.mapLayout.length - 1;
+    run.nodeIndex = 0;
+    run.map[run.layer][0] = { type: "boss", links: [] };
+    finishNode();
+    const modal = document.getElementById("victory-modal");
+    ok("擊敗第 5 層首領觸發雙軌通關彈窗",
+      CONFIG.standardClearCycle === 5 &&
+      modal && !modal.classList.contains("hidden") &&
+      !run.standardCleared);
+
+    chooseVictoryExit();
+    const expectedBase = Math.round(CONFIG.standardClearShardsBase * (1 + 4 * 0.25)) + (prevFirst ? 0 : 25);
+    ok("選擇榮耀凱旋發放全額碎晶並進入結算頁",
+      run.standardCleared === true &&
+      metaProgression.shards === prevShards + expectedBase &&
+      metaProgression.bestDepth >= 4 &&
+      modal.classList.contains("hidden"));
+
+    // 測無盡模式分支：第 5 層首領後選無盡 → 鎖定保底碎晶並進入第 6 層
+    newRun();
+    const beforeEndlessShards = metaProgression.shards;
+    run.metaDepth = 4;
+    run.cycle = CONFIG.standardClearCycle;
+    run.layer = CONFIG.mapLayout.length - 1;
+    run.nodeIndex = 0;
+    run.map[run.layer][0] = { type: "boss", links: [] };
+    finishNode();
+    chooseEndlessMode();
+    applyCycleGrowth("hp");
+    const endlessStartShards = metaProgression.shards;
+    // 在第 6 層推進 1 個普通節點應追加無盡碎晶
+    run.layer = 0;
+    run.nodeIndex = 0;
+    run.map[0][0] = { type: "battle", links: [0] };
+    finishNode();
+    ok("選擇踏入無盡深淵鎖定獎勵並切換至第 6 層追加碎晶",
+      run.isEndless === true &&
+      run.cycle === 6 &&
+      endlessStartShards > beforeEndlessShards &&
+      metaProgression.shards === endlessStartShards + CONFIG.endlessLayerBonusShards);
+
+    // 還原或清理 metaProgression 測試狀態
+    if (hadMeta) {
+      metaProgression.shards = prevShards;
+      metaProgression.bestDepth = prevBest;
+      metaProgression.firstEdictClear = prevFirst;
+      if (hadSave) saveMetaProgression();
+    } else {
+      delete globalThis.metaProgression;
+      if (!hadSave) delete globalThis.saveMetaProgression;
+      if (!hadAward) delete globalThis.metaAwardClear;
+    }
+  }
+
+  /* ===== 返回主畫面 DOM 回收 ===== */
+  {
+    materializeGameUI();
+    newRun();
+    startBattle("normal");
+    const sb = document.getElementById("screen-battle");
+    const board = document.getElementById("board");
+    const handBlue = document.getElementById("hand-blue");
+    const handRed = document.getElementById("hand-red");
+    const splash = document.getElementById("splash-breakdown");
+    if (splash) splash.innerHTML = "<span>temp</span>";
+    activateScreen("title");
+    ok("開局渲染後返回主畫面時 #screen-battle 隱藏且 #play-main 等動態 DOM 已清空",
+      sb.style.display === "none" &&
+      !sb.classList.contains("active") &&
+      board.innerHTML === "" &&
+      handBlue.innerHTML === "" &&
+      handRed.innerHTML === "" &&
+      (!splash || splash.innerHTML === ""));
+  }
+
   return results;
 })()
 `;
@@ -6276,7 +6600,10 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
 (async () => {
   let results;
   try {
-    results = await vm.runInContext(testBody, ctx, { filename: "test-body.js" });
+    const testBodyHasMatch = !CLI.only || hasMatchingTestLabel(TEST_CODE, CLI.filter);
+    results = !testBodyHasMatch
+      ? []
+      : await vm.runInContext(testBody, ctx, { filename: "test-body.js" });
   } catch (e) {
     console.error("測試執行時發生未捕捉例外：", e);
     process.exitCode = 1;
@@ -6415,8 +6742,9 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
       "CSS 燈燈精靈圖符合容器尺寸"],
     [".spotlight-pool", "CSS 有聚光燈光池"],
     ["#stage-enemy-box.danger-pulse", "CSS 敵方頭像意圖高危脈衝"],
-    [".monster-death", "CSS 有怪物死亡動畫"],
-    ["@keyframes monsterDeath", "CSS 死亡關鍵影格"],
+    [".bv-monster.hud-death-glitch {", "CSS 死亡動畫只作用於怪物銘牌"],
+    ["@keyframes hudGlitchKill", "CSS 銘牌死亡關鍵影格"],
+    [".bv-monster.hud-death-glitch #monster-hp-label::after", "CSS 死亡讀數沿用原血量標籤"],
     [".death-px", "CSS 有死亡像素碎片"],
     ["pieceStrike", "CSS 敵棋出手反擊紅閃"],
     ["stage-dark", "CSS 聚光燈熄滅"],
@@ -6439,6 +6767,17 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
     index >= 0 && (i === 0 || index > shrineScriptOrder[i - 1]));
   if (report(shrineOrderOk, "聖泉依賴順序：config → state → battle → battle-flow → screens")) {
     staticChecks.push([shrineOrderOk, "聖泉依賴順序：config → state → battle → battle-flow → screens"]);
+  }
+  {
+    const mapSrc = fs.readFileSync(path.join(ROOT, "js/map.js"), "utf8");
+    const cleanupOk =
+      mapSrc.indexOf("function cleanupReturnToTitle()") >= 0 &&
+      mapSrc.indexOf("deferred-game-screens") >= 0 &&
+      mapSrc.indexOf('el.innerHTML = ""') >= 0 &&
+      mapSrc.indexOf('if (name === "title"') >= 0;
+    if (report(cleanupOk, "返回主畫面：戰鬥 DOM 回收與延遲容器移除")) {
+      staticChecks.push([cleanupOk, "返回主畫面：戰鬥 DOM 回收與延遲容器移除"]);
+    }
   }
   for (const [needle, name] of cssChecks) {
     const okc = css.indexOf(needle) >= 0;
@@ -7054,8 +7393,16 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
       "佈陣方向預覽：落點格 fuse-anchor 標記（哪張滑向哪張一眼可辨）"],
     [css.indexOf("@keyframes fuseArrowGlow") >= 0,
       "方向箭頭微光呼吸（fuseArrowGlow，動態方向指示）"],
-    [css.indexOf("outline: 2px dashed") >= 0 && css.indexOf("outline-color: rgba(255, 246, 210, .95)") >= 0,
-      "fuse-ready 動態微光邊框（虛線 outline 隨脈動變色）"],
+    [(() => {
+        const start = css.indexOf("@keyframes fuseReadyPulse");
+        const block = start >= 0 ? css.slice(start, start + 160) : "";
+        return css.indexOf("outline: 2px dashed") >= 0 &&
+          block.indexOf("opacity") >= 0 &&
+          block.indexOf("outline-color") < 0 &&
+          block.indexOf("box-shadow") < 0 &&
+          block.indexOf("border-color") < 0;
+      })(),
+      "fuse-ready 固定金框＋僅光暈透明度脈動（不再動畫化邊框顏色）"],
     /* ===== v1.7.15：融合節奏（蓄力／軌跡／焦點收斂／光暈收尾／融合世代鎖） ===== */
     [css.indexOf(".cell.fuse-charge") >= 0 && css.indexOf("@keyframes fuseChargeCore") >= 0 &&
       bfSrc.indexOf('classList.add("fuse-charge")') >= 0,
@@ -7403,6 +7750,34 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
   }
 
   for (const [okc, name] of jsChecks) report(okc, name);
+  if (CLI.only && CLI.filter === "rdi") {
+    const metaSrc = fs.readFileSync(path.join(ROOT, "js/meta-progression.js"), "utf8");
+    const enemySrc = fs.readFileSync(path.join(ROOT, "js/enemy-board.js"), "utf8");
+    const battleSrc = fs.readFileSync(path.join(ROOT, "js/battle.js"), "utf8");
+    const flowSrc = fs.readFileSync(path.join(ROOT, "js/battle-flow.js"), "utf8");
+    report(metaSrc.indexOf("const META_SOFT_DECAY = 0.75") >= 0 &&
+      metaSrc.indexOf("1 + (cost - 1) * META_SOFT_DECAY") >= 0,
+    "RDI economic/recovery soft stacking");
+    report(metaSrc.indexOf("function computeRunRDI(activeEdicts)") >= 0 &&
+      metaSrc.indexOf("computeRunRDI(metaProgression.selectedByGroup)") >= 0 &&
+      metaSrc.indexOf('id="meta-rdi-toggle"') >= 0,
+    "RDI live preview and detail panel");
+    report(enemySrc.indexOf("function abyssRdiHpFactor(rdi)") >= 0 &&
+      enemySrc.indexOf("Math.log(Math.max(100, Number(rdi) || 100) / 100)") >= 0 &&
+      battleSrc.indexOf("cfg.hp = abyssBossHp(run.cycle") >= 0,
+    "RDI logarithmic boss HP hook");
+    report(metaSrc.indexOf("function rdiHighStarChance(rdi)") >= 0 &&
+      flowSrc.indexOf("rdiHighStarChance(currentRunRdi())") >= 0,
+    "RDI high-star reward chance");
+  }
+  const persistenceMayMatch = CLI.only
+    ? PERSISTENCE_SECTION.toLowerCase().indexOf(CLI.filter) >= 0 ||
+      hasMatchingTestLabel(runPersistenceRegressions.toString(), CLI.filter)
+    : !CLI.filter || PERSISTENCE_SECTION.toLowerCase().indexOf(CLI.filter) >= 0 ||
+      runPersistenceRegressions.toString().toLowerCase().indexOf(CLI.filter) >= 0;
+  if (persistenceMayMatch) {
+    for (const [okc, name, detail] of runPersistenceRegressions()) report(okc, name, detail, PERSISTENCE_SECTION);
+  }
 
   // 失敗明細：名稱、預期／實際（已含在名稱）與錯誤堆疊；--quiet 也一定完整印出
   if (failures.length) {
@@ -7412,6 +7787,9 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
       if (f.stack) console.log(String(f.stack).split("\n").slice(1, 6).join("\n"));
     });
   }
+
+  for (const handle of trackedIntervals) clearInterval(handle);
+  trackedIntervals.clear();
 
   const elapsed = ((Date.now() - T0) / 1000).toFixed(2);
   console.log("\n==== 結果：" + pass + " 通過 / " + fail + " 失敗（" + elapsed + "s）====");

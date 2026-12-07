@@ -113,7 +113,7 @@ const MAX_RELICS = 5;
 
 const RELICS = {
   adrenaline: {
-    icon: "💉", name: "腎上腺素注射器",
+    icon: "adrenaline", name: "腎上腺素注射器",
     desc: "受到怪物攻擊後，緊急抽 1 張牌（每回合限 1 次）",
     onTakeDamage() {
       if (battle.relicAdrenalineUsed) return "";
@@ -123,7 +123,7 @@ const RELICS = {
     },
   },
   vampire_clock: {
-    icon: "🕰️", name: "吸血鬼懷錶",
+    icon: "vampire_clock", name: "吸血鬼懷錶",
     desc: "每次結算造成傷害後，回復總傷害 10% 的行動值",
     onDamagePhase(result) {
       const heal = Math.max(0, Math.round((result.total || 0) * 0.1));
@@ -138,7 +138,7 @@ const RELICS = {
     },
   },
   crucible: {
-    icon: "⚗️", name: "煉金術士坩堝",
+    icon: "crucible", name: "煉金術士坩堝",
     desc: "每次融合成功獲得 8 金幣（戰地熔合／牌組熔合都算）",
     onFusionSuccess() {
       run.gold += 8;
@@ -147,7 +147,7 @@ const RELICS = {
     },
   },
   supercoil: {
-    icon: "🔌", name: "超導線圈",
+    icon: "supercoil", name: "超導線圈",
     desc: "結算時場上每張機制卡追加 2 傷害",
     onDamagePhase(result) {
       const mechs = (result.mechs || []).length;
@@ -159,12 +159,12 @@ const RELICS = {
     },
   },
   fuse: {
-    icon: "🧯", name: "過載保險絲",
+    icon: "fuse", name: "過載保險絲",
     desc: "「過載」的冷卻副作用不再觸發（受影響數字卡不會減半）",
     // 純被動：battle.js 抽牌減半與 cards.js 冷卻收集兩處檢查 hasRelic("fuse")
   },
   ice_hammer: {
-    icon: "🔨", name: "破冰重錘",
+    icon: "ice_hammer", name: "破冰重錘",
     desc: "回合開始時敲碎所有凍結格（冰霜特性失效）",
     onTurnStart() {
       const n = (battle.frozenCells && battle.frozenCells.size) || 0;
@@ -183,7 +183,7 @@ const RELICS = {
  * ============================================================ */
 const STARTER_RELICS = {
   compass: {
-    icon: "🧭", name: "旅人指南針",
+    icon: "compass", name: "旅人指南針",
     desc: "首場戰鬥額外掉落 1 張自選強化卡",
     onBattleWin(nodeType) {
       if ((run.layer || 0) !== 0 || run.compassUsed) return "";
@@ -192,47 +192,47 @@ const STARTER_RELICS = {
     },
   },
   tongs: {
-    icon: "🔥", name: "餘燼火鉗",
+    icon: "tongs", name: "餘燼火鉗",
     desc: "每次戰地熔合的真傷濺射額外 +2",
     // 純被動：battle-flow.js 的合體真傷濺射讀 hasRelic("tongs")
   },
   scope: {
-    icon: "🎯", name: "精密準星",
+    icon: "scope", name: "精密準星",
     desc: "當回合只打 1 張數字牌時，觸發狙擊 ×1.5",
     // 純被動：confirmAttack 內統計數字卡張數後開狙擊
   },
   beads: {
-    icon: "📿", name: "空明念珠",
+    icon: "beads", name: "空明念珠",
     desc: "牌庫總數 ≤ 10 張時，所有傷害額外 ×1.25",
     // 純被動：confirmAttack 內檢查 run.deck.length
   },
   shard: {
-    icon: "🩸", name: "碎裂戰徽",
+    icon: "shard", name: "碎裂戰徽",
     desc: "HP ≤ 50% 時常駐不屈 ×1.5；戰鬥勝利不自動回血",
     // 純被動：confirmAttack（×1.5）與 battleVictory（跳過恢復）
   },
   crucible_twin: {
-    icon: "⚗️", name: "雙生坩堝",
+    icon: "crucible_twin", name: "雙生坩堝",
     desc: "每回合首張打出的數字牌，自動複製一張同點卡到手牌",
     // 純被動：placeCardAt 內以 battle.crucibleUsed 每回合限 1 次
   },
   bulwark: {
-    icon: "🛡️", name: "塔盾紋章",
+    icon: "bulwark", name: "塔盾紋章",
     desc: "回合結束時保留 50% 未消耗格擋，並反彈等量傷害",
     // 純被動：battle-flow.js 怪物攻擊結算後結算
   },
   hourglass: {
-    icon: "⏳", name: "裂隙沙漏",
+    icon: "hourglass", name: "裂隙沙漏",
     desc: "單回合打出 ≥ 4 張牌時，立刻觸發一次額外融合判定（每回合限觸發 1 次）",
     // 純被動：placeCardAt 內第 4 張起每回合觸發一次 tryFieldMerge
   },
   scale: {
-    icon: "⚖️", name: "貪婪天平",
+    icon: "scale", name: "貪婪天平",
     desc: "每持有 50G，所有攻擊基礎點數 +1（上限 +6）",
     // 純被動：confirmAttack 內以 run.gold 換算
   },
   cube: {
-    icon: "🎲", name: "萬花魔方",
+    icon: "cube", name: "萬花魔方",
     desc: "每回合開始時手牌數字隨機 ±2，且熔合真傷額外 +4",
     onTurnStart() {
       const hand = (battle.hand || []).filter(c => c && c.type === "number");

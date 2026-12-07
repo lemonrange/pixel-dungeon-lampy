@@ -120,8 +120,19 @@ function enemyPieceInnerHtml(piece, opts) {
     ? `<span class="ep-atk-main${cls}">${shown}</span>` +
       `<span class="ep-atk-base">${previewFrom}</span>`
     : shown;
+  const figureInner = `<span class="ep-atk-main${cls}">${shown}</span>` +
+    (previewFrom != null ? `<span class="ep-atk-base">${previewFrom}</span>` : "");
   const warnCls = warnText != null ? " warn" : "";
   const svg = (key) => (typeof pxSvg === "function" ? pxSvg(key) : "");
+  const buffBadges = (typeof enemyMechBuffs === "function")
+    ? enemyMechBuffs(piece).map(b => b.def.badge)
+    : [];
+  const statusHtml = buffBadges.length
+    ? `<span class="ep-status">${buffBadges.slice(0, 2).join("·")}` +
+      `${buffBadges.length > 2 ? " +" + (buffBadges.length - 2) : ""}</span>`
+    : "";
+  const figureHtml = `<span class="ep-fig">${statusHtml}${svg(piece.icon || "monster")}` +
+    `<span class="enemy-atk${warnCls}">${figureInner}</span><span class="ep-shadow"></span></span>`;
   // v1.7.26：敵棋個別血條（硬邊像素軌）＋真傷預扣斜紋；沒有真傷時只有實心血量
   const hpMax = Math.max(1, Number(piece.maxHp) || Number(piece.hp) || 1);
   const hpNow = Math.max(0, Math.min(hpMax, Number(piece.hp) || 0));
@@ -141,13 +152,13 @@ function enemyPieceInnerHtml(piece, opts) {
       `<span class="ep-mech-name">${def.name}</span>` +
       `<span class="ep-card-corner"></span>` + hpBar +
       `</span>` +
-      `<span class="ep-fig">${svg(piece.icon || "monster")}<span class="enemy-atk${warnCls}">${stackInner}</span></span>`;
+      figureHtml;
   }
   return `<span class="ep-card ep-card-num" data-kind="number">` +
     `<span class="ep-num-value">${stackInner}</span>` +
     `<span class="ep-card-corner"></span>` + hpBar +
     `</span>` +
-    `<span class="ep-fig">${svg(piece.icon || "monster")}<span class="enemy-atk${warnCls}">${stackInner}</span></span>`;
+    figureHtml;
 }
 
 
@@ -309,6 +320,23 @@ function killEnemyPiece(piece) {
  *   再平均拆到每顆棋子——反擊總和與舊制同水位，只是改由存活棋子逐顆出手。
  *   血量：monsterMaxHp ÷ 棋子數（無條件進位），全滅才算勝利。
  * ------------------------------------------------------------ */
+/* 首領基準血量：L1/L3/L5 校準為 150/340/820，其餘輪次幾何內插縮放 */
+const BOSS_BASE_HP = Object.freeze({ 1: 150, 3: 340, 5: 820 });
+function bossBaseHpFor(cycle) {
+  const c = Math.max(1, Math.round(Number(cycle) || 1));
+  if (c <= 1) return BOSS_BASE_HP[1];
+  if (c <= 3) return Math.round(BOSS_BASE_HP[1] * Math.pow(BOSS_BASE_HP[3] / BOSS_BASE_HP[1], (c - 1) / 2));
+  if (c <= 5) return Math.round(BOSS_BASE_HP[3] * Math.pow(BOSS_BASE_HP[5] / BOSS_BASE_HP[3], (c - 3) / 2));
+  return Math.round(BOSS_BASE_HP[5] * Math.pow(1.6, c - 5));
+}
+// 高深度壓力改走對數：RDI 160 倍只換來約 +37% 血量，避免無限血牛
+function abyssRdiHpFactor(rdi) {
+  return 1 + 0.28 * Math.log(Math.max(100, Number(rdi) || 100) / 100);
+}
+function abyssBossHp(cycle, rdi) {
+  return Math.max(1, Math.round(bossBaseHpFor(cycle) * abyssRdiHpFactor(rdi)));
+}
+
 function spawnEnemyPieces(cfg, nodeType) {
   const count = enemyPieceCount(nodeType);
   const formation = enemyFormationFor(nodeType, battle.monsterType);
@@ -480,6 +508,9 @@ function enemyEffectiveAttack(piece, extra) {
     if (b.def.kind === "add") val += b.def.amount;
     else if (b.def.kind === "mult") val = Math.round(val * b.def.amount);
   }
+  // 佈陣顯示的是即將結算的一輪；結算已先遞增 round。
+  const turn = battle.round + (battle.phase === "SETTLING" ? 0 : 1);
+  if (turn >= 7 && typeof metaBattleEdictAmount === "function") val += metaBattleEdictAmount(10);
   return Math.max(1, Math.round(val));
 }
 
