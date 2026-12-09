@@ -425,13 +425,9 @@ function bindSaveBackupControls() {
     });
   }
   if (pasteToggleBtn && pasteArea) {
-    pasteToggleBtn.setAttribute("aria-expanded", "false");
     pasteToggleBtn.addEventListener("click", () => {
-      const opening = pasteArea.classList.contains("collapsed") || pasteArea.classList.contains("hidden");
-      pasteArea.classList.remove("hidden");
-      pasteArea.classList.toggle("collapsed", !opening);
-      pasteArea.classList.toggle("expanded", opening);
-      pasteToggleBtn.setAttribute("aria-expanded", String(opening));
+      const opening = !pasteArea.classList.contains("expanded");
+      setUiFoldOpen(pasteArea, opening, pasteToggleBtn);
       if (opening && textInput) {
         textInput.classList.remove("hidden");
         textInput.focus();

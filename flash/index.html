@@ -37,6 +37,7 @@
   <span>GOLD <span class="val" id="hud-gold"></span></span>
   <button class="hud-btn" id="hud-deck-btn" title="查看目前牌組">DECK <span class="val" id="hud-deck"></span></button>
   <span>FLOOR <span class="val" id="hud-layer"></span></span>
+  <span class="val" id="hud-abyss-ramp" hidden></span>
   <span>HP <span class="val" id="hud-vitals"></span></span>
   <button class="hud-btn" id="hud-loadout-btn" title="流派與聖物詳情"><span id="hud-loadout"></span></button>
   <button id="sfx-btn" title="音效開關" aria-label="音效開關" aria-pressed="false"><span class="px-inline-icon" aria-hidden="true" data-px-icon="speaker"></span></button>
@@ -123,30 +124,46 @@
     <div class="hazard-tape"></div>
     <div class="abyss-embers" id="meta-abyss-embers"></div>
     <div class="tier-flash-bar" id="meta-tier-flash"></div>
-    <header class="meta-prep-header"><h2 id="meta-prep-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_expedition"></span> 出征整備：深淵戒律</h2><button data-meta-close="meta-prep-modal">返回</button></header>
-    <p class="meta-lamp-hint meta-prep-lamp" id="meta-prep-hint" role="status" aria-live="polite">燈燈：同組戒律互斥，跨組可疊加；不選戒律即為標準模式。</p>
-    <button type="button" class="meta-pure-toggle" id="meta-pure-mode-btn">純淨挑戰：關閉（科技加成生效）</button>
-    <div class="meta-tier-ruler tier-0" id="meta-tier-ruler" role="img" aria-label="深淵試煉階段標尺">
-      <span class="meta-tier-slider tier-0" id="meta-tier-slider" aria-hidden="true"></span>
-      <span class="meta-tier-segment is-active" data-tier="0" aria-hidden="true">0 標準</span>
-      <span class="meta-tier-segment" data-tier="1" aria-hidden="true">1–10 警戒</span>
-      <span class="meta-tier-segment" data-tier="2" aria-hidden="true">11–24 深淵</span>
-      <span class="meta-tier-segment" data-tier="3" aria-hidden="true">25–33 終焉</span>
-    </div>
-    <div class="meta-rdi-panel" id="meta-rdi-panel"></div>
-    <div class="meta-edict-groups" id="meta-edict-groups"></div>
-    <div class="meta-prep-summary" id="meta-prep-summary">
-      <p class="meta-prep-lamp" id="meta-prep-lamp-bottom" role="status" aria-live="polite">燈燈：不選戒律也能出發，先把碎晶倍率看清楚再決定！</p>
-      <p class="meta-prep-reward" id="meta-prep-reward"><span class="px-inline-icon" aria-hidden="true" data-px-icon="shard"></span> <span>通關餘燼碎晶倍率：1.00x（預估 +40 碎晶）</span></p>
-    </div>
-    <footer class="meta-prep-footer">
-      <div class="meta-depth-card tier-0" id="meta-depth-card">
-        <span>總試煉深度</span>
-        <b id="meta-depth-value">0 / 33</b>
-        <small id="meta-depth-tier-label">標準地城探索（1.00x 碎晶）</small>
+    <section class="meta-prep-choices" aria-labelledby="meta-prep-choices-title">
+      <header class="meta-prep-choices-head">
+        <div>
+          <h3 id="meta-prep-choices-title">選擇難度詞條</h3>
+          <p id="meta-prep-choices-guide">同組擇一，跨組疊加；再次點選可取消</p>
+        </div>
+        <button type="button" id="meta-prep-clear-edicts" disabled>清回 D0</button>
+      </header>
+      <div class="meta-edict-groups" id="meta-edict-groups"></div>
+    </section>
+    <aside class="meta-prep-brief" aria-labelledby="meta-prep-title">
+      <header class="meta-prep-header"><h2 id="meta-prep-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_expedition"></span> 出征整備：深淵戒律</h2><button data-meta-close="meta-prep-modal">返回</button></header>
+      <div class="meta-prep-brief-scroll" id="meta-prep-brief-scroll">
+        <div class="meta-prep-hero">
+          <div class="meta-depth-card tier-0" id="meta-depth-card">
+            <span>總試煉深度</span>
+            <b id="meta-depth-value">0 / 33</b>
+            <small id="meta-depth-tier-label">標準地城探索（1.00x 碎晶）</small>
+          </div>
+          <div class="meta-tier-ruler tier-0" id="meta-tier-ruler" role="img" aria-label="深淵試煉階段標尺">
+            <span class="meta-tier-slider tier-0" id="meta-tier-slider" aria-hidden="true"></span>
+            <span class="meta-tier-segment is-active" data-tier="0" aria-hidden="true">0 標準</span>
+            <span class="meta-tier-segment" data-tier="1" aria-hidden="true">1–10 警戒</span>
+            <span class="meta-tier-segment" data-tier="2" aria-hidden="true">11–24 深淵</span>
+            <span class="meta-tier-segment" data-tier="3" aria-hidden="true">25–33 終焉</span>
+          </div>
+        </div>
+        <p class="meta-lamp-hint meta-prep-lamp" id="meta-prep-hint" role="status" aria-live="polite">燈燈：同組戒律互斥，跨組可疊加；不選戒律即為標準模式。</p>
+        <button type="button" class="meta-pure-toggle" id="meta-pure-mode-btn">純淨挑戰：關閉（科技加成生效）</button>
+        <div class="meta-prep-summary" id="meta-prep-summary">
+          <p class="meta-prep-lamp" id="meta-prep-lamp-bottom" role="status" aria-live="polite">燈燈：不選戒律也能出發，先把碎晶倍率看清楚再決定！</p>
+          <p class="meta-prep-reward" id="meta-prep-reward"><span class="px-inline-icon" aria-hidden="true" data-px-icon="shard"></span> <span>通關餘燼碎晶倍率：1.00x（預估 +40 碎晶）</span></p>
+        </div>
+        <div class="meta-rdi-panel" id="meta-rdi-panel"></div>
+        <p id="meta-edict-strength-note"></p>
       </div>
-      <button id="meta-depart-btn"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_ember_flame"></span> 確認出征</button>
-    </footer>
+      <footer class="meta-prep-footer">
+        <button id="meta-depart-btn"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_ember_flame"></span> 確認出征</button>
+      </footer>
+    </aside>
   </section>
 </div>
 <div class="meta-modal hidden" id="meta-tech-modal" role="dialog" aria-modal="true" aria-labelledby="meta-tech-title">
@@ -297,9 +314,13 @@
       <div id="mult-zone-bar">
         <div class="mult-zone-head">
           <span class="mult-zone-title">乘區</span>
-          <button id="mult-zone-toggle" type="button">乘區：開</button>
+          <button id="mult-zone-toggle" type="button" aria-controls="mult-zone-chips" aria-expanded="false">乘區：開</button>
         </div>
-        <div class="mult-chips" id="mult-zone-chips"></div>
+        <div class="ui-fold-drawer collapsed" id="mult-zone-chips" inert aria-hidden="true">
+          <div class="ui-fold-clip">
+            <div class="mult-chips ui-fold-stamp" id="mult-zone-chip-list"></div>
+          </div>
+        </div>
       </div>
       <button id="log-btn" title="戰鬥日誌" aria-controls="log-wrap" aria-expanded="false">戰報</button>
       <div id="log-wrap" class="collapsed" aria-hidden="true" inert>
@@ -353,6 +374,7 @@
         </div>        <div class="play-side">
           <!-- v1.5.2 棋盤拿起／放下視角切換：放下＝交鋒舞台（敵棋跳出並排、手牌收起） -->
           <button id="lift-btn" title="放下棋盤看交鋒／拿起棋盤佈陣">放下棋盤</button>
+          <button id="tech-mulligan-btn" type="button" hidden>開局重抽</button>
           <button id="confirm-btn">確認攻擊</button>
         </div>
       </div>
@@ -506,13 +528,17 @@
         <button id="options-export-file" class="opt-btn" type="button">匯出存檔 (.json)</button>
         <button id="options-copy-save" class="opt-btn" type="button">複製存檔碼</button>
         <button id="options-import-file" class="opt-btn" type="button">匯入存檔 (.json)</button>
-        <button id="options-paste-toggle" class="opt-btn" type="button">貼上存檔碼</button>
+        <button id="options-paste-toggle" class="opt-btn" type="button" aria-controls="opt-save-paste-wrap" aria-expanded="false">貼上存檔碼</button>
       </div>
       <input id="options-save-file-input" class="hidden" type="file" accept=".json,application/json">
-      <div id="opt-save-paste-wrap" class="opt-save-paste-wrap hidden">
-        <textarea id="opt-save-input" class="opt-save-input" rows="3" placeholder="在此貼上匯出的 JSON 存檔內容…"></textarea>
-        <div class="opt-save-paste-actions">
-          <button id="options-import-apply" class="opt-btn opt-btn-accent" type="button">套用匯入</button>
+      <div id="opt-save-paste-wrap" class="ui-fold-drawer collapsed" inert aria-hidden="true">
+        <div class="ui-fold-clip">
+          <div class="opt-save-paste-wrap ui-fold-stamp">
+            <textarea id="opt-save-input" class="opt-save-input" rows="3" placeholder="在此貼上匯出的 JSON 存檔內容…"></textarea>
+            <div class="opt-save-paste-actions">
+              <button id="options-import-apply" class="opt-btn opt-btn-accent" type="button">套用匯入</button>
+            </div>
+          </div>
         </div>
       </div>
       <p id="opt-save-status" class="opt-hint opt-save-status"></p>

@@ -390,11 +390,49 @@ function _applyAddPhase(board, numbers, mechs, opts, tempCards) {
   return heal;
 }
 
+// Sum the Rage bonuses for each number card before walking the multiplier phase.
+function _groupBerserkEffects(mechs) {
+  const layers = new Map();
+  for (const m of mechs) {
+    if (m.key !== "berserk" || m.phase !== "mult") continue;
+    for (const card of new Set(m.affected)) {
+      let layer = layers.get(card);
+      if (!layer) layers.set(card, layer = { count: 0, bonus: 0, applied: false });
+      layer.count++;
+      layer.bonus += m.mult - 1;
+    }
+  }
+  return layers;
+}
+
+function _applyBerserkEffect(m, layers) {
+  const factors = new Set();
+  for (const card of m.affected) {
+    const layer = layers.get(card);
+    // An overlap earns +1× once, not +1× for every source.
+    const factor = layer.count > 1 ? Math.min(12, 2 + layer.bonus) : m.mult;
+    if (!layer.applied) {
+      card.value = Math.round(card.value * factor);
+      layer.applied = true;
+    }
+    factors.add("×" + factor);
+  }
+  m.note = factors.size ? "狂暴 " + [...factors].join("／") + "（重疊加算，上限 ×12）" : "狂暴：無作用目標";
+}
+
 function _applyMultPhase(mechs, tempCards, chill) {
   let shield = 0;
-  const berserkStacked = mechs.filter(m => m.key === "berserk").length >= 2;
+  const berserkLayers = mechs.filter(m => m.key === "berserk").length >= 2
+    ? _groupBerserkEffects(mechs)
+    : null;
+  // Backlash requires multiple Berserk sources on the same number card.
+  const berserkStacked = berserkLayers !== null && [...berserkLayers.values()].some(layer => layer.count >= 2);
   for (const m of mechs) {
     if (m.phase !== "mult") continue;
+    if (m.key === "berserk" && berserkLayers) {
+      _applyBerserkEffect(m, berserkLayers);
+      continue;
+    }
     if (m.params.parity) {
       const allOdd = m.affected.length > 0 && m.affected.every(n => n.value % 2 === 1);
       const allEven = m.affected.length > 0 && m.affected.every(n => n.value % 2 === 0);
@@ -411,9 +449,7 @@ function _applyMultPhase(mechs, tempCards, chill) {
         m.mult = 1;
         m.note = `周圍 ${m.affected.length} 張，無效`;
       }
-    } else if (m.key === "berserk" && berserkStacked) {
-      m.mult = m.mult + 1;
-      m.note = `雙狂暴 ×${m.mult}（怪物反噬 +50%）`;
+
     } else {
       m.note = `×${m.mult}`;
     }

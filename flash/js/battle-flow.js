@@ -215,9 +215,12 @@ function autoDetonatePrimedCharges() {
         if (canPlaceAt(card, r, c).ok) spot = { r, c };
       }
     }
-    if (!spot) continue;   // 棋盤滿了：留在手牌，下次結算再試
+    if (!spot) continue;   // 沒有合法落點（含限牌）：留在手牌，下次結算再試
     battle.hand.splice(i, 1);
-    placeCardAt(card, spot.r, spot.c);
+    if (placeCardAt(card, spot.r, spot.c) === false) {
+      battle.hand.splice(i, 0, card);
+      continue;
+    }
     log(`過載蓄力骰自動引爆：飛到第 ${spot.r + 1} 列第 ${spot.c + 1} 行（×3 → ${card.value}）`);
   }
 }
@@ -557,6 +560,10 @@ function tryFieldMerge() {
   }
   if (!merged.length) return null;
   if (typeof metaRecordFusion === "function") metaRecordFusion(merged.length);
+  if (!battle.techFusionUsed && battleTechHas("draw-b", 6)) {
+    battle.techFusionUsed = true;
+    grantBattleTechShield(3, "餘溫微調", "Ember Buffer");
+  }
   battle.fieldMergeUsed = true;
   battle.pendingMergeFx = merged.length === 1 ? merged[0] : merged;   // 單次＝舊格式，多次＝陣列
   updateHud();
@@ -1064,10 +1071,10 @@ async function confirmAttack() {
   // v1.4.6：物品卡的第二段效果（治療／吸血／格擋／絕對反擊…）——放在傷害數字定案之後，
   // 避免治療把「不屈共鳴」的殘血加成吃掉
   applyBoardItems("post");
-  // 狂暴堆疊（對賭代價）：這回合怪物攻擊 +50%
+  // 狂暴重疊：同一張數字卡有多個狂暴來源才反噬。
   if (result.berserkStacked) {
     battle.roundBerserkStack = true;
-    log("雙狂暴堆疊：這回合怪物攻擊 +50%！");
+    log("狂暴重疊：這回合怪物攻擊 +50%！");
   }
   for (const n of result.numbers) {
     if (n.value !== n.raw) log(`　數字卡 ${n.raw} → ${n.value}`);
@@ -1086,8 +1093,40 @@ function abyssBattleAmount(index) {
 }
 
 // 凍格已有落子、破冰與存檔支援；從空格輪轉挑選，不消耗 RNG。
+function grantBattleTechShield(amount, zh, en) {
+  if (amount <= 0) return;
+  battle.shield = (battle.shield || 0) + amount;
+  log(battleTechText(`${zh}：+${amount} 護盾。`, `${en}: +${amount} shield.`));
+}
+
+function applyBattleTechCounterDefense(incoming) {
+  if (battle.nodeType === "boss" && incoming >= 8 && battleTechHas("def-apex-a", 25)) {
+    incoming = Math.max(1, Math.round(incoming * 0.85));
+  }
+  const net = incoming - (battle.shield || 0);
+  const threshold = (run.maxAct || CONFIG.playerMaxAct) / 4;
+  if (!battle.techBulwarkUsed && run.act > 0 && net > 0 && run.act - net <= threshold && battleTechHas("def-core")) {
+    battle.techBulwarkUsed = true;
+    grantBattleTechShield(6, "終焉急救壁壘", "Abyssal Bulwark");
+  }
+  return incoming;
+}
+
+function tryTechLastEmber() {
+  if (run.techLastEmberUsed || battle.techLastEmberActive || !battleTechHas("def-apex-b", 25)) return false;
+  run.techLastEmberUsed = true;
+  run.act = 0;
+  battle.techLastEmberActive = true;
+  battle.lastStandUsed = true;
+  battle.lastStand = true;
+  updateBattleBars();
+  log(battleTechText("餘燼燈火守護：保留最後一回合；若未擊殺，冒險將結束。",
+    "Last Ember Save: one final round. Defeat the enemy now or the run will end."));
+  return true;
+}
+
 function applyAbyssBlockedCells() {
-  const count = abyssBattleAmount(3);
+  const count = Math.min(4, abyssBattleAmount(3));
   if (!count || !battle.board) return;
   const free = [];
   for (let r = 0; r < battle.board.length; r++) {
@@ -1096,9 +1135,21 @@ function applyAbyssBlockedCells() {
       if (!battle.board[r][c] && !enemyAt(r, c) && !battle.frozenCells.has(key)) free.push(key);
     }
   }
-  if (!free.length) return;
-  const offset = (battle.round + (run.layer || 0)) % free.length;
-  for (let i = 0; i < count && i < free.length; i++) battle.frozenCells.add(free[(offset + i) % free.length]);
+  const sealCount = Math.min(count, Math.max(0, free.length - 1));
+  if (!sealCount) return;
+  const offset = (battle.round + Math.max(0, run.layer || 0)) % free.length;
+  const sealed = new Set(Array.from({ length: sealCount }, (_, i) => free[(offset + i) % free.length]));
+  if (!battle.techGridReliefUsed && sealed.size && battleTechHas("draw-apex-b", 25)) {
+    const isolated = [...sealed].find(key => {
+      const [r, c] = key.split(",").map(Number);
+      const neighbors = [`${r - 1},${c}`, `${r + 1},${c}`, `${r},${c - 1}`, `${r},${c + 1}`];
+      return neighbors.every(neighbor => !sealed.has(neighbor) && !battle.frozenCells.has(neighbor));
+    });
+    sealed.delete(isolated ?? sealed.values().next().value);
+    battle.techGridReliefUsed = true;
+    log(battleTechText("清格共鳴：免除一格戒律封格。", "Grid Relief: spared one cell from the edict seal."));
+  }
+  for (const key of sealed) battle.frozenCells.add(key);
 }
 
 function abyssNormalDamage(damage) {
@@ -1108,20 +1159,24 @@ function abyssNormalDamage(damage) {
 }
 
 function abyssDrawPenalty() {
-  return battle.round >= 1 && (battle.round - 1) % 4 < abyssBattleAmount(5) ? 1 : 0;
+  return battle.round >= 1 && (battle.round - 1) % 4 < Math.min(3, abyssBattleAmount(5)) ? 1 : 0;
 }
 
 function abyssReducedReward(value, index) {
-  const penalty = abyssBattleAmount(index);
-  return penalty ? Math.round(value * (100 - penalty) / 100) : value;
+  if (value <= 0) return 0;
+  const penalty = Math.min(100, Math.max(0, abyssBattleAmount(index)));
+  return penalty ? Math.max(1, Math.round(value * (1 - penalty / 100))) : value;
 }
 
 function applyMonsterRoundStart() {
   battle.placedThisRound = 0;
   battle.hourglassUsed = false;
-  if (battle.round === 0 && typeof metaTechHas === "function") {
-    if (metaTechHas("draw-base")) drawCards(1);
-    if (metaTechHas("def-base")) battle.shield = (battle.shield || 0) + 8;
+  if (battle.round === 0) {
+    if (battleTechHas("draw-base")) drawCards(1);
+    if (battleTechHas("def-base")) battle.shield = (battle.shield || 0) + 8;
+    if (battle.nodeType === "boss" && battleTechHas("def-a")) grantBattleTechShield(6, "迎戰姿態", "Boss Stance");
+  } else if (battle.shield > 0 && battleTechHas("def-b")) {
+    grantBattleTechShield(Math.min(3, battle.shield, Math.max(0, 12 - battle.shield)), "晶壁餘盾", "Residual Aegis");
   }
   if (!battle.frozenCells) battle.frozenCells = new Set();
   battle.frozenCells.clear();
@@ -1161,14 +1216,17 @@ function applyMonsterRoundStart() {
       if (run.act <= 0 && wasAct > 0) {
         // 不屈（每場限 1 次）：第一次歸零 → 最後一搏；第二次歸零 → 直接倒下
         if (battle.lastStandUsed) {
-          releaseSettlementLock();   // 毒傷倒下：連同結算狀態鎖一起放開
-          endRun(false);
-          return true;
+          if (!tryTechLastEmber()) {
+            releaseSettlementLock();
+            endRun(false);
+            return true;
+          }
+        } else {
+          battle.lastStandUsed = true;
+          battle.lastStand = true;
+          updateBattleBars();
+          log("不屈！行動值見底——把握最後一擊，這回合打不死怪物就會失敗");
         }
-        battle.lastStandUsed = true;
-        battle.lastStand = true;
-        updateBattleBars();
-        log("不屈！行動值見底——把握最後一擊，這回合打不死怪物就會失敗");
       }
     } else if (t === "void") {
       const nums = battle.hand.filter(c => c.type === "number");
@@ -1592,6 +1650,7 @@ function clearFuseImpactCells() {
 
 async function runAttackSettlement(result) {
   if (settlementBusy()) return;   // 併發防呆：同一時間只允許一條結算管線動棋盤
+  battle.techOpeningClosed = true;
   battle.phase = "SETTLING";
   battle.animating = true;
   setResolving(true);   // v1.4.3：整個戰鬥畫面進入「可看不可動」鎖定
@@ -2081,7 +2140,8 @@ async function runAttackSettlement(result) {
 
   // 行動值已見底（前回合被扣到 0）：這次攻擊沒打死怪物 → 失敗
   // （打死的話走上面的勝利分支：歸零後的逆轉仍然成立）
-  if (run.act <= 0 && battle.monsterHp > 0) {
+  const skipCounter = battle.monsterHp > 0 && (run.act <= 0 || battle.techLastEmberActive);
+  if (skipCounter && !tryTechLastEmber()) {
     consumeResolvedBoardItems();
     releaseSettlementLock();
     return endRun(false);
@@ -2090,13 +2150,15 @@ async function runAttackSettlement(result) {
   // 4. 怪物反擊（v1.5.0 逐顆出手）：每顆「存活」的敵方棋子分別結算攻擊——
   //    棋子打一顆少一顆，反擊壓力隨擊破進度實質遞減
   //    蜂群：每顆棋子拆成 2 段出手（格擋只擋得住 1 段）
-  mAvatar.classList.remove("lunge"); void mAvatar.offsetWidth;
-  mAvatar.classList.add("lunge");
-  await animSleep(300);
+  if (!skipCounter) {
+    mAvatar.classList.remove("lunge"); void mAvatar.offsetWidth;
+    mAvatar.classList.add("lunge");
+    await animSleep(300);
+  }
   let blocksLeft = blocked ? 1 : 0;   // 格擋只擋得住 1 段
   let blockedAny = false;
-  const striking = aliveEnemyPieces();
-  for (const piece of striking) {
+  const striking = skipCounter ? [] : aliveEnemyPieces();
+  enemyCounter: for (const piece of striking) {
     if (battle.monsterHp <= 0) break;
     // 出手演出：棋子格紅閃一下，看得出是「這一顆」在打
     const pieceEl = cellEl(piece.r, piece.c);
@@ -2148,7 +2210,7 @@ async function runAttackSettlement(result) {
       }
       // 破防道具 -50%／狂暴堆疊反噬 +50%（v1.3.0 對賭代價）
       let incoming = perHit * (battle.roundExpose ? 0.5 : 1) * (battle.roundBerserkStack ? 1.5 : 1);
-      incoming = Math.max(1, Math.round(incoming));
+      incoming = applyBattleTechCounterDefense(Math.max(1, Math.round(incoming)));
       // 護盾先吸收
       if (battle.shield > 0) {
         const absorbed = Math.min(battle.shield, incoming);
@@ -2190,6 +2252,7 @@ async function runAttackSettlement(result) {
         if (run.act <= 0) {
           // 不屈已用過：同場第二次歸零直接倒下
           if (wasAct > 0 && battle.lastStandUsed) {
+            if (tryTechLastEmber()) break enemyCounter;
             removeShieldAura();
             consumeResolvedBoardItems();
             releaseSettlementLock();
@@ -2296,12 +2359,15 @@ async function runAttackSettlement(result) {
   battle.fieldMergeUsed = false;      // 戰地熔合：盤面上每組相鄰配方都會合成（每次結算重設）
   battle.twinSpawnsThisRound = 0;     // 雙子骰複製：每回合限 1 張
   battle.kaleidoSpawnsThisRound = 0;  // 萬花筒複製：每回合限 1 張
+  battle.crucibleUsed = false;
   battle.relicAdrenalineUsed = false; // 腎上腺素注射器：緊急抽牌每回合重置
   clearRoundMarks();
   // v1.5.0 敵方棋子整場固定站位（舊制的「每回合重擲陣型」已廢除）：
   //   每顆獨立血量、打到剩幾顆就剩幾顆出手，不需要每回合重建
-  const techDraw = typeof metaTechHas === "function" && metaTechHas("draw-core") && battle.round % 3 === 0 ? 1 : 0;
-  drawCards(Math.max(0, currentHandSize() - battle.hand.length - abyssDrawPenalty() + techDraw));
+  const techDraw = battleTechHas("draw-core") && battle.round % 3 === 0 ? 1 : 0;
+  const baseNeed = Math.max(0, currentHandSize() - battle.hand.length);
+  const drawNeed = (baseNeed > 0 ? Math.max(1, baseNeed - abyssDrawPenalty()) : 0) + techDraw;
+  drawCards(drawNeed);
   refreshItemHand();   // 物品卡獨立於抽牌：新回合只發回仍留在牌組的未使用卡
   ensureNumberCardFloor();   // 防卡手保底：新一輪手牌至少 2 張數字牌（物品卡淹沒手牌時也能補到底數）
   if (perpetualTpl && battle.hand.length < currentHandSize()) {
@@ -2391,7 +2457,7 @@ function battleVictory() {
 // 精英／Boss 的三選一獎勵卡畫面（聖物三選一結束後才會開）
 function openEliteBossReward(savedPool = null, goldEarned = 0) {
   // v1.4.x：第 2 層起的精英戰利品有機率含綠卡；續玩沿用原候選。
-  const starChance = typeof rdiHighStarChance === "function" ? rdiHighStarChance(currentRunRdi()) : 0;
+  const starChance = typeof runHighStarChance === "function" ? runHighStarChance() : 0;
   const pool = savedPool || buildRewardPool().map(tpl =>
     starChance > 0 && rand(100) < starChance ? { ...tpl, level: 3 + rand(3) } : tpl);
   document.getElementById("reward-gold").textContent = goldEarned;

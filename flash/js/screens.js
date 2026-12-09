@@ -107,6 +107,27 @@ function openShop() {
 }
 
 // 金幣報價只加價一次；貨架、結帳、待處理服務均保留同一實扣價。
+function shopLayerKey() {
+  return `${run.cycle}:${run.layer}`;
+}
+
+function isShopUpgradeService(kind) {
+  return kind === "upgrade" || kind === "star";
+}
+
+function shopServicePrice(kind, base) {
+  let price = abyssShopPrice(base);
+  if (typeof metaTechHas !== "function") return price;
+  if ((kind === "remove" || kind === "star") && metaTechHas("econ-apex-b", 25)) price = Math.ceil(price * 0.8);
+  if ((kind === "remove" && metaTechHas("econ-base")) ||
+      (isShopUpgradeService(kind) && metaTechHas("econ-b") && run.techShopLayer !== shopLayerKey())) price -= 5;
+  return Math.max(1, price);
+}
+
+function shopUpgradePrice(kind) {
+  return shopServicePrice(kind, kind === "star" ? CONFIG.starUpgradePrice : 28);
+}
+
 function abyssShopPrice(base) {
   return typeof metaEdictShopPrice === "function" ? metaEdictShopPrice(base) : base;
 }
@@ -114,13 +135,13 @@ function abyssShopPrice(base) {
 // 商店進貨（首次與「重新進貨」共用）：3 張卡＋4 種服務
 function rollShopStock() {
   shopStock = [];
-  const starChance = typeof rdiHighStarChance === "function" ? rdiHighStarChance(currentRunRdi()) : 0;
+  const starChance = typeof runHighStarChance === "function" ? runHighStarChance() : 0;
   shuffle(CARD_POOL).slice(0, 3).forEach(tpl => {
     const star = starChance > 0 && rand(100) < starChance ? 3 + rand(3) : 0;
     shopStock.push({ kind: "card", tpl, star, price: abyssShopPrice(randBetween(22, 30)) });
   });
-  shopStock.push({ kind: "upgrade", price: abyssShopPrice(28) });
-  shopStock.push({ kind: "star", price: abyssShopPrice(CONFIG.starUpgradePrice) });   // 金幣回收站：不限次數
+  shopStock.push({ kind: "upgrade", price: shopUpgradePrice("upgrade") });
+  shopStock.push({ kind: "star", price: shopUpgradePrice("star") });   // 金幣回收站：不限次數
   shopStock.push({ kind: "heal", amount: 15, price: abyssShopPrice(18) });
   shopStock.push({ kind: "remove", price: shopRemovePrice() });
   shopStock.push({ kind: "merge", price: abyssShopPrice(CONFIG.shopMergePrice) });
@@ -130,7 +151,7 @@ function rollShopStock() {
  *       次數上限由牌組保底（serviceAvailable → minDeckSize）把關 ----- */
 let shopRemoveCount = 0;
 function shopRemovePrice() {
-  return abyssShopPrice(CONFIG.shopRemovePrice + (CONFIG.shopRemoveStep || 10) * shopRemoveCount);
+  return shopServicePrice("remove", CONFIG.shopRemovePrice + (CONFIG.shopRemoveStep || 10) * shopRemoveCount);
 }
 // 完成一次刪牌後：本店次數 +1，並把貨架上（含重新進貨後重新上架的）刪牌商品套用新價
 function refreshShopRemovePrice() {
@@ -281,6 +302,7 @@ function buyShopItem(i, btn) {
     if (!serviceAvailable(item.kind)) return;
     run.gold -= item.price;
     run.pendingShopItem = i;
+    run.pendingShopPaidPrice = item.price;
     updateHud();
     openDeckScreen(SERVICE_MODES[item.kind]);
     return;
@@ -405,7 +427,7 @@ function applyShrineOffering(power) {
   pending.shield += offer.shield;
   pending.retainedFusions = Math.min(4, pending.retainedFusions + offer.retainedFusions);
   pending.fusionJump = Math.min(10, pending.fusionJump + offer.fusionJump);
-  pending.weaken = Math.min(0.35, pending.weaken + offer.weaken);
+  pending.weaken = Math.min(CONFIG.shrineMaxWeaken, pending.weaken + offer.weaken);
   if (backlash) {
     pending.trialDamage = Math.min(30, pending.trialDamage + offer.trialDamage);
     pending.trialReward += offer.trialReward;
@@ -779,8 +801,13 @@ function finishDeckAction(mode) {
       // 完成後留在貨架；刪牌價格隨本店次數遞增（見 shopRemovePrice）
       if (bought && mode !== "shop-star" && mode !== "shop-remove") bought.sold = true;
       if (bought && mode === "shop-remove") refreshShopRemovePrice();
+      if (bought && isShopUpgradeService(bought.kind) && typeof metaTechHas === "function" && metaTechHas("econ-b")) {
+        run.techShopLayer = shopLayerKey();
+        for (const item of shopStock) if (isShopUpgradeService(item.kind) && !item.sold) item.price = shopUpgradePrice(item.kind);
+      }
     }
     run.pendingShopItem = null;
+    delete run.pendingShopPaidPrice;
     openShopRefresh();
   } else if (mode === "cycle") {
     nextCycle();    // 無盡模式：輪次成長完成，開下一輪
@@ -1180,7 +1207,12 @@ function endRun() {
  * ============================================================ */
 // 初始化 run 資料；renderUI=false 供標題畫面預備資料而不生成地圖與 HUD。
 function initRunState(options) {
-  delete run.runId;   // 整備或教學不建立／覆蓋正式斷點
+  delete run.runId;
+  run.techLoadout = typeof createMetaTechLoadout === "function" ? createMetaTechLoadout() : { pure: false, ids: [] };
+  delete run.techShopLayer;
+  run.techLastEmberUsed = false;
+  run.pendingShopItem = null;
+  delete run.pendingShopPaidPrice;   // 整備或教學不建立／覆蓋正式斷點
   run.arenaBonus = false;
   const renderUI = !options || options.renderUI !== false;
   run.act = CONFIG.playerMaxAct;
@@ -1583,12 +1615,22 @@ function renderPostPacks() {
       `<div class="pack-desc">${p.desc}</div>` +
       (p.tag ? `<div class="pack-tag">${p.tag}</div>` : "") +
       `<div class="pack-price">${pxPrice(p.price)}</div>`;
-    div.addEventListener("pointerdown", (e) => { e.preventDefault(); buyPostPack(base); });
+    div.addEventListener("pointerdown", (e) => { e.preventDefault(); buyPostPack(base, div); });
+    if (base.kind === "red" || base.kind === "item") {
+      div.setAttribute("role", "button");
+      div.setAttribute("aria-expanded", "false");
+      div.tabIndex = 0;
+      div.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        if (!e.repeat) buyPostPack(base, div);
+      });
+    }
     row.appendChild(div);
   });
 }
 
-function buyPostPack(base) {
+function buyPostPack(base, trigger) {
   const p = { ...base, price: abyssShopPrice(base.price) };
   // 秘術包／機關包每店限購 1：買過就下架（機關包是構築性三選一，不該有錢就能刷）
   if (p.kind === "green" && postShopBought.has("green")) {
@@ -1617,7 +1659,7 @@ function buyPostPack(base) {
       postShopChoices[p.kind] = shuffle(postShopPool(p.kind)).slice(0, 3);
       savePostShopCheckpoint();
     }
-    showPostPackChoice(p, postShopChoices[p.kind]);
+    showPostPackChoice(p, postShopChoices[p.kind], trigger);
     return;
   }
   run.gold -= p.price;
@@ -1646,24 +1688,33 @@ function buyPostPack(base) {
 
 // 三選一卡包：開 3 張讓玩家挑 1（點卡結帳，跳過不扣款）
 //   v1.4.6：機關包（red）與道具包（item）共用這條流程，卡包種類一律用 pack.kind
-function showPostPackChoice(pack, picks) {
+function showPostPackChoice(pack, picks, trigger) {
   clearPostPackChoice();
   const row = document.getElementById("post-packs");
   if (!row) return;
   const choiceEl = document.createElement("div");
-  choiceEl.className = "post-pack-choice";
+  choiceEl.className = "ui-fold-drawer";
+  choiceEl.id = "post-pack-choice-drawer";
+  choiceEl.__foldTrigger = trigger;
+  setUiFoldOpen(choiceEl, false, trigger);
+  const clip = document.createElement("div");
+  clip.className = "ui-fold-clip";
+  const body = document.createElement("div");
+  body.className = "post-pack-choice";
+  clip.appendChild(body);
+  choiceEl.appendChild(clip);
   postPackChoiceEl = choiceEl;
   const label = document.createElement("div");
   label.className = "choice-label";
   label.textContent = `${pack.name}進貨了：挑 1 張帶走（${pack.price} 金幣，點卡結帳）`;
-  choiceEl.appendChild(label);
-  picks.forEach(tpl => {
+  body.appendChild(label);
+  picks.forEach((tpl, idx) => {
     const card = makeCard({ ...tpl });
     const wrap = document.createElement("div");
     wrap.innerHTML = cardHtml(card);
     const el = wrap.firstChild;
     el.setAttribute("data-desc", cardDesc(card) + " ／ 點擊結帳購買");
-    el.addEventListener("pointerdown", (e) => {
+    const buy = (e) => {
       e.preventDefault();
       if (run.gold < pack.price) {
         const res = document.getElementById("post-shop-result");
@@ -1686,14 +1737,47 @@ function showPostPackChoice(pack, picks) {
       renderPostPacks();
       savePostShopCheckpoint();
       showCardPopup(got, "獲得卡牌", null, "收下");
+    };
+    el.setAttribute("role", "button");
+    el.tabIndex = 0;
+    el.addEventListener("pointerdown", buy);
+    el.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      if (!e.repeat) buy(e);
     });
-    choiceEl.appendChild(el);
+    const stamp = document.createElement("div");
+    stamp.className = "ui-fold-stamp";
+    stamp.style.setProperty("--tile-idx", String(idx));
+    stamp.appendChild(el);
+    body.appendChild(stamp);
   });
   row.appendChild(choiceEl);
+  if (trigger) trigger.setAttribute("aria-controls", choiceEl.id);
+  const expand = () => {
+    if (postPackChoiceEl !== choiceEl || choiceEl.isConnected === false) return;
+    setUiFoldOpen(choiceEl, true, trigger);
+  };
+  if (!choiceEl.classList.contains("ui-fold-static") && typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => {
+      if (postPackChoiceEl !== choiceEl || choiceEl.isConnected === false) return;
+      void choiceEl.offsetHeight;
+      expand();
+    });
+  } else {
+    expand();
+  }
 }
 
 function clearPostPackChoice() {
-  if (postPackChoiceEl) { postPackChoiceEl.remove(); postPackChoiceEl = null; }
+  if (!postPackChoiceEl) return;
+  const trigger = postPackChoiceEl.__foldTrigger;
+  if (trigger) {
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.removeAttribute("aria-controls");
+  }
+  postPackChoiceEl.remove();
+  postPackChoiceEl = null;
 }
 
 function closePostShop() {
@@ -1707,18 +1791,29 @@ function closePostShop() {
 /* ============================================================
  * 【無盡模式】
  * ============================================================ */
-// 依輪數縮放怪物強度
-//   v1.3.3：BOSS 血量改「溫和指數」×1.6/輪（原 ×3~5 隨機——第 2 輪 450~750
-//   直接撞牆）：第1輪150／第2輪240／第3輪384／第4輪614；小怪維持 ×1.5~3 隨機
-//   powerMul（攻擊力）：「線性」成長 1 + 0.8×輪（每場 ±30% 浮動）——
-//   血量當無盡的天花板，每回合壓力不斷崖
+function scaledMonsterHp(nodeType, cycle, k) {
+  const bossHp = bossBaseHpFor(cycle); // 開戰時另外套用現有的 BOSS RDI 倍率。
+  if (nodeType === "boss") return bossHp;
+
+  const minShrineFactor = 1 - CONFIG.shrineMaxWeaken;
+  const roundingGap = enemyPieceCount("boss"); // 最多 5 顆敵棋分別進位，可能多出 4 HP。
+  const hpMuls = type => MONSTER_POOLS[type].map(id => MONSTER_TYPES[id].hpMul || 1);
+  const capBelow = (lowerType, upperType, upperHp) => {
+    // 比較未弱化的最厚下級與已最大弱化的最薄上級，並沿用開戰時的弱化取整順序。
+    // 深淵戒律與 RDI 給上級至少相同的增幅，不會縮小這段間距。
+    const minUpperHp = Math.round(upperHp * minShrineFactor) * Math.min(...hpMuls(upperType));
+    return Math.floor((minUpperHp - roundingGap) / Math.max(...hpMuls(lowerType)));
+  };
+  const eliteHp = Math.min(Math.round(MONSTER_CONFIGS.elite.hp * Math.pow(1.52, k)), capBelow("elite", "boss", bossHp));
+  if (nodeType === "elite") return eliteHp;
+  return Math.min(Math.round(MONSTER_CONFIGS.normal.hp * Math.pow(1.45, k)), capBelow("normal", "elite", eliteHp));
+}
+
 function scaledMonsterConfig(nodeType, cycle) {
   const base = MONSTER_CONFIGS[nodeType];
   const k = Math.max(0, (cycle || 1) - 1);
-  const hpFactor = nodeType === "boss" ? 1.6 : randFloat(1.5, 3);
-  const power = Math.pow(hpFactor, k);
   return {
-    hp: Math.round(base.hp * power),
+    hp: scaledMonsterHp(nodeType, cycle, k),
     powerMul: Math.max(0.5, (1 + 0.8 * k) * randFloat(0.7, 1.3)),
     cardsMin: base.cardsMin,
     cardsMax: base.cardsMax + Math.floor(k / CONFIG.endlessCardGrowth),
@@ -1843,7 +1938,7 @@ function showCycleClear() {
     : `${pxInlineIcon("ui_trophy")} 第 ${run.cycle} 輪完成！`;
   document.getElementById("cycle-detail").textContent =
     `行動值 ${run.act} ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張` +
-    ` ／ 下一輪怪物血量：小怪 ×1.5~3／Boss ×1.6（溫和指數）、攻擊力 +0.8 倍／輪、骰子 +${CONFIG.endlessDiceGrowth}` +
+    ` ／ 下一輪血量：普怪／菁英固定成長，首領依輪次與 RDI；攻擊力 +0.8 倍／輪、骰子 +${CONFIG.endlessDiceGrowth}` +
     (run.cycle >= 2 ? ` ／ 第 ${run.cycle + 1} 輪起怪物帶雙特性` : "");
   if (typeof renderLampRunReport === "function") renderLampRunReport("cycle", true);
   showScreen("cycle");

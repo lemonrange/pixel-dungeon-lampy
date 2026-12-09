@@ -471,14 +471,14 @@ function runPersistenceRegressions() {
       g.eval('metaEdictAmount(3, 9) === 4 && metaEdictAmount(5, 9) === 3 && ' +
         'metaEdictAmount(6, 9) <= 50 && metaEdictAmount(8, 9) <= 50 && metaEdictAmount(9, 9) <= 50 && ' +
         'Number.isFinite(metaEdictCost(6, 9)) && metaEdictCost(6, 9) > 0'));
-    check("血量成長：Boss 同時套用深度基準、g1、g3 與 RDI",
+    check("血量成長：Boss 取菁英戒律與對數 RDI 倍率的較大值",
       g.eval(`(() => {
         run.cycle = 5;
         run.metaEdicts = Object.fromEntries(META_EDICT_GROUPS.map(gr => [gr.id, gr.tags[2].id]));
         const boss33 = _buildBattleMonsterConfig("boss", {});
         const profile = metaEdictProfile(run.metaEdicts);
-        const expected = abyssBossHp(5, currentRunRdi()) * profile.hp
-          * (1 + metaEdictAmount(0, 3) / 100) * (1 + metaEdictAmount(2, 3) / 100);
+        const elite = profile.hp * (1 + metaEdictAmount(0, 3) / 100) * (1 + metaEdictAmount(2, 3) / 100);
+        const expected = bossBaseHpFor(5) * Math.max(elite, abyssRdiHpFactor(currentRunRdi()));
         run.cycle = 1; run.metaEdicts = {};
         return Math.abs(boss33.cfg.hp - expected) < 1;
       })()`));
@@ -501,7 +501,7 @@ function runPersistenceRegressions() {
           for (const kind of ["normal", "elite", "boss"]) {
             const actual = _buildBattleMonsterConfig(kind, {}).cfg.hp;
             const base = kind === "boss" ? bossBaseHpFor(run.cycle || 1) : scaledMonsterConfig(kind, run.cycle || 1).hp;
-            const tolerance = kind === "boss" ? sum.bossHpMul : 1e-8;
+            const tolerance = 1e-8;
             if (Math.abs(actual - base * sum[kind + "HpMul"]) > tolerance) return false;
           }
         }
@@ -3272,22 +3272,25 @@ const TEST_CODE = `
 
   /* ===== 20f. 新功能回歸：指數血量／手牌分行／綠色卡／地圖節點／戰後商店 ===== */
   {
-    // 1) 確定式指數血量：第 1 輪 = 基準；normal ×1.45、elite ×1.52、boss ×1.6
-    eq("指數血量：第 1 輪小怪為基準值", scaledMonsterConfig("normal", 1).hp, 60);
-    let hpOk = true;
-    for (let i = 0; i < 20; i++) {
-      const c = scaledMonsterConfig("normal", 3);
-      if (c.hp !== Math.round(60 * 1.45 * 1.45)) hpOk = false;
+    // 1) 固定血量曲線：釘住第 4～5 輪數值，並用最壞條件檢查實戰分級。
+    const hpAt = (tier, cycle) => scaledMonsterConfig(tier, cycle).hp;
+    for (const [cycle, normal, elite, boss] of [[4, 147, 279, 528], [5, 230, 435, 820]]) {
+      for (const [tier, expected] of Object.entries({ normal, elite, boss })) {
+        ok(`固定血量：第 ${cycle} 輪 ${tier} 為 ${expected}`,
+          Array.from({ length: 10 }, () => hpAt(tier, cycle)).every(hp => hp === expected));
+      }
     }
-    ok("指數血量：第 3 輪小怪確定式成長（×1.45²＝126）", hpOk);
-    ok("指數血量：第 5 輪維持 normal < elite < boss",
-      scaledMonsterConfig("normal", 5).hp < scaledMonsterConfig("elite", 5).hp &&
-      scaledMonsterConfig("elite", 5).hp < scaledMonsterConfig("boss", 5).hp);
-    // v1.3.3 BOSS 改溫和指數 ×1.6/輪：150/240/384/614（第 2 輪不再 450~750）
-    eq("BOSS 溫和指數：第 1 輪 150", scaledMonsterConfig("boss", 1).hp, 150);
-    eq("BOSS 溫和指數：第 2 輪 240", scaledMonsterConfig("boss", 2).hp, 240);
-    eq("BOSS 溫和指數：第 3 輪 384", scaledMonsterConfig("boss", 3).hp, 384);
-    eq("BOSS 溫和指數：第 4 輪 614", scaledMonsterConfig("boss", 4).hp, 614);
+    const hpMuls = tier => MONSTER_POOLS[tier].map(id => MONSTER_TYPES[id].hpMul || 1);
+    const minHp = (tier, cycle) => Math.round(Math.round(hpAt(tier, cycle) * (1 - CONFIG.shrineMaxWeaken)) * Math.min(...hpMuls(tier)));
+    const padding = 0;
+    const maxHp = (tier, cycle) => Math.round(hpAt(tier, cycle) * Math.max(...hpMuls(tier))) + padding;
+    for (const cycle of [1, 2, 3, 4, 5, 6]) {
+      ok(`第 ${cycle} 輪：最大聖泉弱化與敵棋取整下仍為普怪 ＜ 菁英 ＜ BOSS`,
+        maxHp("normal", cycle) < minHp("elite", cycle) && maxHp("elite", cycle) < minHp("boss", cycle));
+    }
+    eq("BOSS 基準血量：第 1 輪 150", hpAt("boss", 1), 150);
+    eq("BOSS 基準血量：第 2 輪 226", hpAt("boss", 2), 226);
+    eq("BOSS 基準血量：第 3 輪 340", hpAt("boss", 3), 340);
     // 怪物傷害改「線性」成長：powerMul = (1 + 0.55×輪差) × ±20% 浮動
     let pow1Ok = true;
     for (let i = 0; i < 60; i++) {
@@ -7674,8 +7677,8 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
     [screensSrc.indexOf("merge-swap-btn") >= 0, "screens.js 順序敏感配方有交換順序鈕"],
     [screensSrc.indexOf("配方一覽") >= 0, "screens.js 有配方一覽按鈕與彈窗"],
     /* ===== v1.3.3 BOSS 溫和指數 ===== */
-    [/hpFactor = nodeType === "boss" \? 1\.6 : \(nodeType === "elite" \? 1\.52 : 1\.45\)/.test(screensSrc),
-      "screens.js BOSS 血量溫和指數 ×1.6"],
+    [screensSrc.includes("bossBaseHpFor(cycle)"),
+      "screens.js 輪次血量沿用 BOSS 基準表"],
     /* ===== v1.3.4 打擊感（Juice） ===== */
     [/n >= 50[\s\S]{0,60}big-blast[\s\S]{0,80}n >= 15[\s\S]{0,60}big-hit/.test(fxSrc),
       "fx.js 跳字分層閾值 15/50"],
@@ -8916,11 +8919,15 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
     "RDI live preview and detail panel");
     report(enemySrc.indexOf("function abyssRdiHpFactor(rdi)") >= 0 &&
       enemySrc.indexOf("Math.log(Math.max(100, Number(rdi) || 100) / 100)") >= 0 &&
-      battleSrc.indexOf("cfg.hp = abyssBossHp(run.cycle") >= 0,
-    "RDI logarithmic boss HP hook");
+      battleSrc.indexOf("cfg.hp = bossBaseHpFor(run.cycle") >= 0 &&
+      metaSrc.indexOf("bossHpMul: Math.max(eliteHpMul, ramp(rdiHp))") >= 0,
+    "RDI logarithmic boss HP hook without stacking");
+    report(metaSrc.indexOf("return cycle >= 3 ? 1 : cycle >= 2 ? 0.7 : 0.4;") >= 0 &&
+      metaSrc.indexOf("0.052 * d1 + 0.024 * d2 + 0.014 * d3") >= 0,
+    "Edict cycle ramp and continuous depth curve");
     report(metaSrc.indexOf("function rdiHighStarChance(rdi)") >= 0 &&
-      flowSrc.indexOf("rdiHighStarChance(currentRunRdi())") >= 0,
-    "RDI high-star reward chance");
+      flowSrc.indexOf("runHighStarChance()") >= 0,
+    "RDI and tech high-star reward chance");
   }
   const persistenceMayMatch = CLI.only
     ? PERSISTENCE_SECTION.toLowerCase().indexOf(CLI.filter) >= 0 ||

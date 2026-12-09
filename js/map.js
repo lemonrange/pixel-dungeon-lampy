@@ -105,6 +105,22 @@ function deckDrawerReducedMotion() {
   return quick || media;
 }
 
+// A fold owns its geometry; its contents remain mounted while it closes.
+function setUiFoldOpen(drawer, open, toggle) {
+  const hidden = String(!open);
+  if (drawer.getAttribute("aria-hidden") !== hidden) {
+    drawer.classList.toggle("ui-fold-static", deckDrawerReducedMotion());
+    drawer.classList.toggle("expanded", open);
+    drawer.classList.toggle("collapsed", !open);
+    drawer.toggleAttribute("inert", !open);
+    drawer.setAttribute("aria-hidden", hidden);
+  }
+  const expanded = String(open);
+  if (toggle && toggle.getAttribute("aria-expanded") !== expanded) {
+    toggle.setAttribute("aria-expanded", expanded);
+  }
+}
+
 function deckDrawerDuration(direction) {
   if (deckDrawerReducedMotion()) return 1;
   return direction === "out" ? 140 : 220;
@@ -261,7 +277,7 @@ function cleanupReturnToTitle() {
   if (typeof hideEnemyAuraPreview === "function") hideEnemyAuraPreview();
 
   [
-    "board", "hand-blue", "hand-red", "fusion-hint-list", "mult-zone-chips",
+    "board", "hand-blue", "hand-red", "fusion-hint-list", "mult-zone-chip-list",
     "splash-breakdown", "log", "side-relic-body", "monster-trait", "monster-avatar",
     "player-avatar", "post-packs", "reward-cards", "shop-items",
     "shop-passives", "deck-list", "map", "guide-text",
@@ -715,49 +731,49 @@ function getHudActiveEdicts() {
   const active = [];
   const selected = (typeof run !== "undefined" && run && run.metaEdicts) || {};
   if (typeof META_EDICT_GROUPS !== "undefined" && Array.isArray(META_EDICT_GROUPS)) {
-    META_EDICT_GROUPS.forEach(group => {
+    META_EDICT_GROUPS.forEach((group, index) => {
       const pickedId = selected[group.id];
       if (!pickedId) return;
       const tag = (group.tags || []).find(t => t.id === pickedId);
-      if (tag) active.push({ groupTitle: group.title, level: tag.level, name: tag.name, desc: tag.desc });
+      if (tag) active.push({ index, groupTitle: group.title, level: tag.level, name: tag.name, desc: tag.desc });
     });
   }
   return active;
 }
 
-function closeHudDiffDropdown() {
+function closeHudDiffDropdown({ restoreFocus = false } = {}) {
+  const wasOpen = hudDiffOpen;
   hudDiffOpen = false;
   const dd = document.getElementById("hud-diff-dropdown");
   const btn = document.getElementById("hud-diff-btn");
   const caret = document.getElementById("hud-diff-caret");
-  if (dd) {
-    if (typeof closeDeckDrawerPopup === "function") closeDeckDrawerPopup(dd, dd);
-    else if (dd.classList) dd.classList.add("hidden");
+  if (btn) {
+    btn.setAttribute("aria-expanded", "false");
+    if (restoreFocus && wasOpen) btn.focus({ preventScroll: true });
   }
-  if (btn) btn.setAttribute("aria-expanded", "false");
   if (caret) caret.textContent = "▼";
+  if (!dd) return;
+  dd.setAttribute("inert", "");
+  dd.setAttribute("aria-hidden", "true");
+  if (!dd.classList.contains("hidden")) closeDeckDrawerPopup(dd, dd);
 }
 
 function toggleHudDiffDropdown() {
-  hudDiffOpen = !hudDiffOpen;
+  if (hudDiffOpen) {
+    closeHudDiffDropdown();
+    return;
+  }
   const dd = document.getElementById("hud-diff-dropdown");
+  if (!dd) return;
+  hudDiffOpen = true;
+  renderHudDiffDropdown();
+  dd.removeAttribute("inert");
+  dd.setAttribute("aria-hidden", "false");
+  openDeckDrawerPopup(dd, dd, { backdrop: false, force: true });
   const btn = document.getElementById("hud-diff-btn");
   const caret = document.getElementById("hud-diff-caret");
-  if (hudDiffOpen) {
-    renderHudDiffDropdown();
-    if (dd) {
-      if (typeof openDeckDrawerPopup === "function") {
-        openDeckDrawerPopup(dd, dd, { backdrop: false, force: true });
-      } else if (dd.classList) {
-        dd.classList.remove("hidden");
-      }
-    }
-  } else if (dd) {
-    if (typeof closeDeckDrawerPopup === "function") closeDeckDrawerPopup(dd, dd);
-    else if (dd.classList) dd.classList.add("hidden");
-  }
-  if (btn) btn.setAttribute("aria-expanded", hudDiffOpen ? "true" : "false");
-  if (caret) caret.textContent = hudDiffOpen ? "▲" : "▼";
+  if (btn) btn.setAttribute("aria-expanded", "true");
+  if (caret) caret.textContent = "▲";
 }
 
 function bindHudDiffControls() {
@@ -778,44 +794,25 @@ function bindHudDiffControls() {
       closeHudDiffDropdown();
     });
     document.addEventListener("keydown", (e) => {
-      if (hudDiffOpen && e && e.key === "Escape") closeHudDiffDropdown();
+      if (hudDiffOpen && e && e.key === "Escape") closeHudDiffDropdown({ restoreFocus: true });
     });
   }
   hudDiffBound = true;
 }
 
 function computeHudAbyssSummary() {
-  const hasRun = typeof run !== "undefined" && run;
-  const edictsSelection = (hasRun && run.metaEdicts) || {};
-  const profile = typeof metaEdictProfile === "function"
-    ? metaEdictProfile(edictsSelection)
-    : { depth: Number(hasRun && run.metaDepth) || 0, levels: Array(11).fill(0), resonance: 1, hp: 1, attack: 1, armor: 1 };
-  const depth = Math.max(0, Math.min(33, Number((hasRun && run.metaDepth) ?? profile.depth) || 0));
-  const amountOf = (idx) => (typeof metaEdictAmount === "function" ? metaEdictAmount(idx, profile.levels[idx] || 0) : 0);
-  const g1Mul = 1 + amountOf(0) / 100;
-  const g2Mul = 1 + amountOf(1) / 100;
-  const g3Mul = 1 + amountOf(2) / 100;
-  const rdi = typeof currentRunRdi === "function" ? currentRunRdi() : 100;
-  const rdiHpFactor = typeof abyssRdiHpFactor === "function" ? abyssRdiHpFactor(rdi) : 1;
-  const baseHpMul = profile.depth > 0 ? profile.hp * g1Mul : 1;
-  const normalHpMul = baseHpMul;
-  const eliteHpMul = profile.depth > 0 ? baseHpMul * g3Mul : 1;
-  const bossHpMul = eliteHpMul * rdiHpFactor;
-  const atkMul = depth > 0 ? profile.attack * g2Mul : 1;
-  const armor = depth > 0 ? (profile.armor || 1) : 1;
-  const armorReducePct = armor > 1 ? Math.max(0, (1 - 1 / armor) * 100) : 0;
-  const highStarBonus = typeof rdiHighStarChance === "function" ? rdiHighStarChance(rdi) : 0;
-  const shardMul = 1 + depth * 0.25;
-  const cycle = Math.max(1, Number(hasRun && run.cycle) || 1);
-  return {
-    depth, rdi, normalHpMul, eliteHpMul, bossHpMul, atkMul,
-    armorReducePct, highStarBonus, shardMul, cycle,
-  };
+  const depth = Math.max(0, Math.min(33, Number(run.metaDepth) || 0));
+  const sum = typeof metaHudEdictProfile === "function" ? metaHudEdictProfile()
+    : { rdi: 100, strength: 0, normalHpMul: 1, eliteHpMul: 1, bossHpMul: 1, atkMul: 1, armor: 1, legacy: false };
+  const armorReducePct = sum.armor > 1 ? (1 - 1 / sum.armor) * 100 : 0;
+  const highStarBonus = typeof runHighStarChance === "function" ? runHighStarChance() : 0;
+  return { ...sum, depth, armorReducePct, highStarBonus, shardMul: 1 + depth * 0.25, cycle: run.cycle || 1 };
 }
 
 function renderHudDiffDropdown() {
   const T = (text) => (typeof I18N !== "undefined" && I18N ? I18N.t(text) : text);
   const sum = computeHudAbyssSummary();
+  const english = typeof metaIsEnglish === "function" && metaIsEnglish();
   const depth = sum.depth;
   const tier = typeof metaTier === "function" ? metaTier(depth) : (depth <= 0 ? 0 : depth <= 10 ? 1 : depth <= 24 ? 2 : 3);
   const tierName = T(HUD_TIER_NAMES[tier] || HUD_TIER_NAMES[0]);
@@ -839,17 +836,25 @@ function renderHudDiffDropdown() {
       `<div class="hud-dd-stat"><span class="hud-dd-sk">${T("敵人攻擊倍率")}</span>` +
         `<span class="hud-dd-sv">×${sum.atkMul.toFixed(2)}</span></div>`,
       `<div class="hud-dd-stat"><span class="hud-dd-sk">${T("深淵護甲減傷")}</span>` +
-        `<span class="hud-dd-sv">${armorStr}（${T("穿透無視")}）</span></div>`,
+        `<span class="hud-dd-sv">×${sum.armor.toFixed(2)} · ${armorStr}（${T("穿透無視")}）</span></div>`,
       `<div class="hud-dd-stat"><span class="hud-dd-sk">${T("RDI 壓力／高星")}</span>` +
         `<span class="hud-dd-sv">RDI ${sum.rdi} · ★3~★5 +${sum.highStarBonus}%</span></div>`,
       `<div class="hud-dd-stat hud-dd-stat-reward"><span class="hud-dd-sk">${T("通關餘燼碎晶倍率")}</span>` +
         `<span class="hud-dd-sv">${sum.shardMul.toFixed(2)}x</span></div>`,
     ];
+    if (sum.legacy) {
+      statRows.splice(0, 3, `<div class="hud-dd-stat"><span class="hud-dd-sk">${english ? "Saved fight" : "舊戰鬥"}</span>` +
+        `<span class="hud-dd-sv">${english ? "Retains saved enemy stats" : "沿用原有怪物數值"}</span></div>`);
+    }
+    if (sum.depth > 0) statRows.unshift(
+      `<div class="hud-dd-stat"><span class="hud-dd-sk">${english ? "Edict strength" : "戒律強度"}</span>` +
+      `<span class="hud-dd-sv">C${sum.cycle} · ${Math.round(sum.strength * 100)}%</span></div>`
+    );
     if (sum.cycle >= 2) {
       const dualNote = sum.cycle >= 3 ? ` · ${T("怪物雙特性啟用")}` : "";
       statRows.push(
         `<div class="hud-dd-stat hud-dd-stat-cycle"><span class="hud-dd-sk">${T(`無盡第 ${sum.cycle} 輪`)}</span>` +
-        `<span class="hud-dd-sv">${T("小怪 ×1.5~3／BOSS ×1.6／敵攻 +0.8×/輪")}${dualNote}</span></div>`
+        `<span class="hud-dd-sv">${T("普怪／菁英血量固定成長，首領依輪次與 RDI；敵攻 +0.55×/輪")}${dualNote}</span></div>`
       );
     }
     statsEl.innerHTML = statRows.join("");
@@ -858,7 +863,8 @@ function renderHudDiffDropdown() {
   if (!listEl) return;
   const active = getHudActiveEdicts();
   const rows = [];
-  if (!active.length && !(run && run.metaPure)) {
+  const pure = run.techLoadout?.pure ?? run.metaPure;
+  if (!active.length && !pure) {
     rows.push(
       `<div class="hud-diff-row is-empty">` +
       `<span class="hud-diff-lv">${T("標準")}</span>` +
@@ -868,15 +874,19 @@ function renderHudDiffDropdown() {
     );
   } else {
     active.forEach(item => {
+      const amount = metaEdictScaledAmount(run.metaEdicts, item.index, sum.strength);
+      const desc = item.index <= 2
+        ? T(item.desc) + (english ? " (full strength)" : "（滿強度值）")
+        : T(metaEdictDescription(item.index + 1, item.level, amount));
       rows.push(
         `<div class="hud-diff-row">` +
         `<span class="hud-diff-lv">Lv.${item.level}</span>` +
-        `<span class="hud-diff-desc"><b>${T(item.name)}</b> ${T(item.desc)}</span>` +
-        `<span class="hud-diff-state is-on">${T("生效中")}</span>` +
+        `<span class="hud-diff-desc"><b>${T(item.name)}</b> ${desc}</span>` +
+        `<span class="hud-diff-state ${amount ? "is-on" : "is-muted"}">${amount ? T("生效中") : (english ? "Inactive this cycle" : "本輪未生效")}</span>` +
         `</div>`
       );
     });
-    if (run && run.metaPure) {
+    if (pure) {
       rows.push(
         `<div class="hud-diff-row">` +
         `<span class="hud-diff-lv">PURE</span>` +

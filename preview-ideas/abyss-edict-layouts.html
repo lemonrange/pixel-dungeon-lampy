@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>深淵戒律：四種出征整備版型</title>
+<style>
+:root {
+  color-scheme: light;
+  --night:#09182b; --navy:#102d4d; --blue:#1b4f7a; --edge:#315b7c;
+  --paper:#f7f3e8; --card:#fffdf5; --ink:#142a43; --muted:#4c6174;
+  --line:#c2ccd0; --gold:#ffcb65; --red:#a51d35; --bright:#fff5d9;
+  --mono:"Cascadia Mono",Consolas,monospace;
+  font-family:system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif;
+  background:var(--night); color:var(--ink);
+}
+* {box-sizing:border-box}
+body {margin:0; min-height:100vh; background:linear-gradient(160deg,#1a3651,transparent 58%),var(--night)}
+button {font:inherit; cursor:pointer}
+:focus-visible {outline:3px solid #168bca; outline-offset:2px}
+[hidden] {display:none!important}
+h1,h2,h3,p,dl,dd {margin:0}
+small {font-size:inherit}
+.workbench {width:min(100%,85rem); margin:auto; padding:1rem clamp(.75rem,2vw,1.7rem) 1.5rem}
+.mast {display:flex; align-items:flex-end; justify-content:space-between; gap:.8rem; margin-bottom:.8rem; color:#f4f6f8}
+.brandline {color:var(--gold); font-size:.69rem; font-weight:800; letter-spacing:.18em}
+.mast h1 {margin-top:.2rem; font-size:clamp(1.2rem,2.5vw,1.78rem); letter-spacing:.04em}
+.sample {color:#d6e3eb; font-size:.75rem; border:1px solid #607891; padding:.32rem .55rem; white-space:nowrap}
+.views {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.43rem; margin-bottom:.75rem}
+.view {min-width:0; text-align:left; display:flex; align-items:center; gap:.55rem; padding:.54rem .63rem;
+  color:#f4f6f8; background:#182e47; border:1px solid #688099; border-bottom:3px solid #56718a}
+.view:is(:hover,[aria-pressed="true"]) {background:#244461; border-color:#c7d4dc}
+.view[aria-pressed="true"] {border-bottom-color:var(--gold)}
+.view-n {color:var(--gold); font:.9rem var(--mono)}
+.view b,.view small {display:block}
+.view b {font-size:.84rem}
+.view small {font-size:.67rem; margin-top:.13rem; color:#c4d3de}
+.stage {
+  --accent:#e7af47;
+  display:grid; grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);
+  height:clamp(31rem,calc(100vh - 9.2rem),49rem); height:clamp(31rem,calc(100dvh - 9.2rem),49rem);
+  border:2px solid #6c91ac; box-shadow:0 0 0 2px #0a1727,5px 5px 0 #071322; background:var(--paper);
+}
+.stage[data-mode="fold"] {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); --accent:#78bfcc}
+.stage[data-mode="index"] {grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); --accent:#a0c99f}
+.stage[data-mode="matrix"] {grid-template-columns:minmax(0,1.56fr) minmax(0,1fr); --accent:#e9a1a7}
+.picker,.brief {display:flex; flex-direction:column; min-width:0; min-height:0}
+.picker {background:#112c48; color:#f3f7fb; border-right:3px solid var(--edge)}
+.picker-head,.brief-head,.brief-foot {flex:none; display:flex; align-items:center; justify-content:space-between; gap:.6rem}
+.picker-head {padding:.66rem .8rem; border-bottom:1px solid #7892a4; background:#173a5d}
+.picker-head h2,.brief-head h2 {font-size:1.13rem; line-height:1.17; font-weight:850; letter-spacing:.04em}
+.picker-head p,.brief-head p {font-size:.71rem; margin-top:.23rem}
+.picker-head p {color:#d0e0ea}
+.picker-head h2::before {content:""; display:inline-block; width:.53rem; height:.53rem; margin-right:.45rem; background:var(--accent); vertical-align:.12em}
+.minor {min-height:2rem; padding:.24rem .55rem; border:1px solid; background:transparent; color:inherit; font-size:.75rem; font-weight:750; white-space:nowrap}
+.minor:hover {background:#7a9cb328}
+.picker-body,.brief-scroll {min-height:0; overflow:auto; scrollbar-color:#6684a2 transparent; scrollbar-width:thin}
+.picker-body {flex:1; padding:.69rem; overscroll-behavior:contain}
+.brief-head {padding:.59rem .85rem; background:#e3e8e9; border-bottom:2px solid #819caf}
+.brief-head p {margin:0 0 .12rem; color:var(--muted); font-weight:750; letter-spacing:.17em}
+.brief-scroll {flex:1; padding:.71rem .85rem; display:flex; flex-direction:column; gap:.58rem; overscroll-behavior:contain}
+.brief-foot {padding:.6rem .85rem; border-top:2px solid #879eac; background:#e7e9e4}
+.brief-foot small {color:var(--muted); font-size:.68rem}
+.depart {min-height:2.4rem; padding:.34rem .85rem; background:var(--red); color:white; border:2px solid #71182a;
+  box-shadow:inset 0 0 0 1px #ed8090,2px 2px 0 #8c9aa7; font-weight:850; letter-spacing:.05em; white-space:nowrap}
+.depart:hover {background:#bb2742}
+.status {padding:.4rem .58rem; background:#fff0c9; border:1px solid #ab8040; font-size:.75rem}
+/* Left: the 33 edict choices, in four genuinely different arrangements. */
+.tile-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.51rem}
+.tile,.choice-page {min-width:0; border:1px solid #6684a1; background:var(--paper); color:var(--ink)}
+.tile h3,.choice-page h3 {padding:.37rem .45rem; min-height:1.9rem; background:#214c73; color:#fff; font-size:.8rem; display:flex; align-items:center; gap:.38rem}
+.ordinal {font-family:var(--mono); color:#ffdb8d; font-size:.68em; flex:none}
+.tile-options,.fold-options,.page-options {display:grid; gap:.23rem; padding:.32rem}
+.edict {display:grid; grid-template-columns:1.54rem minmax(0,1fr) auto; gap:.38rem; align-items:center;
+  width:100%; min-width:0; padding:.29rem .31rem; text-align:left; border:1px solid #a0b2c0; background:var(--card); color:var(--ink)}
+.edict:hover,.matrix-pick:hover {border-color:#5284a9; background:#e6f0f8}
+.edict[aria-pressed="true"],.matrix-pick[aria-pressed="true"] {background:#fff0bf; border-color:#ae7415; box-shadow:inset 3px 0 #d59024}
+.edict[aria-disabled="true"],.matrix-pick[aria-disabled="true"] {background:#e8ebeb; color:#4d6172; border-style:dashed; cursor:not-allowed}
+.badge {display:grid; place-items:center; min-height:1.48rem; background:#164466; color:#fff; font:700 .72rem var(--mono)}
+.edict[aria-pressed="true"] .badge {background:#745021}
+.edict[aria-disabled="true"] .badge {background:#60717e}
+.edict strong,.edict small {display:block; overflow-wrap:anywhere}
+.edict strong {font-size:.84rem; line-height:1.19}
+.edict small {font-size:.74rem; line-height:1.35; color:var(--muted); margin-top:.12rem}
+.pick-mark {min-width:1.07rem; color:#7e4a13; font-size:.65rem; text-align:right; white-space:nowrap}
+.fold-list,.index-nav {display:grid; gap:.27rem}
+.fold-group {min-width:0}
+.fold-button,.index-button {width:100%; display:flex; align-items:center; text-align:left; min-height:2.17rem;
+  gap:.46rem; padding:.36rem .52rem; color:#fff; background:#1a4167; border:1px solid #6885a0; font-size:.8rem; font-weight:750}
+.fold-button:hover,.index-button:hover {background:#26547a}
+.fold-button[aria-expanded="true"],.index-button[aria-pressed="true"] {background:#f9eed9; color:var(--ink); border-color:#d9b972}
+.fold-button[aria-expanded="true"] .ordinal,.index-button[aria-pressed="true"] .ordinal {color:#765a29}
+.fold-state,.index-state {margin-inline-start:auto; font:700 .7rem var(--mono); white-space:nowrap}
+.fold-options {background:#e5e8e6; grid-template-columns:repeat(3,minmax(0,1fr)); padding:.38rem}
+.fold-options .edict {grid-template-columns:1.45rem minmax(0,1fr); align-items:start}
+.fold-options .pick-mark {grid-column:2; text-align:left}
+.index-layout {display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.32fr); gap:.46rem; align-items:start}
+.index-button {min-height:1.94rem; font-size:.75rem; padding:.27rem .33rem; gap:.28rem}
+.index-name,.index-state {min-width:0}
+.choice-page h3 {font-size:.9rem; min-height:2.52rem}
+.page-caption {padding:.58rem .58rem .1rem; font-size:.72rem; color:var(--muted)}
+.page-options {padding:.54rem; gap:.4rem}
+.page-options .edict {min-height:3.3rem}
+.matrix {width:100%; border-collapse:separate; border-spacing:0 .2rem; table-layout:fixed}
+.matrix th:first-child {width:42%; padding-left:.43rem; text-align:left}
+.matrix thead th {padding:.22rem .25rem; color:#d9e8f2; font-size:.71rem; font-weight:800}
+.matrix tbody th {color:#fff; background:#1b4062; font-size:.75rem; border-block:1px solid #567289}
+.matrix td {padding-left:.22rem}
+.matrix-pick {display:block; width:100%; min-height:1.86rem; background:#eef0eb; color:var(--ink);
+  border:1px solid #718ca1; padding:.12rem .15rem; font:750 .69rem var(--mono)}
+.matrix-detail {min-height:3.45rem; margin-top:.45rem; padding:.42rem .56rem; background:#dfebf0; color:var(--ink); border-left:4px solid var(--accent); font-size:.72rem}
+.matrix-detail b,.matrix-detail span {display:block; overflow-wrap:anywhere}
+.matrix-detail span {margin-top:.16rem; color:var(--muted)}
+/* Right: mission briefing, all contextual controls, and one action. */
+.depth-hero {background:#12375a; border:1px solid #305b7a; color:#fff; padding:.57rem .67rem; display:grid; gap:.42rem}
+.depth-main {display:flex; align-items:center; justify-content:space-between; gap:.38rem}
+.depth-caption {display:block; color:#d1e6f2; font-weight:800; font-size:.68rem; letter-spacing:.13em}
+.depth-main strong {font:800 clamp(1.65rem,4vw,2.42rem) var(--mono); color:var(--gold); line-height:1.02}
+.depth-main small {color:#d2dce8; font:.85rem var(--mono)}
+.tier-name {background:#eceddf; color:#244459; padding:.2rem .45rem; border:1px solid #758b99; font-size:.73rem; font-weight:850; white-space:nowrap}
+.tier-name.tier-1 {background:#ffe7a1; color:#634017}
+.tier-name.tier-2 {background:#b6dcf3; color:#0e4165}
+.tier-name.tier-3 {background:#ffceda; color:#691c35}
+.ruler {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.16rem; font-size:.66rem}
+.ruler span {padding:.23rem .12rem; min-width:0; text-align:center; background:#214e73; border:1px solid #62819a; color:#e3eef6; overflow-wrap:anywhere}
+.ruler span[aria-current="true"] {color:#442d13; background:#ffdf85; border-color:#ffebaa; font-weight:850}
+.ruler small {font:700 .65rem var(--mono)}
+.lamp {padding:.42rem .57rem; background:#ede4cd; color:#503918; border-left:3px solid #b78130; font-size:.73rem; line-height:1.45}
+.lamp b {margin-right:.26rem}
+.pure {display:flex; width:100%; align-items:center; justify-content:space-between; gap:.3rem; text-align:left;
+  border:1px solid #9daebd; background:var(--card); color:var(--ink); padding:.33rem .5rem; font-size:.73rem}
+.pure b {white-space:nowrap}
+.pure small {text-align:right; color:var(--muted)}
+.pure[aria-pressed="true"] {background:#fff0ce; border-color:#a87932}
+.rewards {display:grid; gap:.3rem; border:1px solid #9fb0bb; padding:.46rem .54rem; background:var(--card); font-size:.74rem}
+.reward-line {display:flex; align-items:baseline; justify-content:space-between; gap:.35rem}
+.reward-line b {color:#624013; font:800 .97rem var(--mono); white-space:nowrap}
+.bounty {border-top:1px solid var(--line); padding-top:.29rem; color:var(--muted); font-size:.69rem; line-height:1.4}
+.bounty b {color:var(--ink); white-space:nowrap}
+.at-a-glance {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.28rem; color:var(--ink)}
+.metric {min-width:0; border:1px solid #7f9eb1; padding:.37rem .27rem; background:var(--card); text-align:center}
+.metric b,.metric small {display:block}
+.metric b {font:800 clamp(.91rem,2.4vw,1.4rem) var(--mono); color:#233c58; overflow-wrap:anywhere}
+.metric small {color:var(--muted); font-size:.65rem; margin-top:.13rem}
+.rdi {font-size:.73rem; border:1px solid #a4b3bd; background:#e8eef0; color:#243e56}
+.rdi summary {padding:.35rem .46rem; cursor:pointer; font-weight:800}
+.rdi ul {padding:0 .5rem .45rem 1.38rem; margin:0; line-height:1.5}
+.rdi small {font-weight:500; color:#46596b}
+.strength {padding:.32rem .45rem; display:flex; align-items:center; flex-wrap:wrap; gap:.25rem; border:1px solid #a8b5bd; font-size:.68rem; color:#405b6d; background:#eef1ea}
+.strength-label {font-weight:800; margin-right:.13rem}
+.strength b {padding:.09rem .23rem; background:#d2e0e8; color:#1e455e; font:750 .67rem var(--mono)}
+.tier-track {border:1px solid #8da5b7; background:#dce9eb; padding:.53rem; display:grid; gap:.39rem}
+.tier-track-label {display:flex; align-items:baseline; justify-content:space-between; gap:.35rem; font-size:.76rem; font-weight:750}
+.tier-track-label b {font:800 1.12rem var(--mono); color:#183850}
+.depth-progress {height:.42rem; background:#b7ced5; border:1px solid #7699ad}
+.depth-progress span {display:block; height:100%; background:#206d80; width:var(--progress)}
+.receipt {border:1px solid #84a190; border-top:4px solid #4c7961; background:#f7f7eb; padding:.54rem .63rem; display:grid; gap:.33rem}
+.receipt h3 {font-size:.73rem; letter-spacing:.14em; color:#315742}
+.receipt-line {display:flex; justify-content:space-between; align-items:baseline; gap:.4rem; padding:.19rem 0; border-bottom:1px dashed #a2b4a4; font-size:.74rem}
+.receipt-line dd {font-weight:850; text-align:right}
+.receipt .ruler span {background:#396351; border-color:#6f957f}
+.receipt .ruler span[aria-current="true"] {background:#ffdf85; border-color:#bca45c}
+.matrix-status {display:grid; gap:.4rem; padding:.46rem; border:1px solid #879aad; background:#dce4ee}
+.matrix-status p {display:flex; align-items:center; justify-content:space-between; gap:.35rem; font-size:.74rem; font-weight:750}
+.stage[data-mode="matrix"] .rewards {background:#f4f6f7}
+@media(max-width:950px) {
+  .tile .edict {grid-template-columns:1.36rem minmax(0,1fr); gap:.24rem}
+  .tile .pick-mark {grid-column:2; text-align:left}
+  .tile .pick-mark:empty {display:none}
+}
+@media(max-width:745px) {
+  .stage,.stage[data-mode] {grid-template-columns:minmax(0,1fr); height:auto}
+  .picker {border-right:0; border-bottom:3px solid var(--edge)}
+  .picker-body {max-height:61vh; max-height:61dvh}
+  .views {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .brief-scroll {overflow:visible}
+}
+@media(max-width:460px) {
+  .mast {align-items:flex-start; flex-direction:column; gap:.33rem}
+  .tile-grid,.fold-options {grid-template-columns:1fr}
+  .tile .edict,.fold-options .edict {grid-template-columns:1.54rem minmax(0,1fr) auto}
+  .tile .pick-mark,.fold-options .pick-mark {grid-column:auto}
+  .index-layout {grid-template-columns:minmax(0,1fr)}
+  .index-nav {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .matrix tbody th {font-size:.67rem}
+}
+</style>
+</head>
+<body>
+<main class="workbench">
+  <header class="mast">
+    <div><p class="brandline">出征整備 · 介面提案</p><h1>深淵戒律｜四種排版預覽</h1></div>
+    <p class="sample">共用示範紀錄：已通關 D12</p>
+  </header>
+  <nav class="views" aria-label="切換排版預覽" id="views">
+    <button type="button" class="view" data-view="grid" aria-pressed="true"><span class="view-n">01</span><span><b>展開卡片</b><small>同時掃讀各組效果</small></span></button>
+    <button type="button" class="view" data-view="fold" aria-pressed="false"><span class="view-n">02</span><span><b>手風琴清單</b><small>只展開正在調整的組別</small></span></button>
+    <button type="button" class="view" data-view="index" aria-pressed="false"><span class="view-n">03</span><span><b>分類索引＋詳情</b><small>從索引直達單組詞條</small></span></button>
+    <button type="button" class="view" data-view="matrix" aria-pressed="false"><span class="view-n">04</span><span><b>詞條矩陣</b><small>十一組三階一眼對照</small></span></button>
+  </nav>
+  <div class="stage" id="stage" data-mode="grid">
+    <section class="picker" aria-labelledby="picker-title">
+      <header class="picker-head">
+        <div><h2 id="picker-title">選擇難度詞條</h2><p>同組擇一，跨組疊加；再次點選可取消</p></div>
+        <button type="button" class="minor" data-action="clear">清回 D0</button>
+      </header>
+      <div class="picker-body" id="choices"></div>
+    </section>
+    <aside class="brief" aria-labelledby="brief-title">
+      <header class="brief-head">
+        <div><p>出征整備</p><h2 id="brief-title">深淵戒律</h2></div>
+        <button type="button" class="minor" data-action="back">返回方案</button>
+      </header>
+      <div class="brief-scroll" id="brief-content"></div>
+      <footer class="brief-foot">
+        <small>版面預覽，不會啟動遊戲</small>
+        <button type="button" class="depart" data-action="depart">確認出征&nbsp; →</button>
+      </footer>
+    </aside>
+  </div>
+</main>
+<script>
+(function mountEdictPreview(groups) {
+  'use strict';
+  // Standalone fixtures: no game scripts, saves, or outbound requests.
+  const bestClear = 12, previousBounty = 35, maxDepth = 33;
+  const tiers = ['標準', '警戒', '深淵', '終焉'];
+  const ranges = ['0', '1–10', '11–24', '25–33'];
+  const state = { mode:'grid', levels:[2,1,3,2,0,0,0,0,0,0,0], pure:false, fold:0, index:0, inspect:[0,2], rdi:false };
+  const stage = document.getElementById('stage');
+  const choices = document.getElementById('choices');
+  const brief = document.getElementById('brief-content');
+  const views = Array.from(document.querySelectorAll('[data-view]'));
+
+  const ordinal = i => String(i + 1).padStart(2, '0');
+  const depthNow = () => state.levels.reduce((sum, n) => sum + n, 0);
+  const tierFor = d => d === 0 ? 0 : d <= 10 ? 1 : d <= 24 ? 2 : 3;
+  const selectedText = i => state.levels[i] ? `+${state.levels[i]}` : '—';
+
+  function choice(i, level, matrix = false) {
+    const o = groups[i].options[level - 1];
+    const locked = o.need > bestClear;
+    const picked = state.levels[i] === level;
+    const label = `${o.name}，深度加 ${level}，${o.desc}${locked ? `，鎖定：需通關 D${o.need}` : ''}`;
+    const start = `<button type="button" class="${matrix ? 'matrix-pick' : 'edict'}" data-pick="${i}:${level}" data-key="p${i}-${level}" aria-pressed="${picked}" aria-disabled="${locked}" aria-label="${label}">`;
+    if (matrix) return `${start}${locked ? `鎖 D${o.need}` : picked ? `✓ +${level}` : `+${level}`}</button>`;
+    return `${start}<span class="badge" aria-hidden="true">+${level}</span><span><strong>${o.name}</strong><small>${o.desc}${locked ? ` · 需通關 D${o.need}` : ''}</small></span><span class="pick-mark" aria-hidden="true">${locked ? '鎖定' : picked ? '✓ 已選' : ''}</span></button>`;
+  }
+  const groupChoices = i => [1,2,3].map(l => choice(i, l)).join('');
+  const groupLabel = (g, i) => `<span class="ordinal" aria-hidden="true">${ordinal(i)}</span> <span>${g.title}</span>`;
+
+  function renderTiles() {
+    return `<div class="tile-grid">${groups.map((g, i) => `<article class="tile"><h3>${groupLabel(g, i)}</h3><div class="tile-options">${groupChoices(i)}</div></article>`).join('')}</div>`;
+  }
+  function renderFold() {
+    return `<div class="fold-list">${groups.map((g, i) => {
+      const expanded = state.fold === i;
+      const selected = state.levels[i] ? `${selectedText(i)} 已選` : '未選';
+      return `<div class="fold-group"><button type="button" class="fold-button" data-fold="${i}" data-key="fold${i}" aria-expanded="${expanded}" aria-controls="fold-${i}">${groupLabel(g, i)}<span class="fold-state">${selected} ${expanded ? '▾' : '▸'}</span></button><div class="fold-options" id="fold-${i}" ${expanded ? '' : 'hidden'}>${groupChoices(i)}</div></div>`;
+    }).join('')}</div>`;
+  }
+  function renderIndex() {
+    const i = state.index;
+    return `<div class="index-layout"><nav class="index-nav" aria-label="戒律組別">${groups.map((g, j) => `<button type="button" class="index-button" data-index="${j}" data-key="index${j}" aria-pressed="${i === j}"><span class="ordinal" aria-hidden="true">${ordinal(j)}</span><span class="index-name">${g.title}</span><span class="index-state" aria-label="${state.levels[j] ? `已選加 ${state.levels[j]}` : '未選'}">${selectedText(j)}</span></button>`).join('')}</nav><article class="choice-page"><h3>${groupLabel(groups[i], i)}</h3><p class="page-caption">此組目前${state.levels[i] ? `已選 ${selectedText(i)}` : '未選擇'}</p><div class="page-options">${groupChoices(i)}</div></article></div>`;
+  }
+  function matrixDetail() {
+    const [i, l] = state.inspect;
+    const o = groups[i].options[l - 1];
+    const gate = o.need > bestClear ? ` · 鎖定：需通關 D${o.need}` : state.levels[i] === l ? ' · 已選' : '';
+    return `<b>${groups[i].title} ／ ${o.name}</b><span>${o.desc}${gate}</span>`;
+  }
+  function renderMatrix() {
+    const rows = groups.map((g, i) => `<tr><th scope="row">${groupLabel(g, i)}</th>${[1,2,3].map(l => `<td>${choice(i,l,true)}</td>`).join('')}</tr>`).join('');
+    return `<table class="matrix" aria-label="十一組戒律的三階選項"><thead><tr><th scope="col">戒律組別</th><th scope="col">Ⅰ</th><th scope="col">Ⅱ</th><th scope="col">Ⅲ</th></tr></thead><tbody>${rows}</tbody></table><div class="matrix-detail" id="matrix-detail">${matrixDetail()}</div>`;
+  }
+
+  function ruler(tier) {
+    return `<div class="ruler" aria-label="難度分段">${tiers.map((name, i) => `<span ${i === tier ? 'aria-current="true"' : ''}>${name}<br><small>${ranges[i]}</small></span>`).join('')}</div>`;
+  }
+  function rightPanel() {
+    const d = depthNow(), tier = tierFor(d), n = state.levels.filter(Boolean).length;
+    const multiplier = (1 + d * .25).toFixed(2);
+    const amount = Math.round(40 * (1 + d * .25));
+    const bonus = Math.max(0, [0,20,35,55][tier] - previousBounty);
+    const tierTag = `<span class="tier-name tier-${tier}">${tiers[tier]}</span>`;
+    const bounty = `<p class="bounty">破戒首通懸賞：Ⅰ +20／Ⅱ +35／Ⅲ +55<br>本次補領 <b>+${bonus} 碎晶</b></p>`;
+    const rewards = `<section class="rewards" aria-label="通關獎勵"><p class="reward-line"><span>通關碎晶倍率</span><b>×${multiplier}</b></p><p class="reward-line"><span>預估基礎碎晶</span><b>+${amount}</b></p>${bounty}</section>`;
+    const lamp = `<p class="lamp"><b>燈燈</b>${d ? `目前選了 ${n} 組戒律。先看右欄的出征收益，再決定要不要提高深度。` : '不選戒律就是標準模式，可以直接出征。'}</p>`;
+    const pure = `<button type="button" class="pure" data-action="pure" data-key="pure" aria-pressed="${state.pure}"><b>純淨挑戰：${state.pure ? '開啟' : '關閉'}</b><small>科技加成${state.pure ? '停用' : '生效'}</small></button>`;
+    const details = `<details class="rdi" id="rdi-details" ${state.rdi ? 'open' : ''}><summary>場壓與 RDI 詳細 <small>（固定示意）</small></summary><ul><li>名義 RDI 145 · 首領 RDI 倍率 ×1.13</li><li>物價緩衝與高星掉落率於實戰計算，本預覽不重算。</li></ul></details>`;
+    const strength = `<p class="strength"><span class="strength-label">詞條按滿強度顯示</span><b>第 1 輪 40%</b><b>第 2 輪 70%</b><b>第 3 輪起 100%</b></p>`;
+    const note = '<p class="status" id="launch-note" role="status" hidden></p>';
+
+    if (state.mode === 'fold') {
+      const track = `<section class="tier-track" aria-label="試煉進度"><div class="tier-track-label"><span>試煉深度 <b>${d} / ${maxDepth}</b></span>${tierTag}</div><div class="depth-progress" aria-hidden="true"><span style="--progress:${(d * 100 / maxDepth).toFixed(1)}%"></span></div>${ruler(tier)}</section>`;
+      return `${lamp}${pure}${track}${rewards}${strength}${details}${note}`;
+    }
+    if (state.mode === 'index') {
+      const row = (k, v) => `<div class="receipt-line"><dt>${k}</dt><dd>${v}</dd></div>`;
+      const receipt = `<section class="receipt"><h3>出征清單</h3><dl>${row('總試煉深度', `${d} / ${maxDepth} · ${tiers[tier]}`)}${row('已選戒律', `${n} / ${groups.length} 組`)}${row('通關碎晶倍率', `×${multiplier}`)}${row('預估基礎碎晶', `+${amount}`)}</dl>${bounty}${ruler(tier)}</section>`;
+      return `${receipt}${pure}${lamp}${strength}${details}${note}`;
+    }
+    if (state.mode === 'matrix') {
+      const metric = (k, v) => `<div class="metric"><b>${v}</b><small>${k}</small></div>`;
+      const dashboard = `<section class="matrix-status" aria-label="出征數值"><p><span>出征數值</span>${tierTag}</p><div class="at-a-glance">${metric('總試煉深度',`${d} / ${maxDepth}`)}${metric('碎晶倍率',`×${multiplier}`)}${metric('預估基礎碎晶',`+${amount}`)}</div>${ruler(tier)}</section>`;
+      return `${dashboard}<section class="rewards" aria-label="首通獎勵">${bounty}</section>${lamp}${pure}${strength}${details}${note}`;
+    }
+    const hero = `<section class="depth-hero" aria-label="總試煉深度"><div class="depth-main"><div><span class="depth-caption">總試煉深度</span><strong>${d}</strong> <small>/ ${maxDepth}</small></div>${tierTag}</div>${ruler(tier)}</section>`;
+    return `${hero}${lamp}${pure}${rewards}${details}${strength}${note}`;
+  }
+
+  const pickerRender = {grid:renderTiles, fold:renderFold, index:renderIndex, matrix:renderMatrix};
+
+  function render(switchMode = false) {
+    const focusKey = document.activeElement?.dataset.key;
+    const leftScroll = switchMode ? 0 : choices.scrollTop;
+    const rightScroll = switchMode ? 0 : brief.scrollTop;
+    state.rdi = brief.querySelector('#rdi-details')?.open ?? state.rdi;
+    stage.dataset.mode = state.mode;
+    views.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.mode)));
+    choices.innerHTML = pickerRender[state.mode]();
+    brief.innerHTML = rightPanel();
+    choices.scrollTop = leftScroll;
+    brief.scrollTop = rightScroll;
+    if (focusKey) {
+      const replacement = Array.from(stage.querySelectorAll('[data-key]')).find(b => b.dataset.key === focusKey);
+      replacement?.focus({preventScroll:true});
+    }
+  }
+
+  function seeMatrixChoice(key) {
+    const detail = document.getElementById('matrix-detail');
+    if (!detail) return;
+    state.inspect = key.split(':').map(Number);
+    detail.innerHTML = matrixDetail();
+  }
+  choices.addEventListener('focusin', e => {
+    if (state.mode === 'matrix' && e.target.dataset.pick) seeMatrixChoice(e.target.dataset.pick);
+  });
+  choices.addEventListener('pointerover', e => {
+    const target = e.target.closest('[data-pick]');
+    if (state.mode === 'matrix' && target) seeMatrixChoice(target.dataset.pick);
+  });
+
+  document.addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    const data = button.dataset;
+    if (data.view) {
+      if (state.mode === data.view) return;
+      state.mode = data.view;
+      render(true);
+    } else if (data.pick) {
+      const [i, level] = data.pick.split(':').map(Number);
+      if (state.mode === 'matrix') seeMatrixChoice(data.pick);
+      if (groups[i].options[level-1].need > bestClear) return;
+      state.levels[i] = state.levels[i] === level ? 0 : level;
+      render();
+    } else if (data.fold !== undefined) {
+      const i = Number(data.fold);
+      state.fold = state.fold === i ? -1 : i;
+      render();
+    } else if (data.index !== undefined) {
+      state.index = Number(data.index);
+      render();
+    } else if (data.action === 'clear') {
+      state.levels.fill(0);
+      render();
+    } else if (data.action === 'pure') {
+      state.pure = !state.pure;
+      render();
+    } else if (data.action === 'back') {
+      views.find(view => view.dataset.view === state.mode)?.focus();
+    } else if (data.action === 'depart') {
+      const note = document.getElementById('launch-note');
+      const depth = depthNow();
+      note.hidden = false;
+      note.textContent = `預覽確認：${tiers[tierFor(depth)]} D${depth}${state.pure ? '（純淨挑戰）' : ''}。沒有啟動遊戲或寫入存檔。`;
+      note.scrollIntoView({block:'nearest'});
+    }
+  });
+  render();
+})([
+  {"title":"敵方生命強化","options":[{"name":"魔物：厚甲 I","desc":"敵方初始生命 +6%","need":0},{"name":"魔物：厚甲 II","desc":"敵方初始生命 +12%","need":0},{"name":"魔物：不朽鋼軀 III","desc":"敵方初始生命 +18%","need":8}]},
+  {"title":"敵方攻勢強化","options":[{"name":"敵襲：利爪 I","desc":"敵方基礎攻擊 +5%","need":0},{"name":"敵襲：狂暴 II","desc":"敵方基礎攻擊 +10%","need":0},{"name":"敵襲：處決律令 III","desc":"敵方基礎攻擊 +15%","need":10}]},
+  {"title":"首領與菁英異變","options":[{"name":"異變：菁英增援 I","desc":"菁英／首領初始生命 +8%","need":0},{"name":"異變：雙重詞綴 II","desc":"菁英／首領初始生命 +16%","need":4},{"name":"異變：深淵災厄 III","desc":"菁英／首領初始生命 +24%","need":12}]},
+  {"title":"棋盤格位封鎖","options":[{"name":"陣法：碎石阻斷 I","desc":"每回合封鎖 1 個空格","need":0},{"name":"陣法：四角封鎖 II","desc":"每回合封鎖 2 個空格","need":0},{"name":"陣法：十字絕域 III","desc":"每回合封鎖 3 個空格","need":12}]},
+  {"title":"戰地熔合法則","options":[{"name":"熔合：微幅損耗 I","desc":"戰地熔合基礎濺射 −1（最低 0）","need":0},{"name":"熔合：過載衰變 II","desc":"戰地熔合基礎濺射 −2（最低 0）","need":6},{"name":"熔合：禁斷煉成 III","desc":"戰地熔合基礎濺射 −3（最低 0）","need":15}]},
+  {"title":"手牌與抽牌干擾","options":[{"name":"心智：迷霧干擾 I","desc":"第 2 回合起，每 4 回合的前 1 回合少補 1 張牌","need":0},{"name":"心智：重壓牌組 II","desc":"第 2 回合起，每 4 回合的前 2 回合少補 1 張牌","need":6},{"name":"心智：遺忘詛咒 III","desc":"第 2 回合起，每 4 回合的前 3 回合少補 1 張牌","need":15}]},
+  {"title":"戰利賞金緊縮","options":[{"name":"地城：賞金削減 I","desc":"一般戰勝賞金 −12%","need":0},{"name":"地城：貧瘠荒原 II","desc":"一般戰勝賞金 −24%","need":0},{"name":"地城：無償苦旅 III","desc":"一般戰勝賞金 −36%","need":18}]},
+  {"title":"黑市商店通膨","options":[{"name":"黑市：稅率上調 I","desc":"局內商店與戰後卡包金幣價格 +6.5%","need":0},{"name":"黑市：物資短缺 II","desc":"局內商店與戰後卡包金幣價格 +13%","need":0},{"name":"黑市：壟斷暴利 III","desc":"局內商店與戰後卡包金幣價格 +19.5%","need":18}]},
+  {"title":"生命回復抑制","options":[{"name":"代價：傷口難癒 I","desc":"戰後行動值回復 −6.5%","need":0},{"name":"代價：枯竭詛咒 II","desc":"戰後行動值回復 −13%","need":6},{"name":"代價：背水死戰 III","desc":"戰後行動值回復 −19.5%","need":20}]},
+  {"title":"聖物共鳴壓制","options":[{"name":"封印：共鳴減弱 I","desc":"持有聖物時，非穿透普通傷害 −2.5%","need":0},{"name":"封印：槽位受限 II","desc":"持有聖物時，非穿透普通傷害 −5%","need":8},{"name":"封印：絕魔領域 III","desc":"持有聖物時，非穿透普通傷害 −7.5%","need":22}]},
+  {"title":"深淵回合沙漏","options":[{"name":"沙漏：緊迫節奏 I","desc":"第 7 回合起，每顆敵棋反擊攻擊 +3","need":0},{"name":"沙漏：深淵侵蝕 II","desc":"第 7 回合起，每顆敵棋反擊攻擊 +6","need":10},{"name":"沙漏：終焉倒數 III","desc":"第 7 回合起，每顆敵棋反擊攻擊 +9","need":24}]}
+]);
+</script>
+</body>
+</html>

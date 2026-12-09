@@ -190,6 +190,8 @@ const LANG_EN = {
     "第 2 回合起，每 4 回合的前 1 回合少補 1 張牌": "From turn 2, draw 1 fewer card on the first 1 turns of each 4-turn block",
     "第 2 回合起，每 4 回合的前 2 回合少補 1 張牌": "From turn 2, draw 1 fewer card on the first 2 turns of each 4-turn block",
     "第 2 回合起，每 4 回合的前 3 回合少補 1 張牌": "From turn 2, draw 1 fewer card on the first 3 turns of each 4-turn block",
+    "周圍數字卡 ×2（每級 +1 倍率）；重疊增幅加算，額外 +1 倍，上限 ×12。至少 2 張狂暴作用於同一張數字卡時，怪物攻擊 +50%。": "Adjacent number cards ×2 (+1 multiplier per level). Overlapping bonuses add, with +1× once, capped at ×12. Enemies gain +50% attack this turn only if at least two Berserk cards affect the same number card.",
+    "狂暴重疊：這回合怪物攻擊 +50%！": "Berserk overlap: enemies gain +50% attack this turn!",
     "一般戰勝賞金 −12%": "Base victory gold −12%",
     "一般戰勝賞金 −24%": "Base victory gold −24%",
     "一般戰勝賞金 −36%": "Base victory gold −36%",

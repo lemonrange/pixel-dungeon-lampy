@@ -6759,7 +6759,7 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
    不再佔用垂直高度，也不會壓到左側行動值直條。 */
 
 /* ===== v1.5.2 棋盤拿起（佈陣）／放下（交鋒）雙態 ===== */
-#lift-btn {
+#lift-btn, #tech-mulligan-btn {
   background: var(--blue);
   box-shadow:
     inset 3px 3px 0 var(--blue-raised),
@@ -6768,9 +6768,10 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
   font-size: 12px;
   padding: 10px 4px;
 }
-#lift-btn:hover { background: var(--blue-raised); }
+#lift-btn:hover, #tech-mulligan-btn:hover:not(:disabled) { background: var(--blue-raised); }
 /* 右下角兩顆按鈕：鎖死寬高與單行文字，拿起／放下兩態位置與文字紋絲不動 */
 .play-side #lift-btn,
+.play-side #tech-mulligan-btn,
 .play-side #confirm-btn {
   width: 144px;
   height: 54px;
@@ -6779,7 +6780,8 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
   white-space: nowrap;
   box-sizing: border-box;
 }
-.play-side #lift-btn { height: 43px; }
+.play-side #lift-btn, .play-side #tech-mulligan-btn { height: 43px; }
+#tech-mulligan-btn[hidden] { display: none; }
 
 /* 放下（.is-gauntlet）：手牌整區平滑隱藏——用 opacity/visibility 而不是 display:none，
    保留原本佔位，.play-main 的 flex 排版不動，右下兩顆按鈕座標因此逐像素不變；
@@ -8024,27 +8026,47 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
 }
 
 
-/* Deep-edict prep keeps its controls fixed and confines scrolling to the four-group list. */
+/* 01 展開卡片：左欄選戒律，右欄看出征資訊。 */
 #meta-prep-modal:not(.hidden) .meta-modal-box#meta-prep-box {
-  display: flex;
-  flex-direction: column;
-  width: min(780px, 96%);
-  height: min(92vh, 760px);
-  max-height: 92vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  width: min(1120px, 100%);
+  max-width: 100%;
+  height: min(760px, 90vh);
+  max-height: 100%;
   min-height: 0;
   overflow: hidden;
-  gap: 6px;
+  gap: 10px;
   box-sizing: border-box;
 }
-
-#meta-prep-box > header.meta-prep-header {
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
+.meta-prep-choices, .meta-prep-brief {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  align-items: flex-start;
-  margin: 0;
-  padding-bottom: 6px;
+  min-height: 0;
+  border: 2px solid #0b4375;
 }
+.meta-prep-choices { background: #102b49; }
+.meta-prep-choices-head, .meta-prep-brief > .meta-prep-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-bottom: 2px solid #89adcb;
+}
+.meta-prep-choices-head { background: #0b4375; color: #f3f8fe; }
+.meta-prep-choices-head h3 { margin: 0; font-size: 14px; line-height: 1.25; }
+.meta-prep-choices-head p { margin: 3px 0 0; font-size: 11px; color: #d6ebf8; line-height: 1.35; }
+.meta-prep-choices-head > button, .meta-prep-header > button { flex: 0 0 auto; }
+#meta-prep-clear-edicts { font-size: 11px; white-space: nowrap; }
+.meta-prep-brief { background: #eef4f9; color: #0b4375; }
+.meta-prep-brief > .meta-prep-header { background: #f8fbfe; }
 #meta-prep-title {
   flex: 1 1 auto;
   min-width: 0;
@@ -8052,29 +8074,58 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
   font-size: clamp(13px, 2.4vw, 16px);
   line-height: 1.25;
 }
-#meta-prep-box > header.meta-prep-header > button { flex: 0 0 auto; }
-#meta-prep-box > #meta-prep-hint { flex: 0 0 auto; margin: 0; }
-#meta-prep-box > #meta-rdi-panel { flex: 0 0 auto; min-width: 0; margin: 0; }
-#meta-prep-box > #meta-prep-summary { flex: 0 0 auto; margin: 0; }
-#meta-prep-box > .meta-prep-footer {
-  flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: stretch;
-  gap: 10px;
-  margin: 0;
-  padding-top: 8px;
-  border-top: 2px solid #38bdf8;
-}
 #meta-edict-groups {
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
   max-height: none;
+  align-content: start;
+  padding: 8px;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-color: #38bdf8 #0b4375;
+}
+#meta-edict-groups .meta-edict-option small { font-size: 11px; line-height: 1.35; }
+.meta-prep-brief-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  gap: 8px;
+  padding: 8px;
+  overflow: auto;
+  scrollbar-color: #4e96bc #e2edf5;
+}
+.meta-prep-brief-scroll > * { flex: 0 0 auto; min-width: 0; margin: 0; }
+.meta-prep-hero { display: grid; gap: 4px; }
+#meta-edict-strength-note {
+  padding: 6px 8px;
+  border: 1px solid #b9cfe4;
+  background: #f8fbfe;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.meta-prep-brief > .meta-prep-footer {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 8px;
+  border-top: 2px solid #89adcb;
+  background: #e1ebf5;
+}
+.meta-prep-footer > #meta-depart-btn { width: 100%; min-height: 44px; }
+
+@media (max-width: 760px) {
+  #meta-prep-modal:not(.hidden) .meta-modal-box#meta-prep-box {
+    display: block;
+    height: auto;
+    max-height: min(90vh, 100%);
+    overflow-y: auto;
+  }
+  .meta-prep-brief { margin-top: 10px; }
+  #meta-edict-groups { flex: 0 0 auto; max-height: 46vh; max-height: 46dvh; overscroll-behavior: auto; }
+  .meta-prep-brief-scroll { flex: 0 0 auto; overflow: visible; }
 }
 .meta-tier-ruler {
   position: relative;
@@ -8210,13 +8261,9 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
 #meta-prep-box .rdi-badge.extreme { background: #d6253d; color: #f5b942; }
 #meta-prep-box .rdi-detail b { color: #38bdf8; }
 @media (max-width: 480px) {
-  #meta-prep-modal:not(.hidden) .meta-modal-box#meta-prep-box {
-    width: 100%;
-    height: 84vh;
-    max-height: 84vh;
-    padding: 10px;
-  }
-  #meta-prep-box > .meta-prep-footer { gap: 6px; }
+  #meta-prep-modal:not(.hidden) .meta-modal-box#meta-prep-box { padding: 10px; }
+  #meta-edict-groups { grid-template-columns: minmax(0, 1fr); }
+  .meta-prep-choices-head, .meta-prep-brief > .meta-prep-header { padding: 7px; }
   .meta-depth-card { padding: 4px 8px; }
   #meta-depart-btn { padding: 8px 10px; font-size: 13px; white-space: nowrap; }
 }
@@ -8281,7 +8328,29 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
   padding: 8px;
 }
 
+/* P4: inline folds use content height, not the tech drawer's fixed height cap. */
+.ui-fold-drawer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+.ui-fold-drawer.expanded { grid-template-rows: 1fr; opacity: 1; }
+.ui-fold-drawer.collapsed { pointer-events: none; }
+.ui-fold-clip { min-height: 0; min-width: 0; overflow: hidden; }
+.ui-fold-drawer.expanded:not(.ui-fold-static) .ui-fold-stamp {
+  animation: m1TileDrop 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: min(0.25s, calc(var(--tile-idx, 0) * 0.05s));
+}
+.ui-fold-drawer.ui-fold-static { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ui-fold-drawer { transition: none; }
+  .ui-fold-drawer.expanded:not(.ui-fold-static) .ui-fold-stamp { animation: none; }
+}
+
 @keyframes m1TileDrop {
+  from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 

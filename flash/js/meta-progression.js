@@ -12,26 +12,26 @@ const META_TECH_BRANCHES = [
   { id: "defense", label: { zh: "防禦抗壓", en: "Defense & Resilience" }, rail: { zh: "抗壓", en: "GUARD" } },
 ];
 const META_TECH_NODES = [
-  ["draw-base","dispatch","起手整備","Opening Prep",0,0,90,[],"整理起手牌序，降低開局卡手。","Smooths opening draws to reduce dead hands.","開局調度容錯","Opening-hand safety"],
-  ["draw-a","dispatch","燈火重整","Lampy Mulligan",1,6,140,["draw-base"],"提供一次重整整手牌的機會。","One full-hand mulligan per battle.","每戰重抽一次","One mulligan/battle"],
-  ["draw-b","dispatch","餘溫微調","Ember Buffer",1,6,140,["draw-base"],"高深度熔合時提供少量護盾緩衝。","Small shield cushion on deep-run merges.","深層熔合緩衝","Deep merge cushion"],
-  ["draw-relay","dispatch","流轉節拍","Tempo Cadence",2,12,200,["draw-a","draw-b"],"拓寬手牌調度空間。","Adds room for hand management.","手牌調度提升","Hand flow"],
-  ["draw-core","dispatch","時序共鳴樞紐","Cadence Nexus",3,18,260,["draw-relay"],"周期性補牌，穩定長戰節奏。","Periodic draw for steadier long fights.","每三回合補牌","Periodic draw"],
-  ["draw-apex-a","dispatch","餘音迴響","Lantern Echo",4,25,340,["draw-core"],"終焉深度增加一次重抽容錯。","One extra late-depth mulligan.","終焉重抽容錯","Late-run mulligan"],
-  ["draw-apex-b","dispatch","清格共鳴","Grid Relief",4,25,340,["draw-core"],"提供孤立棋格微調的戰術選項。","Offers a tactical orphan-tile adjustment.","孤格微調","Orphan-tile aid"],
-  ["econ-base","economy","精簡行囊","Lean Pack",0,0,100,[],"降低牌組整理成本。","Reduces deck-maintenance costs.","整理費用減免","Purge relief"],
-  ["econ-a","economy","餘燼回收","Shard Salvage",1,8,150,["econ-base"],"小幅提高結算碎晶回收。","Slightly improves settlement shard recovery.","結算碎晶回收","Shard recovery"],
-  ["econ-b","economy","黑市折扣","Market Rebate",1,8,150,["econ-base"],"降低每層首次強化花費。","Discounts the first upgrade each floor.","首升折扣","First-upgrade discount"],
-  ["econ-relay","economy","備用金庫","Reserve Stash",2,14,210,["econ-a","econ-b"],"每局開局額外獲得 15 金幣。","Gain 15 starting gold per run.","開局 +15 金幣","+15 starting gold"],
-  ["econ-core","economy","匠心共鳴核心","Artisan Core",3,20,280,["econ-relay"],"微幅提高高星強化卡出現權重。","Slightly improves high-star upgrade odds.","高星卡權重微升","Higher-star odds"],
-  ["econ-apex-a","economy","破戒賞金增幅","Edict Bounty",4,25,360,["econ-core"],"高深度通關追加碎晶賞金。","Adds shards for high-depth clears.","深層通關賞金","Depth-clear bounty"],
-  ["econ-apex-b","economy","商會通膨緩衝","Guild Tax Shield",4,25,360,["econ-core"],"降低終焉商店刪牌與升星花費。","Reduces late-depth shop purge and upgrade costs.","終焉商店減免","Late shop relief"],
-  ["def-base","defense","微光護體","Glimmer Ward",0,0,110,[],"開戰初始護盾，避免前期突然失守。","A modest opening guard against early pressure.","開局護盾","Opening guard"],
-  ["def-a","defense","迎戰姿態","Boss Stance",1,10,170,["def-base"],"首領戰提供額外防禦準備。","Extra preparation for boss encounters.","首領戰防禦","Boss guard"],
-  ["def-b","defense","晶壁餘盾","Residual Aegis",1,10,170,["def-base"],"回合結束保留少量未消耗護盾。","Retains a small amount of unused block.","保留餘盾","Retained block"],
-  ["def-core","defense","終焉急救壁壘","Abyssal Bulwark",2,20,300,["def-a","def-b"],"危急時提供一次小額護盾緩衝。","A one-time small guard at critical health.","危急護盾","Emergency guard"],
-  ["def-apex-a","defense","巨塔鋼心","Tower Ironheart",3,25,380,["def-core"],"降低終焉首領重擊的部分壓力。","Softens late-depth boss heavy-hit pressure.","終焉首領防線","Late boss ward"],
-  ["def-apex-b","defense","餘燼燈火守護","Last Ember Save",3,25,380,["def-core"],"終焉每局一次保留最後反擊機會。","One late-run safety net per run.","終焉一次保底","One late safety net"],
+  ["draw-base","dispatch","起手整備","Opening Prep",0,0,90,[],"整理起手牌序，降低開局卡手。","Smooths opening draws to reduce dead hands.","每場開戰額外抽 1 張牌。","Draw 1 extra card at the start of each battle."],
+  ["draw-a","dispatch","燈火重整","Lampy Mulligan",1,6,140,["draw-base"],"提供一次重整整手牌的機會。","One full-hand mulligan per battle.","每戰開局重抽 1 次，替換數字／機制牌。首次落牌、用物品或確認攻擊前可用。","Mulligan number and mechanism cards once per battle, before playing a card, using an item or attacking."],
+  ["draw-b","dispatch","餘溫微調","Ember Buffer",1,6,140,["draw-base"],"高深度熔合時提供少量護盾緩衝。","Small shield cushion on deep-run merges.","D6+ 每戰首次成功戰地熔合獲得 3 護盾。","At D6+, your first field fusion each battle grants 3 shield."],
+  ["draw-relay","dispatch","流轉節拍","Tempo Cadence",2,12,200,["draw-a","draw-b"],"拓寬手牌調度空間。","Adds room for hand management.","手牌上限 +1。","Hand size +1."],
+  ["draw-core","dispatch","時序共鳴樞紐","Cadence Nexus",3,18,260,["draw-relay"],"周期性補牌，穩定長戰節奏。","Periodic draw for steadier long fights.","每完成 3 個回合，額外抽 1 張牌。","Draw 1 extra card after every 3 completed rounds."],
+  ["draw-apex-a","dispatch","餘音迴響","Lantern Echo",4,25,340,["draw-core"],"終焉深度增加一次重抽容錯。","One extra late-depth mulligan.","D25+ 每戰開局重抽額外 +1 次（共 2 次）。","At D25+, gain one extra opening mulligan (2 per battle)."],
+  ["draw-apex-b","dispatch","清格共鳴","Grid Relief",4,25,340,["draw-core"],"提供孤立棋格微調的戰術選項。","Offers a tactical orphan-tile adjustment.","D25+ 每戰首次戒律封格時少封 1 格，優先解除孤立封格。","At D25+, spare 1 cell from the first edict seal each battle, preferring an isolated cell."],
+  ["econ-base","economy","精簡行囊","Lean Pack",0,0,100,[],"降低牌組整理成本。","Reduces deck-maintenance costs.","商店刪牌減 5 金幣。","Shop card removal costs 5 less gold."],
+  ["econ-a","economy","餘燼回收","Shard Salvage",1,8,150,["econ-base"],"小幅提高結算碎晶回收。","Slightly improves settlement shard recovery.","標準通關基礎碎晶及無盡節點碎晶 +10%，額外量向下取整。","Earn 10% more base shards from standard clears and endless milestones, rounded down."],
+  ["econ-b","economy","黑市折扣","Market Rebate",1,8,150,["econ-base"],"降低每層首次強化花費。","Discounts the first upgrade each floor.","同輪同層首筆商店強化或升星減 5 金幣；成功才消耗折扣。","Save 5 gold on the first shop upgrade or star service each floor; consumed only on completion."],
+  ["econ-relay","economy","備用金庫","Reserve Stash",2,14,210,["econ-a","econ-b"],"每局開局額外獲得 15 金幣。","Gain 15 starting gold per run.","每局開局 +15 金幣。","Start each run with 15 extra gold."],
+  ["econ-core","economy","匠心共鳴核心","Artisan Core",3,20,280,["econ-relay"],"微幅提高高星強化卡出現權重。","Slightly improves high-star upgrade odds.","既有 ★3–★5 出現機率 +5 個百分點。","Add 5 percentage points to existing ★3–★5 rolls."],
+  ["econ-apex-a","economy","破戒賞金增幅","Edict Bounty",4,25,360,["econ-core"],"高深度通關追加碎晶賞金。","Adds shards for high-depth clears.","D25+ 標準通關額外獲得 20 碎晶。","Earn 20 extra shards on a standard clear at D25+."],
+  ["econ-apex-b","economy","商會通膨緩衝","Guild Tax Shield",4,25,360,["econ-core"],"降低終焉商店刪牌與升星花費。","Reduces late-depth shop purge and upgrade costs.","D25+ 商店刪牌與升星在戒律通膨後打八折。","At D25+, shop removal and star services cost 20% less after edict inflation."],
+  ["def-base","defense","微光護體","Glimmer Ward",0,0,110,[],"開戰初始護盾，避免前期突然失守。","A modest opening guard against early pressure.","每場開戰 +8 護盾。","Gain 8 shield at the start of each battle."],
+  ["def-a","defense","迎戰姿態","Boss Stance",1,10,170,["def-base"],"首領戰提供額外防禦準備。","Extra preparation for boss encounters.","首領開戰額外 +6 護盾。","Gain 6 extra shield at the start of boss battles."],
+  ["def-b","defense","晶壁餘盾","Residual Aegis",1,10,170,["def-base"],"回合結束保留少量未消耗護盾。","Retains a small amount of unused block.","回合結束有餘盾時，追加最多 3 點餘盾至下一回合（加成後不超過 12，不扣原護盾）。","Carry remaining shield forward and add up to 3 more, up to 12 shield total; existing shield is never lost."],
+  ["def-core","defense","終焉急救壁壘","Abyssal Bulwark",2,20,300,["def-a","def-b"],"危急時提供一次小額護盾緩衝。","A one-time small guard at critical health.","每戰一次：敵棋傷害預計使行動值降至上限的 25% 或以下時，先補 6 護盾。","Once per battle, add 6 shield before an enemy hit would leave you at or below 25% of maximum AP."],
+  ["def-apex-a","defense","巨塔鋼心","Tower Ironheart",3,25,380,["def-core"],"降低終焉首領重擊的部分壓力。","Softens late-depth boss heavy-hit pressure.","D25+ 首領每段 ≥8 的反擊傷害降低 15%（護盾前，四捨五入）。","At D25+, reduce boss counter hits of 8 or more damage by 15% before shield, rounded to the nearest integer."],
+  ["def-apex-b","defense","餘燼燈火守護","Last Ember Save",3,25,380,["def-core"],"終焉每局一次保留最後反擊機會。","One late-run safety net per run.","D25+ 每局一次：原本即將戰敗時，保留一回合的 0 行動值反擊機會。","Once per run at D25+, take one last round at 0 AP instead of losing a battle."],
 ].map(([id, branch, zh, en, tier, reqDepth, cost, prereqs, descZh, descEn, effectZh, effectEn]) => ({
   id, branch, tier, reqDepth, cost, prereqs,
   name: { zh, en }, desc: { zh: descZh, en: descEn }, effect: { zh: effectZh, en: effectEn },
@@ -45,7 +45,12 @@ function metaSetText(element, text) {
   element.textContent = text;
 }
 function metaTranslate(text) {
-  return metaIsEnglish() && typeof LANG_EN !== "undefined" ? (LANG_EN.ui[text] || text) : text;
+  if (typeof text !== "string" || !metaIsEnglish() || typeof LANG_EN === "undefined") return text;
+  return LANG_EN.ui[text]
+    || text.replace(/^一般戰勝賞金 −([\d.]+)%$/, "Base victory gold −$1%")
+      .replace(/^戰後行動值回復 −([\d.]+)%$/, "Post-battle action recovery −$1%")
+      .replace(/^每回合至多封鎖 (\d+) 個空格，不封最後一格$/, "Seal up to $1 empty cells per turn, never the last open cell")
+      .replace(/^第 2 回合起，每 4 回合的前 (\d+) 回合少補 1 張牌（有缺額至少補 1 張）$/, "From turn 2, draw 1 fewer on the first $1 of every 4 turns (draw at least 1 when refilling)");
 }
 // 各組一階的實際懲罰（百分比或整數）；描述、戰鬥與 RDI 共用。
 const META_EDICT_STEPS = Object.freeze([6, 5, 8, 1, 1, 1, 12, 6.5, 6.5, 2.5, 3]);
@@ -53,9 +58,9 @@ const META_EDICT_DESCRIPTIONS = [
   "敵方初始生命 +{n}%",
   "敵方基礎攻擊 +{n}%",
   "菁英／首領初始生命 +{n}%",
-  "每回合封鎖 {n} 個空格",
+  "每回合至多封鎖 {n} 個空格，不封最後一格",
   "戰地熔合基礎濺射 −{n}（最低 0）",
-  "第 2 回合起，每 4 回合的前 {n} 回合少補 1 張牌",
+  "第 2 回合起，每 4 回合的前 {n} 回合少補 1 張牌（有缺額至少補 1 張）",
   "一般戰勝賞金 −{n}%",
   "局內商店與戰後卡包金幣價格 +{n}%",
   "戰後行動值回復 −{n}%",
@@ -64,7 +69,14 @@ const META_EDICT_DESCRIPTIONS = [
 ];
 
 function metaEdictAmount(index, level) {
-  return META_EDICT_STEPS[index] * level;
+  const lv = Math.max(0, Number(level) || 0);
+  const raw = META_EDICT_STEPS[index] * lv;
+  if (index === 3) return Math.min(4, Math.round(raw));
+  if (index === 5) return Math.min(3, Math.round(raw));
+  // Match the old Lv.1 penalties; later levels approach 100% without crossing it.
+  const k = index === 6 ? 3 / 22 : index === 8 ? 13 / 187 : 0;
+  if (k) return 100 * (1 - 1 / (1 + k * lv));
+  return raw;
 }
 
 /* 經濟／回復剝奪類：第 2 條起邊際衰減 0.75×，避免經濟鎖死 */
@@ -90,9 +102,8 @@ function rdiHighStarChance(rdi) {
 function currentRunRdi() {
   return typeof computeRunRDI === "function" ? computeRunRDI(run.metaEdicts || {}) : 100;
 }
-function metaEdictDescription(group, level) {
-  const index = group - 1;
-  return META_EDICT_DESCRIPTIONS[index].replace("{n}", metaEdictAmount(index, level));
+function metaEdictDescription(group, level, amount = metaEdictAmount(group - 1, level)) {
+  return META_EDICT_DESCRIPTIONS[group - 1].replace("{n}", Number(amount.toFixed(2)));
 }
 
 // 固定參考情境的難度成本：25 格、濺射 8、每 4 回合補 20 張，
@@ -106,16 +117,19 @@ function metaEdictCost(index, level) {
     case 3: return 25 / (25 - amount);
     case 4: return 8 / (8 - amount);
     case 5: return 20 / (20 - amount);
-    case 6: case 8: case 9: return 1 / (1 - pct);
+    case 6: case 8: return 1 / Math.max(0.5, 1 - pct);
+    case 9: return 1 / (1 - pct);
     case 10: return 1 + amount / 24;
     default: return 1;
   }
 }
 
 function metaDepthTarget(depth) {
-  const early = Math.min(depth, 10);
-  const late = Math.max(0, depth - 10);
-  return Math.exp(0.085 * depth + 0.0021 * early * early + 0.0012 * late * late);
+  const d = Math.max(0, Number(depth) || 0);
+  const d1 = Math.min(d, 33);
+  const d2 = Math.min(33, Math.max(0, d - 33));
+  const d3 = Math.max(0, d - 66);
+  return Math.exp(0.052 * d1 + 0.024 * d2 + 0.014 * d3);
 }
 
 // 條件幾何平均：固定一組階級，計算其他十組能達成該深度的組合數。
@@ -154,14 +168,65 @@ function metaEdictProfile(selection) {
   return { depth, levels, resonance, hp: 1 + 0.02 * depth, attack: resonance ** 0.20, armor: resonance ** 0.15 };
 }
 
-function metaBattleEdictAmount(index) {
+function metaEdictCycleStrength(cycle) {
+  return cycle >= 3 ? 1 : cycle >= 2 ? 0.7 : 0.4;
+}
+
+function metaEdictCombatProfile(selection, rdi, strength) {
+  const raw = metaEdictProfile(selection);
+  if (!raw.depth) strength = 0;
+  const ramp = mult => 1 + strength * (mult - 1);
+  const factor = index => 1 + metaEdictAmount(index, raw.levels[index]) / 100;
+  const nominalNormalHp = raw.hp * factor(0);
+  const eliteHpMul = ramp(nominalNormalHp * factor(2));
+  const rdiHp = typeof abyssRdiHpFactor === "function" ? abyssRdiHpFactor(rdi) : 1;
+  return {
+    depth: raw.depth, strength,
+    normalHpMul: ramp(nominalNormalHp), eliteHpMul,
+    bossHpMul: Math.max(eliteHpMul, ramp(rdiHp)),
+    atkMul: ramp(raw.attack * factor(1)), armor: ramp(raw.armor),
+  };
+}
+
+function metaBattleEdictStrength() {
   if (battle.tutorial || battle.monsterConfig?.abyssRules !== 1) return 0;
-  return metaEdictAmount(index, metaEdictLevel(run.metaEdicts, index));
+  // 舊戰鬥保留原有怪物數值，也沿用它開戰時的滿強度懲罰。
+  return battle.monsterConfig.abyssStrength ?? 1;
+}
+
+function metaEdictScaledAmount(selection, index, strength) {
+  const amount = metaEdictAmount(index, metaEdictLevel(selection, index)) * strength;
+  // 封格、濺射、少抽回合數及第七回合起的敵方追加傷害都是整數。
+  return [3, 4, 5, 10].includes(index) ? Math.round(amount) : Math.round(amount * 100) / 100;
+}
+
+function metaBattleEdictAmount(index) {
+  const strength = metaBattleEdictStrength();
+  return strength ? metaEdictScaledAmount(run.metaEdicts, index, strength) : 0;
 }
 
 function metaEdictShopPrice(base) {
-  const level = metaEdictLevel(run.metaEdicts, 7);
-  return level ? Math.ceil(base * (100 + metaEdictAmount(7, level)) / 100) : base;
+  const strength = typeof battle !== "undefined" && battle.tutorial ? 0 : metaEdictCycleStrength(run.cycle);
+  const inflation = metaEdictScaledAmount(run.metaEdicts, 7, strength);
+  return inflation ? Math.ceil(base * (10000 + Math.round(inflation * 100)) / 10000) : base;
+}
+
+function metaHudEdictProfile() {
+  const fighting = typeof battle !== "undefined" && battle.active && !battle.gameOver;
+  const strength = fighting ? metaBattleEdictStrength() : metaEdictCycleStrength(run.cycle);
+  const rdi = currentRunRdi();
+  const legacy = fighting && strength === 1 && battle.monsterConfig?.abyssStrength === undefined;
+  return { ...metaEdictCombatProfile(run.metaEdicts, rdi, strength), rdi, legacy };
+}
+
+function metaEdictBattleLabel(cfg) {
+  const strength = Math.round(cfg.abyssStrength * 100);
+  const hp = cfg.abyssHpMul.toFixed(2);
+  const attack = cfg.abyssAtkMul.toFixed(2);
+  const armor = cfg.abyssArmor.toFixed(2);
+  return metaIsEnglish()
+    ? `C${run.cycle} Edicts ${strength}%: HP ×${hp} / Attack ×${attack} / Armor ×${armor}`
+    : `C${run.cycle} 戒律強度 ${strength}%：生命 ×${hp}／攻擊 ×${attack}／護甲 ×${armor}`;
 }
 
 const META_EDICT_GROUPS = [
@@ -497,20 +562,36 @@ function renderRdiPanel() {
   const raw = rawRunRdi(metaProgression.selectedByGroup);
   const buffer = raw > 100 ? Math.max(0, Math.round((1 - (rdi - 100) / (raw - 100)) * 100)) : 0;
   const starPct = rdiHighStarChance(rdi);
-  host.innerHTML = '<div class="rdi-lite">' +
-    '<span class="rdi-badge ' + tier + '">' + label + '</span>' +
-    '<span class="rdi-depth">' + (english ? "Trial Depth " : "試煉深度 ") + '<b>' + depth + ' / 33</b></span>' +
-    '<button type="button" class="rdi-toggle" id="meta-rdi-toggle" aria-expanded="' + metaRdiDetailOpen + '">' +
-    (english ? "Details " : "詳細 ") + (metaRdiDetailOpen ? "▲" : "▼") + '</button></div>' +
-    '<ul class="rdi-detail" id="meta-rdi-detail"' + (metaRdiDetailOpen ? "" : " hidden") + '>' +
-    '<li>' + (english ? "Boss HP scaling " : "首領體魄強化 ") + '<b>+' + bossPct + '%</b> ' + (english ? "HP" : "生命值") + '</li>' +
-    '<li>' + (english ? "Stacking price buffer: " : "物價疊加緩衝：已減免 ") + '<b>' + buffer + '%</b> ' + (english ? "extra inflation" : "額外漲價") + '</li>' +
-    '<li>' + (english ? "High-star upgrade chance " : "高星強化卡出現率 ") + '<b>+' + starPct + '%</b></li></ul>';
-  const toggle = document.getElementById("meta-rdi-toggle");
-  if (toggle) toggle.addEventListener("click", () => {
-    metaRdiDetailOpen = !metaRdiDetailOpen;
-    renderRdiPanel();
+  const rowsHtml = [
+    (english ? "Boss RDI factor (full strength) " : "首領 RDI 倍率（滿強度） ") + '<b>+' + bossPct + '%</b> ' + (english ? "HP" : "生命值"),
+    (english ? "Stacking price buffer: " : "物價疊加緩衝：已減免 ") + '<b>' + buffer + '%</b> ' + (english ? "extra inflation" : "額外漲價"),
+    (english ? "High-star upgrade chance " : "高星強化卡出現率 ") + '<b>+' + starPct + '%</b>',
+  ];
+  let detail = host.querySelector("#meta-rdi-detail");
+  if (!detail) {
+    host.innerHTML = '<div class="rdi-lite">' +
+      '<span class="rdi-badge"></span><span class="rdi-depth"></span>' +
+      '<button type="button" class="rdi-toggle" id="meta-rdi-toggle" aria-controls="meta-rdi-detail" aria-expanded="false"></button></div>' +
+      '<div id="meta-rdi-detail" class="ui-fold-drawer collapsed" inert aria-hidden="true"><div class="ui-fold-clip"><ul class="rdi-detail">' +
+      rowsHtml.map((row, i) => '<li class="ui-fold-stamp" style="--tile-idx:' + i + '">' + row + '</li>').join("") +
+      '</ul></div></div>';
+    detail = host.querySelector("#meta-rdi-detail");
+    const toggle = host.querySelector("#meta-rdi-toggle");
+    toggle.addEventListener("click", () => {
+      metaRdiDetailOpen = !metaRdiDetailOpen;
+      renderRdiPanel();
+    });
+  }
+  const badge = host.querySelector(".rdi-badge");
+  badge.className = "rdi-badge " + tier;
+  badge.textContent = label;
+  host.querySelector(".rdi-depth").innerHTML = (english ? "Trial Depth " : "試煉深度 ") + '<b>' + depth + ' / 33</b>';
+  const toggle = host.querySelector("#meta-rdi-toggle");
+  toggle.textContent = (english ? "Details " : "詳細 ") + (metaRdiDetailOpen ? "▲" : "▼");
+  detail.querySelectorAll(".rdi-detail li").forEach((row, i) => {
+    if (row.innerHTML !== rowsHtml[i]) row.innerHTML = rowsHtml[i];
   });
+  setUiFoldOpen(detail, metaRdiDetailOpen, toggle);
 }
 function renderMetaTierRuler(tier) {
   const ruler = document.getElementById("meta-tier-ruler");
@@ -537,6 +618,29 @@ function renderMetaTierRuler(tier) {
 function renderMetaEdicts() {
   const host = document.getElementById("meta-edict-groups");
   if (!host) return;
+  const scrollTop = host.scrollTop;
+  const focusedEdict = host.contains(document.activeElement) ? document.activeElement.dataset.metaEdict : null;
+  const choicesInEnglish = metaIsEnglish();
+  const clear = document.getElementById("meta-prep-clear-edicts");
+  const copy = [
+    ["meta-prep-choices-title", choicesInEnglish ? "Choose difficulty edicts" : "選擇難度詞條"],
+    ["meta-prep-choices-guide", choicesInEnglish ? "One per group. Pick again to remove." : "同組擇一，跨組疊加；再次點選可取消"],
+    ["meta-prep-clear-edicts", choicesInEnglish ? "Clear to D0" : "清回 D0"],
+  ];
+  copy.forEach(([id, text]) => {
+    const node = document.getElementById(id);
+    if (!node) return;
+    delete node.__zh;
+    node.textContent = text;
+  });
+  if (clear) clear.disabled = metaDepth() === 0;
+  const note = document.getElementById("meta-edict-strength-note");
+  if (note) {
+    delete note.__zh;
+    note.textContent = metaIsEnglish()
+      ? "Edicts are listed at full strength: Cycle 1 applies 40%, Cycle 2 70%, and Cycle 3 onward 100%."
+      : "詞條以滿強度列示；第 1 輪套用 40%，第 2 輪 70%，第 3 輪起 100%。";
+  }
   const depth = metaDepth();
   const tier = metaTier(depth);
   const isHigher = depth > lastMetaDepth;
@@ -556,6 +660,8 @@ function renderMetaEdicts() {
   host.querySelectorAll("[data-meta-edict]").forEach(button => {
     button.addEventListener("click", () => toggleMetaEdict(button.dataset.metaEdict));
   });
+  host.scrollTop = scrollTop;
+  if (focusedEdict) host.querySelector(`[data-meta-edict="${focusedEdict}"]`)?.focus({ preventScroll: true });
 
   const box = document.getElementById("meta-prep-box");
   if (box && box.classList) {
@@ -751,8 +857,35 @@ function renderMetaWorkshop() {
 
 let metaTechSelected = "draw-base";
 let metaTechBranch = "dispatch";
-function metaTechHas(id) {
-  return !metaProgression.pureChallenge && metaProgression.techNodes.includes(id);
+function createMetaTechLoadout() {
+  const pure = metaProgression.pureChallenge;
+  return { pure, ids: pure ? [] : [...metaProgression.techNodes] };
+}
+
+function metaTechHas(id, minDepth = 0) {
+  const loadout = run.techLoadout;
+  if (minDepth > 0 && !(run.metaDepth >= minDepth)) return false;
+  return loadout ? !loadout.pure && loadout.ids.includes(id)
+    : !metaProgression.pureChallenge && metaProgression.techNodes.includes(id);
+}
+
+function runHighStarChance() {
+  return Math.min(100, rdiHighStarChance(currentRunRdi()) + (metaTechHas("econ-core") ? 5 : 0));
+}
+
+function metaTechGateLabel(node, english) {
+  const difficulty = (english ? ["Standard", "Alert", "Abyss", "Final"] : ["標準", "警戒", "深淵", "終焉"])[metaTier(node.reqDepth)];
+  return `${difficulty} D${node.reqDepth}+`;
+}
+
+function metaTechPurchaseStatus(node) {
+  const { techNodes, bestDepth, totalClears, shards } = metaProgression;
+  const unlocked = techNodes.includes(node.id);
+  const prereqOk = node.prereqs.every(id => techNodes.includes(id));
+  const depthOk = (totalClears > 0 || bestDepth > 0) && bestDepth >= node.reqDepth;
+  const enoughShards = shards >= node.cost;
+  return { unlocked, prereqOk, depthOk, enoughShards,
+    canUnlock: !unlocked && prereqOk && depthOk && enoughShards };
 }
 
 function setMetaPureChallenge(enabled) {
@@ -778,9 +911,7 @@ function metaTechTierLabel(node) {
 
 function renderMetaTechNodeCard(node, selectedId, lang, english) {
   if (!node) return "";
-  const unlocked = metaProgression.techNodes.includes(node.id);
-  const prereqOk = node.prereqs.every(id => metaProgression.techNodes.includes(id));
-  const depthOk = metaProgression.bestDepth >= node.reqDepth;
+  const { unlocked, prereqOk, depthOk } = metaTechPurchaseStatus(node);
   const locked = !unlocked && (!prereqOk || !depthOk);
   const tierLabel = metaTechTierLabel(node);
   const stateCls = unlocked ? " unlocked" : locked ? " locked" : " ready";
@@ -789,7 +920,7 @@ function renderMetaTechNodeCard(node, selectedId, lang, english) {
     : `<small class="meta-tech-node-badge">${node.cost} ${english ? "sh" : "晶"}</small>`;
   return `<button type="button" class="meta-tech-node${stateCls}${node.id === selectedId ? " selected" : ""}" data-tech-node="${node.id}">` +
     `<span class="meta-tech-node-top"><b>${node.name[lang]}</b><i>${tierLabel}</i></span>` +
-    `<span class="meta-tech-node-bot"><span>${english ? "Depth" : "深度"} ${node.reqDepth}</span>${badge}</span>` +
+    `<span class="meta-tech-node-bot"><span>${metaTechGateLabel(node, english)}</span>${badge}</span>` +
     `</button>`;
 }
 
@@ -883,11 +1014,8 @@ function renderMetaTechTree(slideDetail = true) {
 
   const node = META_TECH_NODES.find(item => item.id === metaTechSelected && item.branch === metaTechBranch) || baseNode;
   metaTechSelected = node.id;
-  const unlocked = metaProgression.techNodes.includes(node.id);
-  const prereqOk = node.prereqs.every(id => metaProgression.techNodes.includes(id));
-  const depthOk = metaProgression.bestDepth >= node.reqDepth;
-  const enoughShards = metaProgression.shards >= node.cost;
-  const canUnlock = !unlocked && prereqOk && depthOk && enoughShards;
+  const { unlocked, prereqOk, depthOk, enoughShards, canUnlock } = metaTechPurchaseStatus(node);
+  const gate = metaTechGateLabel(node, english);
   const prereqNodes = node.prereqs.map(id => META_TECH_NODES.find(item => item.id === id)).filter(Boolean);
   const statusBadge = unlocked
     ? `<span class="meta-tech-badge-pill lit">${metaProgression.pureChallenge ? (english ? "PAUSED" : "純淨暫停") : (english ? "★ UNLOCKED" : "★ 已解鎖")}</span>`
@@ -897,7 +1025,7 @@ function renderMetaTechTree(slideDetail = true) {
   const status = unlocked
     ? (metaProgression.pureChallenge ? (english ? "Unlocked; paused by Pure Challenge." : "已解鎖；純淨挑戰期間暫停生效。") : (english ? "Unlocked and active." : "已解鎖並生效。"))
     : !prereqOk ? (english ? `Unlock prerequisites first: ${prereqNodes.map(r => r.name[lang]).join(", ")}` : `請先解鎖前置：${prereqNodes.map(r => r.name[lang]).join("、")}`)
-      : !depthOk ? (english ? `Reach depth ${node.reqDepth} first.` : `歷練深度需達 ${node.reqDepth}。`)
+      : !depthOk ? (english ? `Clear ${gate} on the standard route first.` : `需先通關標準路線的${gate}。`)
         : !enoughShards ? (english ? `Need ${node.cost - metaProgression.shards} more shards.` : `碎晶不足（缺 ${node.cost - metaProgression.shards}）。`)
           : (english ? "Ready to unlock." : "條件達成，可立即點亮。");
   const prereqHtml = prereqNodes.length
@@ -912,7 +1040,7 @@ function renderMetaTechTree(slideDetail = true) {
     `<h3>${node.name[lang]}</h3><p>${node.desc[lang]}</p>` +
     `<div class="meta-tech-effect-box"><b>${english ? "Effect: " : "效果："}${node.effect[lang]}</b></div>` +
     `<div class="meta-tech-specs">` +
-    `<div><span>${english ? "Depth Gate" : "歷練門檻"}</span><b>${english ? "Depth" : "深度"} ${node.reqDepth}</b></div>` +
+    `<div><span>${english ? "Required Clear" : "通關門檻"}</span><b>${depthOk ? "✓" : "○"} ${gate}</b></div>` +
     `<div><span>${english ? "Prerequisites" : "前置節點"}</span><span>${prereqHtml}</span></div>` +
     `</div>` +
     `<p class="meta-tech-status">${status}</p>` +
@@ -922,6 +1050,7 @@ function renderMetaTechTree(slideDetail = true) {
 
   const unlock = document.getElementById("meta-tech-unlock");
   if (unlock && canUnlock) unlock.addEventListener("click", () => {
+    if (!metaTechPurchaseStatus(node).canUnlock) return;
     metaProgression.shards -= node.cost;
     metaProgression.techNodes.push(node.id);
     saveMetaProgression();
@@ -1171,7 +1300,9 @@ function metaAwardClear(baseClear, outcome = "exit") {
   if (receipt?.standardOutcome) return receipt.standardShards;
   if (receipt?.ended) return 0;
   const depth = Math.max(0, Math.min(33, Number(run.metaDepth) || 0));
-  const amount = Math.round((baseClear || 40) * (1 + depth * 0.25));
+  const base = Math.round((baseClear || 40) * (1 + depth * 0.25));
+  const amount = base + (metaTechHas("econ-a") ? Math.floor(base / 10) : 0)
+    + (metaTechHas("econ-apex-a", 25) ? 20 : 0);
   const bountyTarget = metaFirstClearBounty(depth);
   const bonus = Math.max(0, bountyTarget - metaProgression.firstEdictBounty);
   metaProgression.firstEdictBounty = Math.max(metaProgression.firstEdictBounty, bountyTarget);
@@ -1199,6 +1330,7 @@ function metaAwardEndlessNode(bonus) {
   const receipt = metaRunReceipt(true);
   if (receipt && (receipt.ended || run.cycle < receipt.endlessCycle ||
       (run.cycle === receipt.endlessCycle && run.layer <= receipt.endlessLayer))) return 0;
+  if (metaTechHas("econ-a")) bonus += Math.floor(bonus / 10);
   metaProgression.shards += bonus;
   metaProgression.bestEndlessFloor = Math.max(metaProgression.bestEndlessFloor, run.cycle);
   run.awardedShards = (run.awardedShards || 0) + bonus;
@@ -1472,6 +1604,11 @@ function initMetaProgression() {
     setMetaPureChallenge(!metaProgression.pureChallenge));
   document.getElementById("meta-pure-mode-btn").addEventListener("click", () =>
     setMetaPureChallenge(!metaProgression.pureChallenge));
+  document.getElementById("meta-prep-clear-edicts").addEventListener("click", () => {
+    lastStampedTagId = null;
+    lastStampedLevel = 0;
+    setMetaPreset(0);
+  });
   document.getElementById("meta-depart-btn").addEventListener("click", confirmMetaDeparture);
   document.querySelectorAll("[data-meta-close]").forEach(button =>
     button.addEventListener("click", () => closeMetaModal(document.getElementById(button.dataset.metaClose))));

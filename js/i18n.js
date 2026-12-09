@@ -155,6 +155,7 @@ const I18N = {
   /* ---------- DOM 翻譯 ---------- */
   apply(root) {
     if (!root) return;
+    const isEn = this.active();
     // 文字節點（瀏覽器）：涵蓋 innerHTML 拼出的文字、日誌、卡面等
     if (typeof document !== "undefined" && typeof document.createTreeWalker === "function" && root.childNodes) {
       try {
@@ -162,10 +163,17 @@ const I18N = {
         const texts = [];
         while (walker.nextNode()) texts.push(walker.currentNode);
         for (const nd of texts) {
-          const src = (nd.__zh != null) ? nd.__zh : nd.nodeValue;
-          nd.__zh = src;
-          const en = this.t(src);
-          if (en !== nd.nodeValue) nd.nodeValue = en;
+          if (isEn) {
+            if (nd.__zh == null || (nd.__en != null && nd.nodeValue !== nd.__en)) {
+              nd.__zh = nd.nodeValue;
+            }
+            const en = this.t(nd.__zh);
+            nd.__en = en;
+            if (en !== nd.nodeValue) nd.nodeValue = en;
+          } else {
+            if (nd.__zh != null && nd.nodeValue !== nd.__zh) nd.nodeValue = nd.__zh;
+            delete nd.__en;
+          }
         }
       } catch (e) { /* 退回元素掃描 */ }
     }
@@ -174,6 +182,7 @@ const I18N = {
 
   _walkEl(el) {
     if (!el) return;
+    const isEn = this.active();
     const ATTRS = ["title", "placeholder", "data-desc", "aria-label"];
     const names = (typeof el.getAttributeNames === "function") ? el.getAttributeNames() : Object.keys(el.attributes || {});
     for (const a of ATTRS) {
@@ -181,9 +190,18 @@ const I18N = {
       const v = el.getAttribute(a);
       if (!v) continue;
       if (!el.__zhAttr) el.__zhAttr = {};
-      if (el.__zhAttr[a] == null) el.__zhAttr[a] = v;
-      const en = this.t(el.__zhAttr[a]);
-      if (el.getAttribute(a) !== en) el.setAttribute(a, en);
+      if (!el.__enAttr) el.__enAttr = {};
+      if (isEn) {
+        if (el.__zhAttr[a] == null || (el.__enAttr[a] != null && v !== el.__enAttr[a])) {
+          el.__zhAttr[a] = v;
+        }
+        const en = this.t(el.__zhAttr[a]);
+        el.__enAttr[a] = en;
+        if (el.getAttribute(a) !== en) el.setAttribute(a, en);
+      } else {
+        if (el.__zhAttr[a] != null && v !== el.__zhAttr[a]) el.setAttribute(a, el.__zhAttr[a]);
+        delete el.__enAttr[a];
+      }
     }
     const kids = el.children || [];
     for (let i = 0; i < kids.length; i++) this._walkEl(kids[i]);
@@ -192,10 +210,17 @@ const I18N = {
     if (!kids.length && typeof el.textContent === "string" && el.textContent) {
       const tag = (el.tagName || "").toLowerCase();
       if (tag === "script" || tag === "style") return;
-      const src = (el.__zh != null) ? el.__zh : el.textContent;
-      el.__zh = src;
-      const en = this.t(src);
-      if (el.textContent !== en) el.textContent = en;
+      if (isEn) {
+        if (el.__zh == null || (el.__en != null && el.textContent !== el.__en)) {
+          el.__zh = el.textContent;
+        }
+        const en = this.t(el.__zh);
+        el.__en = en;
+        if (el.textContent !== en) el.textContent = en;
+      } else {
+        if (el.__zh != null && el.textContent !== el.__zh) el.textContent = el.__zh;
+        delete el.__en;
+      }
     }
   },
 

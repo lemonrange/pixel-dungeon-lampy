@@ -97,6 +97,22 @@ function deckDrawerReducedMotion() {
   return quick || media;
 }
 
+// A fold owns its geometry; its contents remain mounted while it closes.
+function setUiFoldOpen(drawer, open, toggle) {
+  const hidden = String(!open);
+  if (drawer.getAttribute("aria-hidden") !== hidden) {
+    drawer.classList.toggle("ui-fold-static", deckDrawerReducedMotion());
+    drawer.classList.toggle("expanded", open);
+    drawer.classList.toggle("collapsed", !open);
+    drawer.toggleAttribute("inert", !open);
+    drawer.setAttribute("aria-hidden", hidden);
+  }
+  const expanded = String(open);
+  if (toggle && toggle.getAttribute("aria-expanded") !== expanded) {
+    toggle.setAttribute("aria-expanded", expanded);
+  }
+}
+
 function deckDrawerDuration(direction) {
   if (deckDrawerReducedMotion()) return 1;
   return direction === "out" ? 140 : 220;
@@ -253,7 +269,7 @@ function cleanupReturnToTitle() {
   if (typeof hideEnemyAuraPreview === "function") hideEnemyAuraPreview();
 
   [
-    "board", "hand-blue", "hand-red", "fusion-hint-list", "mult-zone-chips",
+    "board", "hand-blue", "hand-red", "fusion-hint-list", "mult-zone-chip-list",
     "splash-breakdown", "log", "side-relic-body", "monster-trait", "monster-avatar",
     "player-avatar", "post-packs", "reward-cards", "shop-items",
     "shop-passives", "deck-list", "map", "guide-text",
@@ -676,6 +692,19 @@ function updateHud() {
   document.getElementById("hud-deck").textContent = T(run.deck.length + " 張");
   document.getElementById("hud-layer").textContent =
     T(`輪${run.cycle} 層${run.layer < 0 ? "0" : run.layer + 1}`);
+  const ramp = document.getElementById("hud-abyss-ramp");
+  if (ramp && typeof metaHudEdictProfile === "function") {
+    const sum = metaHudEdictProfile();
+    const english = metaIsEnglish();
+    ramp.hidden = !run.runId || !sum.strength;
+    delete ramp.__zh;
+    ramp.textContent = `${english ? "Edicts" : "戒律"} ${Math.round(sum.strength * 100)}%`;
+    ramp.title = sum.legacy
+      ? (english ? "This fight retains its saved enemy stats." : "此戰沿用存檔中的怪物數值。")
+      : (english ? "HP (Normal / Elite / Boss)" : "生命（一般／菁英／首領）") +
+        ` ×${sum.normalHpMul.toFixed(2)} / ×${sum.eliteHpMul.toFixed(2)} / ×${sum.bossHpMul.toFixed(2)} · ` +
+        `${english ? "Attack" : "攻擊"} ×${sum.atkMul.toFixed(2)} · ${english ? "Armor" : "護甲"} ×${sum.armor.toFixed(2)}`;
+  }
   // v1.8.x 地圖頂列：HP 現值＋起手流派簡稱與聖物數量（皆可點擊查閱）
   const vitals = document.getElementById("hud-vitals");
   if (vitals) vitals.textContent = `${run.act}`;

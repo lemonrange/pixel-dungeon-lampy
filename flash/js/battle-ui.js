@@ -856,17 +856,16 @@ function paintMultZone() {
   const btn = document.getElementById("mult-zone-toggle");
   if (btn) btn.textContent = on ? "乘區：開" : "乘區：關";
   const chips = document.getElementById("mult-zone-chips");
-  if (!chips || !chips.classList) return;
-  if (!on) {
-    chips.classList.add("hidden");
-    chips.innerHTML = "";
-    return;
+  const list = document.getElementById("mult-zone-chip-list");
+  if (!chips || !list) return;
+  if (on) {
+    const zones = activeMultZones();
+    const markup = zones.length
+      ? zones.map(z => `<span class="mult-chip is-on">${z.label} <b>${z.val}</b></span>`).join("")
+      : `<span class="mult-chip">無乘區</span>`;
+    if (list.innerHTML !== markup) list.innerHTML = markup;
   }
-  chips.classList.remove("hidden");
-  const zones = activeMultZones();
-  chips.innerHTML = zones.length
-    ? zones.map(z => `<span class="mult-chip is-on">${z.label} <b>${z.val}</b></span>`).join("")
-    : `<span class="mult-chip">無乘區</span>`;
+  setUiFoldOpen(chips, on, btn);
 }
 
 // 真傷預扣＋拆解列＋乘區徽章：全部只寫既有節點，不重建棋盤
@@ -948,6 +947,7 @@ function paintBattlePreviews() {
   paintPreBattleZones();
 }
 function renderBattle(opts) {
+  refreshOpeningMulligan();
   const o = opts || {};
   hideFieldFusePreview();   // 重繪會銷毀滑過中的格子（mouseleave 不會發）→ 預覽面板一律先收
   // v1.5.2：結算結束／新回合的自動恢復——不在動畫與結算中就一定是「拿起」佈陣態

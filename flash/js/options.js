@@ -406,8 +406,8 @@ function bindSaveBackupControls() {
   }
   if (pasteToggleBtn && pasteArea) {
     pasteToggleBtn.addEventListener("click", () => {
-      const opening = pasteArea.classList.contains("hidden");
-      pasteArea.classList.toggle("hidden", !opening);
+      const opening = !pasteArea.classList.contains("expanded");
+      setUiFoldOpen(pasteArea, opening, pasteToggleBtn);
       if (opening && textInput) {
         textInput.classList.remove("hidden");
         textInput.focus();

@@ -71,7 +71,7 @@ const battle = {
   monsterExtraTrait: null,   // 第 3 輪起隨機附加的第二特性（主特性永遠跟隨 monsterType）
   lastStandUsed: false,      // 「不屈」本場是否已用過（每場限 1 次）
   lastStand: false,          // 不屈發動中（最後一搏：這回合打不死就失敗）
-  roundBerserkStack: false, // 狂暴堆疊（2 張以上狂暴）：本回合怪物攻擊 +50%
+  roundBerserkStack: false, // 至少 2 張狂暴作用於同一張數字卡：本回合怪物攻擊 +50%
   fieldMergeUsed: false,     // 戰地熔合：本回合是否已合成過（v1.4.6 起每次結算會合完所有配方）
   pendingMergeFx: null,      // 戰地熔合演出：結算開場要播的材料佔格／產物錨點（confirmAttack 寫入）
   pendingOverload: false,    // v1.7.12：融合超載演出旗標（產物 min+max > 30）

@@ -25,8 +25,8 @@ const CONFIG = {
   animHitMs: 800,         // 傷害數字停留時間
   animDeathMs: 720,       // 怪物被擊破的死亡演出時間
   // 無盡模式難度成長（每輪 Boss 後 +1 輪）
-  // 血量成長（見 screens.js scaledMonsterConfig）：小怪每輪 ×1.5~3 隨機；
-  // Boss 改「溫和指數」×1.6/輪（v1.3.3——原 ×3~5 隨機讓第 2 輪 450~750 直接撞牆）
+  // 血量成長見 screens.js：普怪／菁英固定曲線，並與上級怪物的血量下界保持間距。
+  shrineMaxWeaken: 0.35,      // 聖泉下一戰弱化上限；血量分級也使用相同上限
   standardClearCycle: 5,      // 標準通關終點：擊敗第 5 層（第 5 輪）最終首領
   standardClearShardsBase: 40,// 標準通關基礎餘燼碎晶
   endlessLayerBonusShards: 20,// 無盡模式（第 6 層＋）每推進 1 層額外追加碎晶
@@ -52,7 +52,7 @@ const CONFIG = {
  * 【卡牌定義區】
  * ============================================================ */
 const MECHANISMS = {
-  berserk: { icon: "berserk", name: "狂暴", desc: "周圍數字卡 ×2（每級 +1 倍率）" },
+  berserk: { icon: "berserk", name: "狂暴", desc: "周圍數字卡 ×2（每級 +1 倍率）；重疊增幅加算，額外 +1 倍，上限 ×12。至少 2 張狂暴作用於同一張數字卡時，怪物攻擊 +50%。" },
   boost:   { icon: "boost", name: "增幅", desc: "周圍數字卡 +3（每級再 +2）" },
   chain:   { icon: "chain", name: "連鎖", desc: "周圍每張數字卡 +4 傷害（每級 +2）；周圍湊滿 4 張時，自身成為引爆波源（餘震 50% 連鎖）" },
   peak:    { icon: "peak", name: "頂尖", desc: "周圍數字卡全部變成其中最高值（每級 +2）" },

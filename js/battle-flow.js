@@ -284,9 +284,12 @@ function autoDetonatePrimedCharges() {
         if (canPlaceAt(card, r, c).ok) spot = { r, c };
       }
     }
-    if (!spot) continue;
+    if (!spot) continue;   // 沒有合法落點（含限牌）：留在手牌，下次結算再試
     battle.hand.splice(i, 1);
-    placeCardAt(card, spot.r, spot.c);
+    if (placeCardAt(card, spot.r, spot.c) === false) {
+      battle.hand.splice(i, 0, card);
+      continue;
+    }
     log(`過載蓄力骰自動引爆：飛到第 ${spot.r + 1} 列第 ${spot.c + 1} 行（×3 → ${card.value}）`);
   }
 }
@@ -635,6 +638,10 @@ function tryFieldMerge() {
   const mountedAnchors = new Set();
   merged.forEach(entry => _mountFuseOverlays(entry, mountedAnchors));
   if (typeof metaRecordFusion === "function") metaRecordFusion(merged.length);
+  if (!battle.techFusionUsed && battleTechHas("draw-b", 6)) {
+    battle.techFusionUsed = true;
+    grantBattleTechShield(3, "餘溫微調", "Ember Buffer");
+  }
   battle.fieldMergeUsed = true;
   battle.pendingMergeFx = merged.length === 1 ? merged[0] : merged;
   updateHud();
@@ -1316,7 +1323,7 @@ async function confirmAttack() {
 
   if (result.berserkStacked) {
     battle.roundBerserkStack = true;
-    log("雙狂暴堆疊：這回合怪物攻擊 +50%！");
+    log("狂暴重疊：這回合怪物攻擊 +50%！");
   }
   for (const n of result.numbers) {
     if (n.value !== n.raw) log(`　數字卡 ${n.raw} → ${n.value}`);
@@ -1773,6 +1780,7 @@ async function _settleMonsterCounterPhase(settleGen, mAvatar, pAvatar) {
 
       let incoming = Math.max(1, Math.round(
         perHit * (battle.roundExpose ? 0.5 : 1) * (battle.roundBerserkStack ? 1.5 : 1)));
+      incoming = applyBattleTechCounterDefense(incoming);
       if (battle.shield > 0) {
         const absorbed = Math.min(battle.shield, incoming);
         battle.shield -= absorbed;
@@ -1809,6 +1817,7 @@ async function _settleMonsterCounterPhase(settleGen, mAvatar, pAvatar) {
         if (run.act <= 0) {
           if (wasAct > 0 && battle.lastStandUsed) {
             removeShieldAura();
+            if (tryTechLastEmber()) return "continue";
             consumeResolvedBoardItems();
             releaseSettlementLock();
             return "defeat";
@@ -2004,12 +2013,13 @@ function _settleRoundCleanupAndRedraw(result) {
   battle.fieldMergeUsed = false;
   battle.twinSpawnsThisRound = 0;
   battle.kaleidoSpawnsThisRound = 0;
+  battle.crucibleUsed = false;
   battle.relicAdrenalineUsed = false;
   clearRoundMarks();
 
-  const techDraw = typeof metaTechHas === "function" && metaTechHas("draw-core") && battle.round % 3 === 0 ? 1 : 0;
+  const techDraw = battleTechHas("draw-core") && battle.round % 3 === 0 ? 1 : 0;
   const baseNeed = Math.max(0, currentHandSize() - battle.hand.length);
-  const drawNeed = baseNeed > 0 ? Math.max(1, baseNeed - abyssDrawPenalty() + techDraw) : Math.max(0, techDraw);
+  const drawNeed = (baseNeed > 0 ? Math.max(1, baseNeed - abyssDrawPenalty()) : 0) + techDraw;
   drawCards(drawNeed);
   refreshItemHand();
   ensureNumberCardFloor();
@@ -2026,6 +2036,7 @@ function _settleRoundCleanupAndRedraw(result) {
 
 async function runAttackSettlement(result) {
   if (settlementBusy()) return;
+  battle.techOpeningClosed = true;
   battle.phase = "SETTLING";
   battle.animating = true;
   setResolving(true);
@@ -2060,13 +2071,14 @@ async function runAttackSettlement(result) {
     releaseSettlementLock();
     return battleVictory();
   }
-  if (run.act <= 0 && battle.monsterHp > 0) {
+  const skipCounter = battle.monsterHp > 0 && (run.act <= 0 || battle.techLastEmberActive);
+  if (skipCounter && !tryTechLastEmber()) {
     consumeResolvedBoardItems();
     releaseSettlementLock();
     return endRun(false);
   }
 
-  const counterStatus = await _settleMonsterCounterPhase(settleGen, mAvatar, pAvatar);
+  const counterStatus = skipCounter ? "continue" : await _settleMonsterCounterPhase(settleGen, mAvatar, pAvatar);
   if (counterStatus === "stale") return;
   if (counterStatus === "victory") return battleVictory();
   if (counterStatus === "defeat") return endRun(false);
@@ -2083,6 +2095,38 @@ function abyssBattleAmount(index) {
   return typeof metaBattleEdictAmount === "function" ? metaBattleEdictAmount(index) : 0;
 }
 
+function grantBattleTechShield(amount, zh, en) {
+  if (amount <= 0) return;
+  battle.shield = (battle.shield || 0) + amount;
+  log(battleTechText(`${zh}：+${amount} 護盾。`, `${en}: +${amount} shield.`));
+}
+
+function applyBattleTechCounterDefense(incoming) {
+  if (battle.nodeType === "boss" && incoming >= 8 && battleTechHas("def-apex-a", 25)) {
+    incoming = Math.max(1, Math.round(incoming * 0.85));
+  }
+  const net = incoming - (battle.shield || 0);
+  const threshold = (run.maxAct || CONFIG.playerMaxAct) / 4;
+  if (!battle.techBulwarkUsed && run.act > 0 && net > 0 && run.act - net <= threshold && battleTechHas("def-core")) {
+    battle.techBulwarkUsed = true;
+    grantBattleTechShield(6, "終焉急救壁壘", "Abyssal Bulwark");
+  }
+  return incoming;
+}
+
+function tryTechLastEmber() {
+  if (run.techLastEmberUsed || battle.techLastEmberActive || !battleTechHas("def-apex-b", 25)) return false;
+  run.techLastEmberUsed = true;
+  run.act = 0;
+  battle.techLastEmberActive = true;
+  battle.lastStandUsed = true;
+  battle.lastStand = true;
+  updateBattleBars();
+  log(battleTechText("餘燼燈火守護：保留最後一回合；若未擊殺，冒險將結束。",
+    "Last Ember Save: one final round. Defeat the enemy now or the run will end."));
+  return true;
+}
+
 function applyAbyssBlockedCells() {
   const count = Math.min(4, abyssBattleAmount(3));
   if (!count || !battle.board) return;
@@ -2093,9 +2137,21 @@ function applyAbyssBlockedCells() {
       if (!battle.board[r][c] && !enemyAt(r, c) && !battle.frozenCells.has(key)) free.push(key);
     }
   }
-  if (!free.length) return;
-  const offset = (battle.round + (run.layer || 0)) % free.length;
-  for (let i = 0; i < count && i < free.length; i++) battle.frozenCells.add(free[(offset + i) % free.length]);
+  const sealCount = Math.min(count, Math.max(0, free.length - 1));
+  if (!sealCount) return;
+  const offset = (battle.round + Math.max(0, run.layer || 0)) % free.length;
+  const sealed = new Set(Array.from({ length: sealCount }, (_, i) => free[(offset + i) % free.length]));
+  if (!battle.techGridReliefUsed && sealed.size && battleTechHas("draw-apex-b", 25)) {
+    const isolated = [...sealed].find(key => {
+      const [r, c] = key.split(",").map(Number);
+      const neighbors = [`${r - 1},${c}`, `${r + 1},${c}`, `${r},${c - 1}`, `${r},${c + 1}`];
+      return neighbors.every(neighbor => !sealed.has(neighbor) && !battle.frozenCells.has(neighbor));
+    });
+    sealed.delete(isolated ?? sealed.values().next().value);
+    battle.techGridReliefUsed = true;
+    log(battleTechText("清格共鳴：免除一格戒律封格。", "Grid Relief: spared one cell from the edict seal."));
+  }
+  for (const key of sealed) battle.frozenCells.add(key);
 }
 
 function abyssNormalDamage(damage) {
@@ -2109,16 +2165,20 @@ function abyssDrawPenalty() {
 }
 
 function abyssReducedReward(value, index) {
-  const penalty = Math.min(50, Math.max(0, abyssBattleAmount(index)));
-  return penalty ? Math.round(value * (100 - penalty) / 100) : value;
+  if (value <= 0) return 0;
+  const penalty = Math.min(100, Math.max(0, abyssBattleAmount(index)));
+  return penalty ? Math.max(1, Math.round(value * (1 - penalty / 100))) : value;
 }
 
 function applyMonsterRoundStart() {
   battle.placedThisRound = 0;
   battle.hourglassUsed = false;
-  if (battle.round === 0 && typeof metaTechHas === "function") {
-    if (metaTechHas("draw-base")) drawCards(1);
-    if (metaTechHas("def-base")) battle.shield = (battle.shield || 0) + 8;
+  if (battle.round === 0) {
+    if (battleTechHas("draw-base")) drawCards(1);
+    if (battleTechHas("def-base")) battle.shield = (battle.shield || 0) + 8;
+    if (battle.nodeType === "boss" && battleTechHas("def-a")) grantBattleTechShield(6, "迎戰姿態", "Boss Stance");
+  } else if (battle.shield > 0 && battleTechHas("def-b")) {
+    grantBattleTechShield(Math.min(3, battle.shield, Math.max(0, 12 - battle.shield)), "晶壁餘盾", "Residual Aegis");
   }
   if (!battle.frozenCells) battle.frozenCells = new Set();
   battle.frozenCells.clear();
@@ -2153,14 +2213,17 @@ function applyMonsterRoundStart() {
       log(`${def.name}：毒侵蝕 ${dmg} 行動值（無視格擋與護盾）`);
       if (run.act <= 0 && wasAct > 0) {
         if (battle.lastStandUsed) {
-          releaseSettlementLock();
-          endRun(false);
-          return true;
+          if (!tryTechLastEmber()) {
+            releaseSettlementLock();
+            endRun(false);
+            return true;
+          }
+        } else {
+          battle.lastStandUsed = true;
+          battle.lastStand = true;
+          updateBattleBars();
+          log("不屈！行動值見底——把握最後一擊，這回合打不死怪物就會失敗");
         }
-        battle.lastStandUsed = true;
-        battle.lastStand = true;
-        updateBattleBars();
-        log("不屈！行動值見底——把握最後一擊，這回合打不死怪物就會失敗");
       }
     } else if (t === "void") {
       const nums = battle.hand.filter(c => c.type === "number");
@@ -2248,7 +2311,7 @@ function battleVictory() {
 }
 
 function openEliteBossReward(savedPool = null, goldEarned = 0) {
-  const starChance = typeof rdiHighStarChance === "function" ? rdiHighStarChance(currentRunRdi()) : 0;
+  const starChance = typeof runHighStarChance === "function" ? runHighStarChance() : 0;
   const pool = savedPool || buildRewardPool().map(tpl =>
     starChance > 0 && rand(100) < starChance ? { ...tpl, level: 3 + rand(3) } : tpl);
   document.getElementById("reward-gold").textContent = goldEarned;

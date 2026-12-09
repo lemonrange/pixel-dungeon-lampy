@@ -26,7 +26,7 @@ const STARTER_LOADOUTS = [
       _ldMech("boost", 2), _ldMech("boost", 2), _ldMech("chain", 2), _ldFunc("block")],
   },
   {
-    id: "03", name: "狙擊賭徒", hp: 85, handBase: 4, gold: 75,
+    id: "03", name: "狙擊賭徒", hp: 85, handBase: 5, gold: 75,
     relic: { id: "scope", name: "精密準星", icon: "scope", desc: "當回合只打 1 張數字牌時，觸發狙擊 ×1.5" },
     deck: [_ldNum(6), _ldNum(7), _ldNum(8),
       _ldFunc("pierce"), _ldFunc("expose"), _ldMech("berserk"), _ldFunc("block"), _ldMech("chain", 3)],
@@ -45,7 +45,7 @@ const STARTER_LOADOUTS = [
       _ldFunc("lifesteal"), _ldFunc("expose"), _ldFunc("block")],
   },
   {
-    id: "06", name: "鍊金複製師", hp: 90, handBase: 6, gold: 55,
+    id: "06", name: "鍊金複製師", hp: 90, handBase: 5, gold: 55,
     relic: { id: "crucible_twin", name: "雙生坩堝", icon: "crucible_twin", desc: "每回合首張打出的數字牌，自動複製一張同點卡到手牌" },
     deck: [_ldNum(2), _ldNum(3), _ldNum(3), _ldNum(4), _ldNum(5),
       _ldMech("chain", 3), _ldMech("chain", 3), _ldMech("clover", 3), _ldFunc("block")],

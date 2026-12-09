@@ -45,6 +45,11 @@ let defeatMotion = null;
 
 function initRunState(options) {
   delete run.runId;
+  run.techLoadout = typeof createMetaTechLoadout === "function" ? createMetaTechLoadout() : { pure: false, ids: [] };
+  delete run.techShopLayer;
+  run.techLastEmberUsed = false;
+  run.pendingShopItem = null;
+  delete run.pendingShopPaidPrice;
   run.arenaBonus = false;
   const renderUI = !options || options.renderUI !== false;
   run.act = CONFIG.playerMaxAct;
@@ -321,6 +326,27 @@ const PASSIVE_GOODS = [
   { key: "shield",  icon: "ui_start_shield", name: "開局護盾 +5",  desc: "每場戰鬥開場獲得 5 點護盾，先吸收怪物攻擊", base: 40 },
 ];
 
+function shopLayerKey() {
+  return `${run.cycle}:${run.layer}`;
+}
+
+function isShopUpgradeService(kind) {
+  return kind === "upgrade" || kind === "star";
+}
+
+function shopServicePrice(kind, base) {
+  let price = abyssShopPrice(base);
+  if (typeof metaTechHas !== "function") return price;
+  if ((kind === "remove" || kind === "star") && metaTechHas("econ-apex-b", 25)) price = Math.ceil(price * 0.8);
+  if ((kind === "remove" && metaTechHas("econ-base")) ||
+      (isShopUpgradeService(kind) && metaTechHas("econ-b") && run.techShopLayer !== shopLayerKey())) price -= 5;
+  return Math.max(1, price);
+}
+
+function shopUpgradePrice(kind) {
+  return shopServicePrice(kind, kind === "star" ? CONFIG.starUpgradePrice : 28);
+}
+
 function abyssShopPrice(base) {
   return typeof metaEdictShopPrice === "function" ? metaEdictShopPrice(base) : base;
 }
@@ -396,20 +422,20 @@ function openShop() {
 
 function rollShopStock() {
   shopStock = [];
-  const starChance = typeof rdiHighStarChance === "function" ? rdiHighStarChance(currentRunRdi()) : 0;
+  const starChance = typeof runHighStarChance === "function" ? runHighStarChance() : 0;
   shuffle(CARD_POOL).slice(0, 3).forEach(tpl => {
     const star = starChance > 0 && rand(100) < starChance ? 3 + rand(3) : 0;
     shopStock.push({ kind: "card", tpl, star, price: abyssShopPrice(randBetween(22, 30)) });
   });
   shopStock.push({ kind: "heal", amount: 15, price: abyssShopPrice(18) });
-  shopStock.push({ kind: "upgrade", price: abyssShopPrice(28) });
-  shopStock.push({ kind: "star", price: abyssShopPrice(CONFIG.starUpgradePrice) });
+  shopStock.push({ kind: "upgrade", price: shopUpgradePrice("upgrade") });
+  shopStock.push({ kind: "star", price: shopUpgradePrice("star") });
   shopStock.push({ kind: "remove", price: shopRemovePrice() });
   shopStock.push({ kind: "merge", price: abyssShopPrice(CONFIG.shopMergePrice) });
 }
 
 function shopRemovePrice() {
-  return abyssShopPrice(CONFIG.shopRemovePrice + (CONFIG.shopRemoveStep || 10) * shopRemoveCount);
+  return shopServicePrice("remove", CONFIG.shopRemovePrice + (CONFIG.shopRemoveStep || 10) * shopRemoveCount);
 }
 
 function refreshShopRemovePrice() {
@@ -557,6 +583,7 @@ function buyShopItem(i, btn) {
     if (!serviceAvailable(item.kind)) return;
     run.gold -= item.price;
     run.pendingShopItem = i;
+    run.pendingShopPaidPrice = item.price;
     updateHud();
     openDeckScreen(SERVICE_MODES[item.kind]);
     return;
@@ -668,12 +695,22 @@ function renderPostPacks() {
       `<div class="pack-desc">${p.desc}</div>` +
       (p.tag ? `<div class="pack-tag">${p.tag}</div>` : "") +
       `<div class="pack-price">${pxPrice(p.price)}</div>`;
-    div.addEventListener("pointerdown", (e) => { e.preventDefault(); buyPostPack(base); });
+    div.addEventListener("pointerdown", (e) => { e.preventDefault(); buyPostPack(base, div); });
+    if (base.kind === "red" || base.kind === "item") {
+      div.setAttribute("role", "button");
+      div.setAttribute("aria-expanded", "false");
+      div.tabIndex = 0;
+      div.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        if (!e.repeat) buyPostPack(base, div);
+      });
+    }
     row.appendChild(div);
   });
 }
 
-function buyPostPack(base) {
+function buyPostPack(base, trigger) {
   const p = { ...base, price: abyssShopPrice(base.price) };
   if (p.kind === "green" && postShopBought.has("green")) {
     const res = document.getElementById("post-shop-result");
@@ -700,7 +737,7 @@ function buyPostPack(base) {
       postShopChoices[p.kind] = shuffle(postShopPool(p.kind)).slice(0, 3);
       savePostShopCheckpoint();
     }
-    showPostPackChoice(p, postShopChoices[p.kind]);
+    showPostPackChoice(p, postShopChoices[p.kind], trigger);
     return;
   }
   run.gold -= p.price;
@@ -726,26 +763,33 @@ function buyPostPack(base) {
   showCardPopup(card, "獲得卡牌", null, "收下");
 }
 
-function showPostPackChoice(pack, picks) {
+function showPostPackChoice(pack, picks, trigger) {
   clearPostPackChoice();
   const row = document.getElementById("post-packs");
   if (!row) return;
   const choiceEl = document.createElement("div");
-  choiceEl.className = "post-pack-choice accordion-drawer collapsed";
+  choiceEl.className = "ui-fold-drawer";
+  choiceEl.id = "post-pack-choice-drawer";
+  choiceEl.__foldTrigger = trigger;
+  setUiFoldOpen(choiceEl, false, trigger);
+  const clip = document.createElement("div");
+  clip.className = "ui-fold-clip";
+  const body = document.createElement("div");
+  body.className = "post-pack-choice";
+  clip.appendChild(body);
+  choiceEl.appendChild(clip);
   postPackChoiceEl = choiceEl;
   const label = document.createElement("div");
   label.className = "choice-label";
   label.textContent = `${pack.name}進貨了：挑 1 張帶走（${pack.price} 金幣，點卡結帳）`;
-  choiceEl.appendChild(label);
+  body.appendChild(label);
   picks.forEach((tpl, idx) => {
     const card = makeCard({ ...tpl });
     const wrap = document.createElement("div");
     wrap.innerHTML = cardHtml(card);
     const el = wrap.firstChild;
-    if (el.classList) el.classList.add("drop-tile");
-    if (el.style && el.style.setProperty) el.style.setProperty("--tile-idx", String(idx));
     el.setAttribute("data-desc", cardDesc(card) + " ／ 點擊結帳購買");
-    el.addEventListener("pointerdown", (e) => {
+    const buy = (e) => {
       e.preventDefault();
       if (run.gold < pack.price) {
         const res = document.getElementById("post-shop-result");
@@ -767,18 +811,31 @@ function showPostPackChoice(pack, picks) {
       renderPostPacks();
       savePostShopCheckpoint();
       showCardPopup(got, "獲得卡牌", null, "收下");
+    };
+    el.setAttribute("role", "button");
+    el.tabIndex = 0;
+    el.addEventListener("pointerdown", buy);
+    el.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      if (!e.repeat) buy(e);
     });
-    choiceEl.appendChild(el);
+    const stamp = document.createElement("div");
+    stamp.className = "ui-fold-stamp";
+    stamp.style.setProperty("--tile-idx", String(idx));
+    stamp.appendChild(el);
+    body.appendChild(stamp);
   });
   row.appendChild(choiceEl);
+  if (trigger) trigger.setAttribute("aria-controls", choiceEl.id);
   const expand = () => {
-    if (!choiceEl.classList) return;
-    choiceEl.classList.remove("collapsed");
-    choiceEl.classList.add("expanded");
+    if (postPackChoiceEl !== choiceEl || choiceEl.isConnected === false) return;
+    setUiFoldOpen(choiceEl, true, trigger);
   };
-  if (typeof requestAnimationFrame === "function" && typeof __test === "undefined") {
+  if (!choiceEl.classList.contains("ui-fold-static") && typeof requestAnimationFrame === "function") {
     requestAnimationFrame(() => {
-      if (choiceEl.offsetWidth !== undefined) void choiceEl.offsetWidth;
+      if (postPackChoiceEl !== choiceEl || choiceEl.isConnected === false) return;
+      void choiceEl.offsetHeight;
       expand();
     });
   } else {
@@ -787,7 +844,14 @@ function showPostPackChoice(pack, picks) {
 }
 
 function clearPostPackChoice() {
-  if (postPackChoiceEl) { postPackChoiceEl.remove(); postPackChoiceEl = null; }
+  if (!postPackChoiceEl) return;
+  const trigger = postPackChoiceEl.__foldTrigger;
+  if (trigger) {
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.removeAttribute("aria-controls");
+  }
+  postPackChoiceEl.remove();
+  postPackChoiceEl = null;
 }
 
 function closePostShop() {
@@ -894,7 +958,7 @@ function applyShrineOffering(power) {
   pending.shield += offer.shield;
   pending.retainedFusions = Math.min(4, pending.retainedFusions + offer.retainedFusions);
   pending.fusionJump = Math.min(10, pending.fusionJump + offer.fusionJump);
-  pending.weaken = Math.min(0.35, pending.weaken + offer.weaken);
+  pending.weaken = Math.min(CONFIG.shrineMaxWeaken, pending.weaken + offer.weaken);
   if (backlash) {
     pending.trialDamage = Math.min(30, pending.trialDamage + offer.trialDamage);
     pending.trialReward += offer.trialReward;
@@ -1240,8 +1304,13 @@ function finishDeckAction(mode) {
       const bought = shopStock[run.pendingShopItem];
       if (bought && mode !== "shop-star" && mode !== "shop-remove") bought.sold = true;
       if (bought && mode === "shop-remove") refreshShopRemovePrice();
+      if (bought && isShopUpgradeService(bought.kind) && typeof metaTechHas === "function" && metaTechHas("econ-b")) {
+        run.techShopLayer = shopLayerKey();
+        for (const item of shopStock) if (isShopUpgradeService(item.kind) && !item.sold) item.price = shopUpgradePrice(item.kind);
+      }
     }
     run.pendingShopItem = null;
+    delete run.pendingShopPaidPrice;
     openShopRefresh();
   } else if (mode === "cycle") {
     nextCycle();
@@ -1670,13 +1739,29 @@ function skipRelicChoice(onDone) {
 /* ============================================================
  * 8. 無盡模式與輪次結算
  * ============================================================ */
+function scaledMonsterHp(nodeType, cycle, k) {
+  const bossHp = bossBaseHpFor(cycle); // 開戰時另外套用現有的 BOSS RDI 倍率。
+  if (nodeType === "boss") return bossHp;
+
+  const minShrineFactor = 1 - CONFIG.shrineMaxWeaken;
+  const roundingGap = 1; // 主版敵棋分配保留總血量，只需避免最終取整後同值。
+  const hpMuls = type => MONSTER_POOLS[type].map(id => MONSTER_TYPES[id].hpMul || 1);
+  const capBelow = (lowerType, upperType, upperHp) => {
+    // 比較未弱化的最厚下級與已最大弱化的最薄上級，並沿用開戰時的弱化取整順序。
+    // 深淵戒律與 RDI 給上級至少相同的增幅，不會縮小這段間距。
+    const minUpperHp = Math.round(upperHp * minShrineFactor) * Math.min(...hpMuls(upperType));
+    return Math.floor((minUpperHp - roundingGap) / Math.max(...hpMuls(lowerType)));
+  };
+  const eliteHp = Math.min(Math.round(MONSTER_CONFIGS.elite.hp * Math.pow(1.52, k)), capBelow("elite", "boss", bossHp));
+  if (nodeType === "elite") return eliteHp;
+  return Math.min(Math.round(MONSTER_CONFIGS.normal.hp * Math.pow(1.45, k)), capBelow("normal", "elite", eliteHp));
+}
+
 function scaledMonsterConfig(nodeType, cycle) {
   const base = MONSTER_CONFIGS[nodeType];
   const k = Math.max(0, (cycle || 1) - 1);
-  const hpFactor = nodeType === "boss" ? 1.6 : (nodeType === "elite" ? 1.52 : 1.45);
-  const power = Math.pow(hpFactor, k);
   return {
-    hp: Math.round(base.hp * power),
+    hp: scaledMonsterHp(nodeType, cycle, k),
     powerMul: Math.max(0.5, (1 + 0.55 * k) * randFloat(0.8, 1.2)),
     cardsMin: base.cardsMin,
     cardsMax: base.cardsMax + Math.floor(k / CONFIG.endlessCardGrowth),
@@ -1793,7 +1878,7 @@ function showCycleClear() {
     : `${pxInlineIcon("ui_trophy")} 第 ${run.cycle} 輪完成！`;
   document.getElementById("cycle-detail").textContent =
     `行動值 ${run.act} ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張` +
-    ` ／ 下一輪怪物血量：小怪 ×1.5~3／Boss ×1.6（溫和指數）、攻擊力 +0.8 倍／輪、骰子 +${CONFIG.endlessDiceGrowth}` +
+    ` ／ 下一輪血量：普怪／菁英固定成長，首領依輪次與 RDI；攻擊力 +0.55 倍／輪、骰子 +${CONFIG.endlessDiceGrowth}` +
     (run.cycle >= 2 ? ` ／ 第 ${run.cycle + 1} 輪起怪物帶雙特性` : "");
   if (typeof renderLampRunReport === "function") renderLampRunReport("cycle", true);
   showScreen("cycle");

@@ -895,18 +895,16 @@ function paintMultZone() {
   const btn = document.getElementById("mult-zone-toggle");
   if (btn) btn.textContent = T(on ? "乘區：開" : "乘區：關");
   const chips = document.getElementById("mult-zone-chips");
-  if (!chips || !chips.classList) return;
-  if (!on) {
-    chips.classList.remove("expanded");
-    chips.classList.add("collapsed");
-    return;
+  const list = document.getElementById("mult-zone-chip-list");
+  if (!chips || !list) return;
+  if (on) {
+    const zones = activeMultZones();
+    const markup = zones.length
+      ? zones.map(z => `<span class="mult-chip is-on">${T(z.label)} <b>${z.val}</b></span>`).join("")
+      : `<span class="mult-chip">${T("無乘區")}</span>`;
+    if (list.innerHTML !== markup) list.innerHTML = markup;
   }
-  chips.classList.remove("hidden", "collapsed");
-  chips.classList.add("expanded");
-  const zones = activeMultZones();
-  chips.innerHTML = zones.length
-    ? zones.map((z, idx) => `<span class="mult-chip is-on drop-tile" style="--tile-idx:${idx}">${T(z.label)} <b>${z.val}</b></span>`).join("")
-    : `<span class="mult-chip drop-tile" style="--tile-idx:0">${T("無乘區")}</span>`;
+  setUiFoldOpen(chips, on, btn);
 }
 
 function paintPreBattleZones() {
@@ -1494,6 +1492,7 @@ function _renderHandCards() {
 }
 
 function renderBattle(opts) {
+  refreshOpeningMulligan();
   const o = opts || {};
   hideFieldFusePreview();
   if (!battle.animating && battle.phase !== "SETTLING" && isBoardDown()) setBoardLift(true);

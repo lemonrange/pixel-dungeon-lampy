@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="PIXEL DUNGEON 8 種怪物的 T0 到 T3 威脅排行：橫向長條圖、實戰機制、拆招建議與地城吐槽。">
+  <title>地城怪物強度榜｜冒險者公會工傷報告</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --base: #11131b;
+      --panel: #191c27;
+      --raised: #202431;
+      --line: #3a3f53;
+      --soft-line: #2c3040;
+      --ink: #f7eedc;
+      --muted: #bbc0ce;
+      --gold: #ffd388;
+      --violet: #c4afff;
+      --rose: #ff9387;
+      --px: ui-monospace, Consolas, monospace;
+      --name-col: clamp(11rem, 23vw, 15rem);
+      --score-col: 3.75rem;
+      --gutter: clamp(.55rem, 1.6vw, 1.25rem);
+      --inset: clamp(.7rem, 2vw, 1.4rem);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 75% 0, #29243a, transparent 44rem), var(--base);
+      color: var(--ink);
+      font: 1rem/1.62 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+    a { color: var(--gold); text-underline-offset: .2em; }
+    a:hover { color: var(--ink); }
+    a:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+    .skip {
+      position: absolute;
+      z-index: 3;
+      inset-block-start: .5rem;
+      inset-inline-start: .5rem;
+      padding: .5rem .85rem;
+      background: var(--base);
+      transform: translateY(-150%);
+    }
+    .skip:focus { transform: none; }
+    .shell { width: min(72rem, calc(100% - 2rem)); margin-inline: auto; }
+    .strap, .eyebrow, .axis, .score, .tier-badge, .tier-links, .report-number, .report-range {
+      font-family: var(--px);
+      font-variant-numeric: tabular-nums;
+    }
+    .strap {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: .25rem 1rem;
+      padding: 1rem 0 .65rem;
+      color: var(--muted);
+      font-size: .78rem;
+      letter-spacing: .08em;
+    }
+    .strap strong { color: var(--gold); }
+    .hero {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(13.75rem, 17.5rem);
+      align-items: center;
+      gap: clamp(1.1rem, 4vw, 3.5rem);
+      padding: clamp(1.25rem, 4vw, 3rem);
+      border: 1px solid #59516e;
+      box-shadow: 0 .35rem 0 #0b0d13;
+      background:
+        linear-gradient(110deg, #191b29 33%, #222235ad 100%),
+        repeating-linear-gradient(90deg, transparent 0 19px, #77648f77 19px 20px),
+        repeating-linear-gradient(0deg, transparent 0 19px, #77648f77 19px 20px),
+        #28243b;
+    }
+    .hero::before, .hero::after {
+      content: "";
+      position: absolute;
+      inline-size: .55rem;
+      block-size: .55rem;
+      pointer-events: none;
+    }
+    .hero::before { inset: -1px auto auto -1px; background: var(--rose); }
+    .hero::after { inset: auto -1px -1px auto; background: var(--violet); }
+    .eyebrow { margin: 0; color: var(--gold); font-size: .77rem; font-weight: 700; letter-spacing: .12em; }
+    .hero h1 { margin: .35rem 0 .8rem; font-size: clamp(2.2rem, 5.5vw, 4.5rem); line-height: 1.08; letter-spacing: .035em; }
+    .violet { color: var(--violet); }
+    .hero-subtitle { display: block; margin-top: .65rem; color: var(--gold); font-size: clamp(1.1rem, 2.7vw, 1.78rem); }
+    .hero-copy { max-inline-size: 40rem; margin: 0; color: var(--muted); }
+    .report { padding: .8rem .9rem .9rem; border: 1px solid #555368; background: #141722; box-shadow: .25rem .25rem 0 #0d0f17; }
+    .report-main { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin: .5rem 0; }
+    .report-number { font-size: clamp(2.6rem, 6vw, 4.1rem); line-height: 1; }
+    .report-number small { color: var(--muted); font-size: .36em; white-space: nowrap; }
+    .stamp { flex: 0 0 2.8rem; width: 2.8rem; height: 2.8rem; color: var(--violet); }
+    .report-range { display: inline-block; padding: .22rem .5rem; border: 1px solid #8d7fb1; color: var(--violet); font-size: .84rem; font-weight: 700; }
+    .report-note { margin: .55rem 0 0; color: var(--muted); font-size: .82rem; }
+    main { padding-top: clamp(1.75rem, 5vw, 3.1rem); }
+    .intro h2, .field-guide h2 { margin: .2rem 0 .4rem; font-size: clamp(1.5rem, 3vw, 2.3rem); line-height: 1.22; }
+    .intro > p:not(.eyebrow) { margin: 0; color: var(--muted); }
+    .tier-links, .legend { display: flex; flex-wrap: wrap; gap: .4rem; margin: .85rem 0; padding: 0; list-style: none; }
+    .tier-links { font-weight: 700; }
+    .tier-links a { display: block; padding: .34rem .62rem; border: 1px solid var(--line); background: var(--raised); color: var(--ink); text-decoration: none; }
+    .tier-links a:hover { border-color: var(--gold); color: var(--gold); }
+    .tier-links small { color: var(--muted); }
+    .rubric { margin-bottom: 1rem; padding: .6rem var(--inset); border: 1px solid var(--line); background: var(--panel); }
+    .rubric summary { cursor: pointer; color: var(--gold); font-weight: 700; }
+    .rubric p { margin: .6rem 0 .3rem; color: var(--muted); }
+    .rubric dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem 1rem; margin: .65rem 0; }
+    .rubric dl > div { padding: .4rem .65rem; border-left: 2px solid var(--line); }
+    .rubric dt { font-weight: 700; }
+    .rubric dd { margin: 0; color: var(--muted); font-size: .88rem; }
+    .legend { align-items: center; gap: .3rem .85rem; margin-bottom: .5rem; color: var(--muted); font-size: .82rem; }
+    .legend li { display: inline-flex; gap: .35rem; align-items: center; }
+    .swatch { display: inline-block; inline-size: .65rem; block-size: .65rem; background: var(--accent); }
+    .common { --accent: #88dfc1; --fill-start: #368c86; }
+    .mixed { --accent: #ffc27f; --fill-start: #bc5d50; }
+    .boss { --accent: #c4afff; --fill-start: #866bd2; }
+    .chart { border: 1px solid var(--line); background: var(--panel); }
+    .axis, .entry {
+      display: grid;
+      grid-template-columns: var(--name-col) minmax(0, 1fr) var(--score-col);
+      column-gap: var(--gutter);
+      padding-inline: var(--inset);
+    }
+    .axis {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      align-items: center;
+      padding-block: .55rem;
+      border-bottom: 1px solid var(--line);
+      background: #151821;
+      color: var(--muted);
+      font-size: .75rem;
+    }
+    .axis-unit, .score { text-align: end; }
+    .ticks { position: relative; min-height: 1.5em; }
+    .ticks span { position: absolute; transform: translateX(-50%); }
+    .ticks span:nth-child(1) { left: 0; transform: none; }
+    .ticks span:nth-child(2) { left: 25%; }
+    .ticks span:nth-child(3) { left: 50%; }
+    .ticks span:nth-child(4) { left: 75%; }
+    .ticks span:nth-child(5) { right: 0; transform: none; }
+    .tier, .entry { scroll-margin-top: 3rem; }
+    .tier + .tier { border-top: 1px solid var(--line); }
+    .tier-heading {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .22rem .7rem;
+      margin: 0;
+      padding: .55rem var(--inset);
+      border-bottom: 1px solid var(--line);
+      background: #252839;
+      color: var(--gold);
+      font-size: clamp(.95rem, 2vw, 1.15rem);
+      line-height: 1.35;
+    }
+    .tier:target .tier-heading { background: #343047; }
+    .tier-badge { min-inline-size: 3.7em; padding: .19em .36em; border: 1px solid #a77c4a; background: #1e1b22; text-align: center; }
+    .tier-meta { color: var(--muted); font-size: .79rem; font-weight: 500; white-space: nowrap; }
+    .entry-list { margin: 0; padding: 0; list-style: none; }
+    .entry { align-items: center; row-gap: .3rem; padding-block: .9rem; }
+    .entry + .entry { border-top: 1px solid var(--soft-line); }
+    .entry:nth-child(even) { background: #1c1f2b; }
+    .entry:target { background: #26283c; }
+    .entry-head { grid-column: 1; grid-row: 1 / 3; align-self: start; }
+    .entry-name { display: block; font-size: 1.07rem; font-weight: 800; line-height: 1.4; }
+    .tags { display: flex; flex-wrap: wrap; gap: .22rem .34rem; margin-top: .32rem; }
+    .tag { padding: .02rem .32rem; border: 1px solid var(--line); color: var(--muted); font-size: .73rem; white-space: nowrap; }
+    .tag.pool { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+    .split { display: block; margin-top: .24rem; color: var(--muted); font-size: .73rem; }
+    .track {
+      grid-column: 2;
+      grid-row: 1;
+      overflow: hidden;
+      height: .83rem;
+      border: 1px solid #42475b;
+      background:
+        repeating-linear-gradient(90deg, transparent 0, transparent calc(25% - 1px), #41475a calc(25% - 1px), #41475a 25%),
+        #11141c;
+    }
+    .track > span { display: block; width: var(--score); height: 100%; background: linear-gradient(90deg, var(--fill-start), var(--accent)); box-shadow: inset 0 2px #ffffff33, inset 0 -2px #0004; }
+    .score { grid-column: 3; grid-row: 1; font-size: 1rem; font-weight: 800; line-height: 1.25; white-space: nowrap; }
+    .score small { margin-inline-start: .22em; color: var(--muted); font-size: .7rem; font-weight: 500; }
+    .review { grid-column: 2 / -1; grid-row: 2; margin: 0; color: var(--muted); font-size: .92rem; }
+    .review strong { color: var(--ink); }
+    .counter, .quip { display: block; margin-top: .22rem; }
+    .counter b { color: #d9cbfa; }
+    .quip { color: #e0bc87; }
+    .field-guide { margin-top: 1.8rem; }
+    .notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+    .note { padding: .8rem var(--inset) .9rem; border: 1px solid var(--line); background: var(--panel); }
+    .note h3 { margin: 0 0 .35rem; color: var(--gold); font-size: 1rem; }
+    .note p { margin: 0; color: var(--muted); font-size: .9rem; }
+    .note p + p { margin-top: .45rem; }
+    .footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .45rem 1rem; margin: 1.35rem auto 0; padding: .8rem 0 1.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; }
+    .footer p { margin: 0; }
+    .footer a { display: inline-block; }
+    @media (max-width: 42rem) {
+      .hero, .notes { grid-template-columns: 1fr; }
+      .report { max-inline-size: 22rem; }
+      .axis, .entry { grid-template-columns: minmax(0, 1fr) var(--score-col); }
+      .axis-key { display: none; }
+      .entry { row-gap: .45rem; }
+      .entry-head { grid-column: 1 / -1; grid-row: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: .24rem .58rem; }
+      .tags, .split { margin-top: 0; }
+      .track { grid-column: 1; grid-row: 2; }
+      .score { grid-column: 2; grid-row: 2; }
+      .review { grid-column: 1 / -1; grid-row: 3; }
+    }
+    @media (max-width: 29rem) {
+      .rubric dl { grid-template-columns: 1fr; gap: .25rem; }
+      .tier-heading { grid-template-columns: auto minmax(0, 1fr); }
+      .tier-meta { grid-column: 2; }
+      .split { flex-basis: 100%; }
+    }
+    @media print {
+      .axis { position: static; }
+      .tier-heading { break-after: avoid; }
+      .entry, .note { break-inside: avoid; }
+      .track { print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#ranking">跳到怪物排行榜</a>
+  <header class="shell">
+    <div class="strap"><span><strong>PIXEL DUNGEON</strong> ／ 攻略特刊 02</span><span>5×5 棋盤・標準通關</span></div>
+    <div class="hero">
+      <div>
+        <p class="eyebrow">怪物強度合榜 ／ 依現行網頁版</p>
+        <h1>地城<span class="violet">怪物</span>榜<span class="hero-subtitle">冒險者公會工傷報告</span></h1>
+        <p class="hero-copy">上回怪物工會投訴紅綠卡，這回輪到冒險者填工傷表。把八種怪物拉到相同的對局條件，看誰最會浪費你的骰子、棋位和行動值。</p>
+      </div>
+      <div class="report">
+        <p class="eyebrow">事故分類 ／ 全員到齊</p>
+        <div class="report-main">
+          <strong class="report-number">08<small> 種怪物</small></strong>
+          <svg class="stamp" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
+            <path d="M4 1h8v2h2v2h1v6h-3v4h-2v-2H9v2H7v-2H6v2H4v-4H1V5h1V3h2z"/>
+            <path fill="#141722" d="M3 6h4v3H3zm6 0h4v3H9zm-2 4h2v2H7z"/>
+          </svg>
+        </div>
+        <span class="report-range">T0 → T3</span>
+        <p class="report-note">普怪、精英、首領同榜；只比較物種本身，不把首領血條拿來作弊。</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell" id="ranking">
+    <section aria-labelledby="chart-title">
+      <div class="intro">
+        <p class="eyebrow">T0 → T3 ／ 橫向長條圖</p>
+        <h2 id="chart-title">八種怪物，誰最難纏？</h2>
+        <p>全圖共用 <strong>0–100 分</strong>。同樣的節點基礎、輪次與棋盤條件下，橫條越長，怪物越難應付。這是攻略評分，不是傷害、勝率或官方數值。</p>
+        <p><strong>8 種怪物、9 條比較。</strong><a href="#warden-fixed">時鐘守衛（修復後）</a>只是假設三張上限生效，並非遊戲已更新。</p>
+      </div>
+      <nav aria-label="跳到指定 Tier">
+        <ul class="tier-links" role="list">
+          <li><a href="#t0">T0 <small>1</small></a></li>
+          <li><a href="#t05">T0.5 <small>2</small></a></li>
+          <li><a href="#t1">T1 <small>1</small></a></li>
+          <li><a href="#t15">T1.5 <small>1</small></a></li>
+          <li><a href="#t2">T2 <small>1</small></a></li>
+          <li><a href="#t25">T2.5 <small>1</small></a></li>
+          <li><a href="#t3">T3 <small>2</small></a></li>
+        </ul>
+      </nav>
+      <details class="rubric">
+        <summary>評分辦法：工傷是怎麼算的？</summary>
+        <p>以標準通關的 5×5 對局作參考，固定基礎血量、攻擊與敵棋佈局，只換物種血量倍率和主特性。榜內不把深淵戒律、第 3 輪起的附加特性或某張牌必定在手算進去。AP 是行動值。</p>
+        <dl>
+          <div><dt>壓制幅度 · 每級 5 分</dt><dd>有多吃輸出、佈陣空間或行動值。</dd></div>
+          <div><dt>生效覆蓋 · 每級 3 分</dt><dd>容易在多少回合或多少張牌上造成實際影響。</dd></div>
+          <div><dt>拆招難度 · 每級 3 分</dt><dd>越難靠普通站位、護盾或換出牌方式化解，分數越高。</dd></div>
+        </dl>
+        <p>從共同基準 <strong>40 分</strong>起算，三項各評 0–5 級，再加體質修正。HP 倍率 ×0.90／×0.95／×1.00／×1.05／×1.10，依序修正 −5／−2／0／+2／+5 分。例：石像鬼是 40 + 5×5 + 5×3 + 3×3 + 5 = <strong>94</strong>。</p>
+        <p>各怪物旁的 HP 是<strong>物種倍率</strong>，不是固定血量。牌面敘述與現行結算不同時，以結算與落子邏輯為準。</p>
+      </details>
+      <ul class="legend" role="list" aria-label="長條顏色：主體物種的出場池">
+        <li>條色＝物種出場池：</li>
+        <li class="common"><span class="swatch" aria-hidden="true"></span>僅普怪</li>
+        <li class="mixed"><span class="swatch" aria-hidden="true"></span>跨兩種節點</li>
+        <li class="boss"><span class="swatch" aria-hidden="true"></span>僅首領</li>
+      </ul>
+
+      <div class="chart">
+        <div class="axis" aria-hidden="true">
+          <span class="axis-key">怪物 ／ 出場池</span>
+          <div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+          <span class="axis-unit">威脅分</span>
+        </div>
+
+        <section class="tier" id="t0" aria-labelledby="heading-t0">
+          <h3 class="tier-heading" id="heading-t0"><span class="tier-badge">T0</span><span>骰子按顆收稅</span><span class="tier-meta">90–100 分 · 1 種</span></h3>
+          <ul class="entry-list" role="list">
+            <li class="entry mixed" id="gargoyle">
+              <div class="entry-head"><strong class="entry-name">石像鬼</strong><div class="tags"><span class="tag pool">普怪／精英</span><span class="tag">HP ×1.10</span></div><small class="split">壓制 5・覆蓋 5・拆招 3</small></div>
+              <div class="track" aria-hidden="true" style="--score:94%"><span></span></div><span class="score">94<small>分</small></span>
+              <p class="review"><strong>每顆出傷的骰各扣 3 點，至少留 1 點。</strong> 只算這項減傷，六顆各 4 點只打 6 傷；一顆 24 點卻能打 21 傷。它自己還是八種怪物裡血量倍率最高的。<span class="counter"><b>怎麼打：</b>把倍率灌給高點骰；白卡「狙擊」能跳過這項逐骰減傷，直接追加傷害也不吃這筆扣款。</span><span class="quip">「你打六顆骰？太好了，發票開六張。」</span></p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="tier" id="t05" aria-labelledby="heading-t05">
+          <h3 class="tier-heading" id="heading-t05"><span class="tier-badge">T0.5</span><span>出牌限額，茶位另計</span><span class="tier-meta">83–89 分 · 2 條</span></h3>
+          <ul class="entry-list" role="list">
+            <li class="entry mixed" id="warden-fixed">
+              <div class="entry-head"><strong class="entry-name">時鐘守衛（修復後）</strong><div class="tags"><span class="tag pool">精英／首領</span><span class="tag">HP ×0.90</span><span class="tag">假設情境</span></div><small class="split">壓制 5・覆蓋 5・拆招 4</small></div>
+              <div class="track" aria-hidden="true" style="--score:87%"><span></span></div><span class="score">87<small>分</small></span>
+              <p class="review"><strong>假設每回合最多放 3 張牌，第 4 張不能落地；血量倍率與出場池不變。</strong> 骰子、機制卡和物品共用三個名額，靠鋪滿棋盤或多張卡串起來的牌組最吃虧。<span class="counter"><b>怎麼打：</b>先用一顆高點骰配一張倍率卡，第三張再決定要補傷害還是保命。<a href="#warden">對照現行版</a>。</span><span class="quip">「執法部門今天上班了。第四張牌？請下回合再來。」</span></p>
+            </li>
+            <li class="entry mixed" id="poison">
+              <div class="entry-head"><strong class="entry-name">劇毒史萊姆</strong><div class="tags"><span class="tag pool">精英／首領</span><span class="tag">HP ×0.90</span></div><small class="split">壓制 4・覆蓋 5・拆招 5</small></div>
+              <div class="track" aria-hidden="true" style="--score:85%"><span></span></div><span class="score">85<small>分</small></span>
+              <p class="review"><strong>每回合開局直接扣 3 AP，護盾和格擋都擋不住。</strong> 第一回合也會扣，能秒殺只是少付後幾期。自己的血量倍率不高，真正危險的是把低 AP 的對局拖長。<span class="counter"><b>怎麼打：</b>進場前留一點 AP 餘裕，能收尾就別拖；要扛毒，回 AP 比加盾直接。</span><span class="quip">「還沒點菜，它先收了 3 點茶位費。」</span></p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="tier" id="t1" aria-labelledby="heading-t1">
+          <h3 class="tier-heading" id="heading-t1"><span class="tier-badge">T1</span><span>手牌縮水部</span><span class="tier-meta">76–82 分 · 1 種</span></h3>
+          <ul class="entry-list" role="list">
+            <li class="entry boss" id="void">
+              <div class="entry-head"><strong class="entry-name">虛空凝視</strong><div class="tags"><span class="tag pool">首領</span><span class="tag">HP ×1.05</span></div><small class="split">壓制 3・覆蓋 5・拆招 3</small></div>
+              <div class="track" aria-hidden="true" style="--score:81%"><span></span></div><span class="score">81<small>分</small></span>
+              <p class="review"><strong>回合開局隨機把手上一張數字卡的當前點數折半，向上取整、最低 1 點。</strong> 13 點變 7 點，1 點還是 1；打擊有多大，要看它抽中主力還是路人。<span class="counter"><b>怎麼打：</b>準備兩顆能當主力的骰；先看誰縮水，再決定把倍乘給誰。</span><span class="quip">「只砍一位員工的薪水，偏偏可能是今天唯一會修機器的那位。」</span></p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="tier" id="t15" aria-labelledby="heading-t15">
+          <h3 class="tier-heading" id="heading-t15"><span class="tier-badge">T1.5</span><span>工程暫停施工</span><span class="tier-meta">68–75 分 · 1 種</span></h3>
+          <ul class="entry-list" role="list">
+            <li class="entry common" id="frost">
+              <div class="entry-head"><strong class="entry-name">冰霜法師</strong><div class="tags"><span class="tag pool">普怪</span><span class="tag">HP ×0.95</span></div><small class="split">壓制 3・覆蓋 4・拆招 2</small></div>
+              <div class="track" aria-hidden="true" style="--score:71%"><span></span></div><span class="score">71<small>分</small></span>
+              <p class="review"><strong>回合開局隨機凍住一格，該格這回合不能放牌。</strong> 單格牌換個座位就好；2×2 機制卡只要有一角壓在凍格，整張都放不下。<span class="counter"><b>怎麼打：</b>先在棋盤找完整的大卡空位，再擺周邊骰；留不出來，就改走單格牌的佈陣。</span><span class="quip">「施工許可只少一格，巨像收到的卻是整棟停工通知。」</span></p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="tier" id="t2" aria-labelledby="heading-t2">
+          <h3 class="tier-heading" id="heading-t2"><span class="tier-badge">T2</span><span>垃圾郵件型工傷</span><span class="tier-meta">58–67 分 · 1 種</span></h3>
+          <ul class="entry-list" role="list">
+            <li class="entry common" id="curse">
+              <div class="entry-head"><strong class="entry-name">詛咒巫師</strong><div class="tags"><span class="tag pool">普怪</span><span class="tag">HP ×0.95</span></div><small class="split">壓制 2・覆蓋 3・拆招 2</small></div>
+              <div class="track" aria-hidden="true" style="--score:63%"><span></span></div><span class="score">63<small>分</small></span>
+              <p class="review"><strong>在回合開局額外塞一張無傷害的詛咒牌；手牌、抽牌堆、棄牌堆合計達三張就不再塞。</strong> 開局那張是額外加進手牌，不是直接抽走你的正常牌；拖到牌堆循環時才更容易又摸到它。<span class="counter"><b>怎麼打：</b>不用為了清手牌硬把詛咒塞上棋盤。若剛好缺最後一格，也能拿它湊滿員戰鼓。</span><span class="quip">「買一場戰鬥送垃圾郵件，還幫你開了自動續訂。」</span></p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="tier" id="t25" aria-labelledby="heading-t25">
+          <h3 class="tier-heading" id="heading-t25"><span class="tier-badge">T2.5</span><span>拆單式反擊</span><span class="tier-meta">48–57 分 · 1 種</span></h3>
+          <ul class="entry-list" role="list">
+            <li class="entry mixed" id="swarm">
+              <div class="entry-head"><strong class="entry-name">蜂群</strong><div class="tags"><span class="tag pool">精英／首領</span><span class="tag">HP ×0.90</span></div><small class="split">壓制 2・覆蓋 2・拆招 2</small></div>
+              <div class="track" aria-hidden="true" style="--score:57%"><span></span></div><span class="score">57<small>分</small></span>
+              <p class="review"><strong>現行結算把每顆敵棋的反擊分成兩段，不是牌面寫的三段。</strong> 每段向上取整：例如 5 攻拆成 3＋3。格擋觸發後，那顆棋的後續段也會跳過，但其他敵棋照常出手。<span class="counter"><b>怎麼打：</b>格擋不是全場保險；先拆掉高攻敵棋，再用護盾吃剩下的段數。</span><span class="quip">「一張帳單拆成兩張；進位誤差算你頭上。」</span></p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="tier" id="t3" aria-labelledby="heading-t3">
+          <h3 class="tier-heading" id="heading-t3"><span class="tier-badge">T3</span><span>照常營業，附加條款另計</span><span class="tier-meta">0–47 分 · 2 種</span></h3>
+          <ul class="entry-list" role="list">
+            <li class="entry common" id="slime">
+              <div class="entry-head"><strong class="entry-name">史萊姆</strong><div class="tags"><span class="tag pool">普怪</span><span class="tag">HP ×1.00</span></div><small class="split">壓制 0・覆蓋 0・拆招 0</small></div>
+              <div class="track" aria-hidden="true" style="--score:40%"><span></span></div><span class="score">40<small>分</small></span>
+              <p class="review"><strong>沒有固有特性；敵棋照常佔格、反擊。</strong> 它是這張榜的基準。第 3 輪起仍會抽到一項附加特性，別光看名字就放心。<span class="counter"><b>怎麼打：</b>先用容易擺出的牌清敵棋，能少挨一下就少挨一下。不必為了普通果凍硬湊大連鎖。</span><span class="quip">「我是沒帶技能，但我有簽到，謝謝。」</span></p>
+            </li>
+            <li class="entry mixed" id="warden">
+              <div class="entry-head"><strong class="entry-name">時鐘守衛（現行版）</strong><div class="tags"><span class="tag pool">精英／首領</span><span class="tag">HP ×0.90</span></div><small class="split">壓制 0・覆蓋 0・拆招 0</small></div>
+              <div class="track" aria-hidden="true" style="--score:35%"><span></span></div><span class="score">35<small>分</small></span>
+              <p class="review"><strong>牌面寫「每回合最多放 3 張」，但現行網頁版的落子判定沒有檢查這個上限。</strong> 因此不為未生效的限牌加分。不代表它當首領時血少，只代表同樣基礎條件下，先天特性沒有額外壓力。<span class="counter"><b>怎麼打：</b>按棋盤空間正常出牌，不用自己停在第三張。進到後期，記得另看它抽到的附加特性。</span><span class="quip">「禁令已貼在牆上，執法部門還沒上班。」</span></p>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </section>
+
+    <section class="field-guide" aria-labelledby="field-title">
+      <p class="eyebrow">看榜還要看門牌</p>
+      <h2 id="field-title">進場後，還有兩件事能改變難度</h2>
+      <div class="notes">
+        <article class="note">
+          <h3>首領不是把普怪名字換成金色</h3>
+          <p>總血量先看節點與輪次，再套物種倍率；首領固定有 5 顆敵棋，血量分在牠們身上。以第一輪、未套戒律或聖泉弱化為例，時鐘守衛若是首領，全隊仍有 150 × 0.90 ＝ <strong>135 HP</strong>。T3 不等於可以閉眼打。</p>
+        </article>
+        <article class="note">
+          <h3>第 3 輪起，怪物開始兼職</h3>
+          <p>本體會再抽一項不同的附加特性，主體的 HP 倍率不會乘上第二個物種的倍率。遇到<strong>石像鬼 × 劇毒史萊姆</strong>，一邊被逐骰減傷拖長戰鬥，另一邊每回合繳毒費；別把兩隻的榜單分數直接相加。</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell footer">
+    <p>程式依據：<a href="js/config.js">怪物與出場池</a> · <a href="js/battle.js">開戰與落子</a> · <a href="js/battle-flow.js">回合與反擊</a> · <a href="js/enemy-board.js">敵棋與首領基礎</a> · <a href="js/screens.js">輪次與節點血量</a></p>
+    <p><a href="red-green-tier-list.html">紅綠卡強度榜</a> · <a href="#top">↑ 回頁首</a></p>
+  </footer>
+</body>
+</html>

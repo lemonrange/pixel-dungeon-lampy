@@ -15,6 +15,7 @@ const ACTIVE_RUN_FIELDS = [
   "act", "maxAct", "slain", "gold", "deck", "map", "layer", "nodeIndex", "reachable", "path", "cycle",
   "passives", "relics", "shrineNextBattle", "loadoutId", "handBase", "playLimit", "compassUsed", "pendingForge",
   "arenaBonus", "restVisits", "isEndless", "standardCleared", "awardedShards", "metaDepth", "metaEdicts",
+  "techLoadout", "techShopLayer", "techLastEmberUsed",
   "lampCampfireClaims", "lampNextBattleShield", "lampStats", "lampTradeUsedLayers",
 ];
 const ACTIVE_BATTLE_FIELDS = [
@@ -25,6 +26,7 @@ const ACTIVE_BATTLE_FIELDS = [
   "fieldMergeUsed", "fusionMult", "shrineRetainedFusions", "shrineFusionJump", "shrineFusionJumpUsed",
   "shrineTrialReward", "twinSpawnsThisRound", "kaleidoSpawnsThisRound", "relicAdrenalineUsed", "chaosDrawPending",
   "crucibleUsed", "hourglassUsed",
+  "techMulligansUsed", "techOpeningClosed", "techFusionUsed", "techGridReliefUsed", "techBulwarkUsed", "techLastEmberActive",
 ];
 const ACTIVE_STAGES = ["map", "battle", "postShop", "relic", "reward", "forge", "cycle", "victory"];
 const ACTIVE_BATTLE_STAGES = ["battle", "postShop", "relic"];
@@ -73,6 +75,13 @@ function validSavedMap(map) {
 
 function validSavedRunState(data) {
   if (!persistenceRecord(data) || !validSavedMap(data.map)) return false;
+  const tech = data.techLoadout;
+  if (tech !== undefined && (!persistenceRecord(tech) || typeof tech.pure !== "boolean" ||
+      !Array.isArray(tech.ids) || tech.ids.length > META_TECH_NODES.length || (tech.pure && tech.ids.length) ||
+      !tech.ids.every(id => META_TECH_NODES.some(node => node.id === id)))) return false;
+  if (data.techShopLayer !== undefined && (typeof data.techShopLayer !== "string" ||
+      !/^\d+:\d+$/.test(data.techShopLayer))) return false;
+  if (data.techLastEmberUsed !== undefined && typeof data.techLastEmberUsed !== "boolean") return false;
   const point = (layer, index) => validSaveInt(layer) && validSaveInt(index) && Boolean(data.map[layer]?.[index]);
   const points = list => Array.isArray(list) && list.every(at => persistenceRecord(at) && point(at.layer, at.index));
   return ((data.layer === -1 && data.nodeIndex === -1) || point(data.layer, data.nodeIndex)) &&
@@ -93,6 +102,11 @@ function validSavedBattleState(data) {
       !validSaveIdIn(data.monsterType, MONSTER_TYPES) || !validSaveInt(data.round) ||
       ![data.monsterHp, data.monsterMaxHp, data.monsterDmg].every(n => validSaveNumber(n)) ||
       !persistenceRecord(data.monsterConfig)) return false;
+  const strength = data.monsterConfig.abyssStrength;
+  if (strength !== undefined && ![0, 0.4, 0.7, 1].includes(strength)) return false;
+  if (data.techMulligansUsed !== undefined && (!validSaveInt(data.techMulligansUsed) || data.techMulligansUsed > 2)) return false;
+  if (["techOpeningClosed", "techFusionUsed", "techGridReliefUsed", "techBulwarkUsed", "techLastEmberActive"]
+    .some(key => data[key] !== undefined && typeof data[key] !== "boolean")) return false;
   if (![data.hand, data.drawPile, data.discardPile].every(pile =>
     Array.isArray(pile) && pile.every(card => validSavedCard(card)))) return false;
   const seen = new Map();
@@ -255,6 +269,7 @@ function restoreSavedBattle(snapshot, inCombat) {
   if (data) {
     for (const key of ACTIVE_BATTLE_FIELDS) if (!Object.hasOwn(data, key)) delete battle[key];
     Object.assign(battle, pickSaveFields(data, ACTIVE_BATTLE_FIELDS));
+    battle.techOpeningClosed ??= true; // 舊戰鬥快照無法確認是否已經使用過物品或落牌。
     const byUid = new Map();
     battle.board = data.board.map(row => row.map(card => {
       if (!card) return null;
@@ -305,8 +320,9 @@ function continueAdventure() {
     const pendingConfirm = document.getElementById("confirm-bar");
     if (pendingConfirm) discardDeckDrawerPopup(pendingConfirm);
     materializeGameUI();
-    for (const key of [...ACTIVE_RUN_FIELDS, "deckScreenMode", "pendingShopItem", "lampTradePending", "restUsed", "restActionsLeft"]) delete run[key];
+    for (const key of [...ACTIVE_RUN_FIELDS, "deckScreenMode", "pendingShopItem", "pendingShopPaidPrice", "lampTradePending", "restUsed", "restActionsLeft"]) delete run[key];
     Object.assign(run, pickSaveFields(snapshot.run, ACTIVE_RUN_FIELDS), { runId: snapshot.runId });
+    run.techLoadout ??= createMetaTechLoadout();
     const receipt = metaRunReceipt();
     let stage = snapshot.stage;
     if (receipt) {

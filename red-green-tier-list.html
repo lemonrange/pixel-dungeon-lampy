@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="PIXEL DUNGEON 39 張紅卡與 3 張綠卡的合榜：同一刻度的橫向長條圖、出牌理由與地城吐槽。">
+  <title>地城紅綠卡強度榜｜怪物工會不推薦</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --base: #11131b;
+      --panel: #191c27;
+      --raised: #202431;
+      --line: #3a3f53;
+      --soft-line: #2c3040;
+      --ink: #f7eedc;
+      --muted: #bbc0ce;
+      --gold: #ffd388;
+      --red: #ff8a81;
+      --green: #79e7a8;
+      --px: ui-monospace, Consolas, monospace;
+      --card-col: clamp(10rem, 22vw, 15rem);
+      --score-col: 3.75rem;
+      --gutter: clamp(.55rem, 1.5vw, 1.2rem);
+      --inset: clamp(.7rem, 2vw, 1.4rem);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 75% 0, #262536, transparent 44rem), var(--base);
+      color: var(--ink);
+      font: 1rem/1.62 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+    a { color: var(--gold); text-underline-offset: .2em; }
+    a:hover { color: var(--ink); }
+    a:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+    .skip {
+      position: absolute;
+      z-index: 3;
+      inset-block-start: .5rem;
+      inset-inline-start: .5rem;
+      padding: .5rem .85rem;
+      background: var(--base);
+      transform: translateY(-150%);
+    }
+    .skip:focus { transform: none; }
+    .shell { width: min(72rem, calc(100% - 2rem)); margin-inline: auto; }
+    .strap, .eyebrow, .axis, .score, .tier-badge, .tier-links, .tally-number, .tally-count {
+      font-family: var(--px);
+      font-variant-numeric: tabular-nums;
+    }
+    .strap {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: .25rem 1rem;
+      padding: 1rem 0 .65rem;
+      color: var(--muted);
+      font-size: .78rem;
+      letter-spacing: .08em;
+    }
+    .strap strong { color: var(--gold); }
+    .hero {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(13.75rem, 17.5rem);
+      align-items: center;
+      gap: clamp(1.1rem, 4vw, 3.5rem);
+      padding: clamp(1.25rem, 4vw, 3rem);
+      border: 1px solid #54516b;
+      box-shadow: 0 .35rem 0 #0b0d13;
+      background:
+        linear-gradient(110deg, #191b29 32%, #222235bf 100%),
+        repeating-linear-gradient(90deg, transparent 0 19px, #66628377 19px 20px),
+        repeating-linear-gradient(0deg, transparent 0 19px, #66628377 19px 20px),
+        #24263a;
+    }
+    .hero::before, .hero::after {
+      content: "";
+      position: absolute;
+      inline-size: .55rem;
+      block-size: .55rem;
+      pointer-events: none;
+    }
+    .hero::before { inset: -1px auto auto -1px; background: var(--red); }
+    .hero::after { inset: auto -1px -1px auto; background: var(--green); }
+    .eyebrow {
+      margin: 0;
+      color: var(--gold);
+      font-size: .77rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+    }
+    .hero h1 {
+      margin: .35rem 0 .8rem;
+      font-size: clamp(2.2rem, 5.5vw, 4.5rem);
+      line-height: 1.08;
+      letter-spacing: .035em;
+    }
+    .red-text { color: var(--red); }
+    .green-text { color: var(--green); }
+    .hero-subtitle {
+      display: block;
+      margin-top: .65rem;
+      color: var(--gold);
+      font-size: clamp(1.1rem, 2.7vw, 1.78rem);
+    }
+    .hero-copy { max-inline-size: 41rem; margin: 0; color: var(--muted); }
+    .tally {
+      padding: .85rem 1rem 1rem;
+      background: #141722;
+      border: 1px solid #555368;
+      box-shadow: .25rem .25rem 0 #0d0f17;
+    }
+    .tally-number {
+      display: block;
+      margin: .13em 0 .16em;
+      font-size: clamp(2.6rem, 6vw, 4.25rem);
+      font-weight: 900;
+      line-height: 1;
+    }
+    .tally-split { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
+    .tally-count {
+      padding: .26rem .45rem;
+      border: 1px solid;
+      font-size: .82rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .tally-note { margin: .65rem 0 0; color: var(--muted); font-size: .82rem; }
+    main { padding-top: clamp(1.75rem, 5vw, 3.1rem); }
+    .intro h2 { margin: .16rem 0 .3rem; font-size: clamp(1.5rem, 3vw, 2.35rem); line-height: 1.22; }
+    .intro > p:not(.eyebrow) { margin: 0; color: var(--muted); }
+    .tier-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .45rem;
+      margin: .95rem 0;
+      padding: 0;
+      list-style: none;
+      font-weight: 700;
+    }
+    .tier-links a {
+      display: block;
+      padding: .38rem .65rem;
+      border: 1px solid var(--line);
+      background: var(--raised);
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .tier-links a:hover { border-color: var(--gold); color: var(--gold); }
+    .tier-links small { margin-inline-start: .18rem; color: var(--muted); }
+    .rubric {
+      margin-bottom: 1.35rem;
+      padding: .6rem var(--inset);
+      border: 1px solid var(--line);
+      background: var(--panel);
+    }
+    .rubric summary { cursor: pointer; color: var(--gold); font-weight: 700; }
+    .rubric p { margin: .6rem 0 .35rem; color: var(--muted); }
+    .rubric dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem 1rem; margin: .65rem 0; }
+    .rubric dl > div { padding: .4rem .65rem; border-left: 2px solid var(--line); }
+    .rubric dt { font-weight: 700; }
+    .rubric dd { margin: 0; color: var(--muted); font-size: .9rem; }
+    .chart { border: 1px solid var(--line); background: var(--panel); }
+    .axis, .card {
+      display: grid;
+      grid-template-columns: var(--card-col) minmax(0, 1fr) var(--score-col);
+      column-gap: var(--gutter);
+      padding-inline: var(--inset);
+    }
+    .axis {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      align-items: center;
+      padding-block: .55rem;
+      border-bottom: 1px solid var(--line);
+      background: #151821;
+      color: var(--muted);
+      font-size: .75rem;
+    }
+    .axis-unit, .score { text-align: end; }
+    .ticks { position: relative; min-height: 1.5em; }
+    .ticks span { position: absolute; transform: translateX(-50%); }
+    .ticks span:nth-child(1) { left: 0; transform: none; }
+    .ticks span:nth-child(2) { left: 25%; }
+    .ticks span:nth-child(3) { left: 50%; }
+    .ticks span:nth-child(4) { left: 75%; }
+    .ticks span:nth-child(5) { right: 0; transform: none; }
+    .tier, .card { scroll-margin-top: 3rem; }
+    .tier + .tier { border-top: 1px solid var(--line); }
+    .tier-heading {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .22rem .7rem;
+      margin: 0;
+      padding: .55rem var(--inset);
+      border-bottom: 1px solid var(--line);
+      background: #252839;
+      color: var(--gold);
+      font-size: clamp(.95rem, 2vw, 1.15rem);
+      line-height: 1.35;
+    }
+    .tier:target .tier-heading { background: #343047; }
+    .tier-badge {
+      min-inline-size: 3.7em;
+      padding: .19em .36em;
+      border: 1px solid #a77c4a;
+      background: #1e1b22;
+      text-align: center;
+    }
+    .tier-meta { color: var(--muted); font-size: .79rem; font-weight: 500; white-space: nowrap; }
+    .card-list { margin: 0; padding: 0; list-style: none; }
+    .card { align-items: center; row-gap: .26rem; padding-block: .75rem; }
+    .card + .card { border-top: 1px solid var(--soft-line); }
+    .card:nth-child(even) { background: #1c1f2b; }
+    .card:target { background: #25283a; }
+    .card.red { --accent: var(--red); --fill-start: #bc4359; }
+    .card.green { --accent: var(--green); --fill-start: #298964; }
+    .card-head { grid-column: 1; grid-row: 1 / 3; align-self: start; }
+    .card-name { display: block; font-size: 1.02rem; font-weight: 800; line-height: 1.4; }
+    .tags { display: flex; flex-wrap: wrap; gap: .22rem .33rem; margin-top: .28rem; }
+    .tag {
+      padding-inline: .28em;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .72rem;
+      line-height: 1.45;
+      white-space: nowrap;
+    }
+    .tag.color { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+    .track {
+      grid-column: 2;
+      grid-row: 1;
+      overflow: hidden;
+      height: .8rem;
+      border: 1px solid #42475b;
+      background:
+        repeating-linear-gradient(90deg, transparent 0, transparent calc(25% - 1px), #41475a calc(25% - 1px), #41475a 25%),
+        #11141c;
+    }
+    .track > span {
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, var(--fill-start), var(--accent));
+      box-shadow: inset 0 2px #ffffff33, inset 0 -2px #0004;
+    }
+    .score { grid-column: 3; grid-row: 1; font-size: 1rem; font-weight: 800; line-height: 1.25; white-space: nowrap; }
+    .score small { margin-inline-start: .22em; color: var(--muted); font-size: .7rem; font-weight: 500; }
+    .review { grid-column: 2 / -1; grid-row: 2; margin: 0; color: var(--muted); font-size: .9rem; }
+    .review strong { color: var(--ink); }
+    .quip { display: block; margin-top: .15rem; color: #e0bc87; }
+    .footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: .45rem 1rem;
+      margin: 1.35rem auto 0;
+      padding: .8rem 0 1.5rem;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .82rem;
+    }
+    .footer p { margin: 0; }
+    .footer a { display: inline-block; }
+    @media (max-width: 42rem) {
+      .hero { grid-template-columns: 1fr; }
+      .tally { max-inline-size: 22rem; }
+      .axis, .card { grid-template-columns: minmax(0, 1fr) var(--score-col); }
+      .axis-key { display: none; }
+      .card { row-gap: .4rem; }
+      .card-head { grid-column: 1 / -1; grid-row: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .55rem; }
+      .tags { margin-top: 0; }
+      .track { grid-column: 1; grid-row: 2; }
+      .score { grid-column: 2; grid-row: 2; }
+      .review { grid-column: 1 / -1; grid-row: 3; }
+    }
+    @media (max-width: 29rem) {
+      .rubric dl { grid-template-columns: 1fr; gap: .25rem; }
+      .tier-heading { grid-template-columns: auto minmax(0, 1fr); }
+      .tier-meta { grid-column: 2; }
+    }
+    @media print {
+      .axis { position: static; }
+      .tier-heading { break-after: avoid; }
+      .card { break-inside: avoid; }
+      .track { print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#ranking">跳到紅綠卡排行榜</a>
+  <header class="shell">
+    <div class="strap"><span><strong>PIXEL DUNGEON</strong> ／ 攻略特刊</span><span>5×5 棋盤・標準通關</span></div>
+    <div class="hero">
+      <div>
+        <p class="eyebrow">紅綠機制卡合榜</p>
+        <h1>地城<span class="red-text">紅</span><span class="green-text">綠</span>榜<span class="hero-subtitle">怪物工會不推薦</span></h1>
+        <p class="hero-copy">哪些牌一落地，首領就想請病假？哪些要看站位，還有哪些會把你的骰子當宵夜？紅卡、綠卡同場較量，連機關卡包抽不到的融合產物也要來打卡。</p>
+      </div>
+      <div class="tally">
+        <p class="eyebrow">點名 ／ 全員到齊</p>
+        <strong class="tally-number">42 張</strong>
+        <div class="tally-split"><span class="tally-count red-text">39 張紅卡</span><span class="tally-count green-text">3 張綠卡</span></div>
+        <p class="tally-note">紅卡含 21 張一般卡與 18 張融合產物；後者在圖上標出。</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell" id="ranking">
+    <section aria-labelledby="chart-title">
+      <div class="intro">
+        <p class="eyebrow">T0 → T3 ／ 合榜長條圖</p>
+        <h2 id="chart-title">42 張牌，共用一把尺</h2>
+        <p>橫條愈長，攻略評分愈高；全圖共用 <strong>0–100 分</strong>刻度。這是主觀評分，不是實測傷害或勝率。</p>
+      </div>
+      <nav aria-label="跳到指定 Tier">
+        <ul class="tier-links" role="list">
+          <li><a href="#t0">T0 <small>5 張</small></a></li>
+          <li><a href="#t05">T0.5 <small>8 張</small></a></li>
+          <li><a href="#t1">T1 <small>11 張</small></a></li>
+          <li><a href="#t15">T1.5 <small>12 張</small></a></li>
+          <li><a href="#t2">T2 <small>4 張</small></a></li>
+          <li><a href="#t25">T2.5 <small>1 張</small></a></li>
+          <li><a href="#t3">T3 <small>1 張</small></a></li>
+        </ul>
+      </nav>
+      <details class="rubric">
+        <summary>評分辦法：這 100 分從哪來？</summary>
+        <p>以 5×5 棋盤、一般難度打到第五位首領為情境。效果以 ★0 比較，融合成品實際拿到時可能已有星級；升星潛力另外計分。不假定必定抽齊指定白卡、聖物或成套搭配。</p>
+        <dl>
+          <div><dt>主職收益 · 40%</dt><dd>輸出、防禦或資源收益有多大，能不能改變一回合。</dd></div>
+          <div><dt>觸發穩定度 · 25%</dt><dd>擺得上場後，主效果是否常要等特定骰數、點數或其他牌。</dd></div>
+          <div><dt>成長與組合 · 20%</dt><dd>升星、搭配高點骰或其他機制時，還能多做多少事。</dd></div>
+          <div><dt>投入效率 · 15%</dt><dd>佔格少、容易取得、少花行動值或材料的牌得分較高。</dd></div>
+        </dl>
+        <p>四項各評 0–5 分，依序乘 8、5、4、3 再相加。例如狂暴是 4／5／5／5，合計 92 分。同分並列，依遊戲卡牌定義順序展示。</p>
+        <p>AP 即行動值；佔格標示為寬×高。「周圍」含斜角，「正鄰」只算上下左右。一般結算先加值、再乘算、再處理特殊效果及餘震。</p>
+      </details>
+
+      <div class="chart">
+        <div class="axis" aria-hidden="true">
+          <span class="axis-key">卡牌 ／ 佔格</span>
+          <div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+          <span class="axis-unit">攻略分</span>
+        </div>
+
+        <section class="tier" id="t0" aria-labelledby="heading-t0">
+          <h3 class="tier-heading" id="heading-t0"><span class="tier-badge">T0</span><span>怪物工會要求禁用</span><span class="tier-meta">90–100 分 · 5 張</span></h3>
+          <ul class="card-list" role="list">
+            <li class="card red" id="absolute_order">
+              <div class="card-head"><strong class="card-name">絕對秩序</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:94%"></span></div><span class="score">94<small>分</small></span>
+              <p class="review"><strong>周圍奇數骰先 +1，再把周圍骰全部 ×2.8。</strong> 一格做高倍乘，不用預先湊奇偶；散亂的骰點照樣能變成火力。<span class="quip">「地城會計不四捨五入，只往上報。」</span></p>
+            </li>
+            <li class="card red" id="overclock_core">
+              <div class="card-head"><strong class="card-name">超頻核心</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:94%"></span></div><span class="score">94<small>分</small></span>
+              <p class="review"><strong>周圍骰 ×2.8，每星倍率 +0.3，沒有過載的冷卻。</strong> 不必把把都收頭；打一回合打不死的首領，更看得出它省事。<span class="quip">「超頻照開，維修部門第一次沒收到工單。」</span></p>
+            </li>
+            <li class="card red" id="berserk">
+              <div class="card-head"><strong class="card-name">狂暴</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:92%"></span></div><span class="score">92<small>分</small></span>
+              <p class="review"><strong>周圍骰 ×2，每星倍率 +1；場上至少兩張狂暴時，各自再加 1 倍率，但怪物本回合攻擊 +50%。</strong> 一張就好用，升星收益又高；雙狂暴要先算能不能收頭。<span class="quip">「雙方都按了加速，你最好是先到終點的那個。」</span></p>
+            </li>
+            <li class="card red" id="titan">
+              <div class="card-head"><strong class="card-name">泰坦神像</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">2×2</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:91%"></span></div><span class="score">91<small>分</small></span>
+              <p class="review"><strong>周圍骰 ×3.5，並獲得這批骰乘算後點數總和等量的護盾。</strong> 要留四格且貼著骰才能下；放得進去就一張包辦攻防。<span class="quip">「骰子領加薪，還附團保。」</span></p>
+            </li>
+            <li class="card red" id="soul_scythe">
+              <div class="card-head"><strong class="card-name">噬魂死神</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:91%"></span></div><span class="score">91<small>分</small></span>
+              <p class="review"><strong>把回合結算總傷的 25% 加到當前 AP；另會永久吞掉正下方的骰，換成自身基礎傷害。</strong> 牌面寫「最大行動值」，實際增加的是當前值。不餵也能回血，把正下方留空就能保住主力骰。<span class="quip">「打怪可以退稅，主力骰不用拿去當發票。」</span></p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="tier" id="t05" aria-labelledby="heading-t05">
+          <h3 class="tier-heading" id="heading-t05"><span class="tier-badge">T0.5</span><span>只差一封檢舉信</span><span class="tier-meta">83–89 分 · 8 張</span></h3>
+          <ul class="card-list" role="list">
+            <li class="card red" id="colossus">
+              <div class="card-head"><strong class="card-name">巨像</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">2×2</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:87%"></span></div><span class="score">87<small>分</small></span>
+              <p class="review"><strong>周圍骰 ×3，放置時需要鄰接一張骰。</strong> 四格的外圈能照顧一大圈骰，但盤面愈擠，愈得提早留一塊完整空地。<span class="quip">「你帶了一棟樓來上班，還問能不能坐窗邊。」</span></p>
+            </li>
+            <li class="card red" id="cornerstone">
+              <div class="card-head"><strong class="card-name">角岩王座</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:87%"></span></div><span class="score">87<small>分</small></span>
+              <p class="review"><strong>只可放四角，全場己方骰 +5，每星再 +3。</strong> 骰越多越賺，還把中央留給範圍乘算；先望一眼角落有沒有被佔。<span class="quip">「坐角落，管全公司薪水。」</span></p>
+            </li>
+            <li class="card red" id="void_rift">
+              <div class="card-head"><strong class="card-name">虛空裂隙</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:86%"></span></div><span class="score">86<small>分</small></span>
+              <p class="review"><strong>周圍骰 ×2.5，並複製這次乘算後最低的受影響點數。</strong> 有手牌空位才拿到臨時骰，原骰不會被刪；這回合就有好倍率，下回合還能多個選擇。<span class="quip">「低分的不用重考，裂隙替你印一份。」</span></p>
+            </li>
+            <li class="card red" id="star_cannon">
+              <div class="card-head"><strong class="card-name">殲星艦砲</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">2×2</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:86%"></span></div><span class="score">86<small>分</small></span>
+              <p class="review"><strong>同橫列或直行的骰 +8，其中與砲身正鄰的骰再 ×2。</strong> 加值階段就做完，還能疊後面的倍乘；四格機身要先規劃。<span class="quip">「艦砲不太挑準頭，比較挑地段。」</span></p>
+            </li>
+            <li class="card red" id="perpetual_core">
+              <div class="card-head"><strong class="card-name">永動連鎖核心</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:86%"></span></div><span class="score">86<small>分</small></span>
+              <p class="review"><strong>周圍每張骰追加 6 傷；續戰時把本回合最高的結算骰點複製成臨時手牌。</strong> 手牌需有空位，配方另花 20 金；有大骰可複製的長戰特別賺。<span class="quip">「它不吃燃料，它吃你上回合的 KPI。」</span></p>
+            </li>
+            <li class="card red" id="blood_altar">
+              <div class="card-head"><strong class="card-name">血魔祭壇</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">2×1</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:85%"></span></div><span class="score">85<small>分</small></span>
+              <p class="review"><strong>周圍骰 ×3；同回合每吞噬一張卡，另回 8 AP。</strong> 單拿已經是高倍率；要拿回復得搭別張吞噬牌，它自己不吃。<span class="quip">「本部門不吃人，只核銷隔壁部門的餐費。」</span></p>
+            </li>
+            <li class="card green" id="thorn">
+              <div class="card-head"><strong class="card-name">荊棘之心</strong><div class="tags"><span class="tag color">綠卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:85%"></span></div><span class="score">85<small>分</small></span>
+              <p class="review"><strong>周圍骰 ×2.2，再取這批骰乘算後點數總和的 25% 當護盾。</strong> 單格兼顧輸出與防守，特別適合還沒把握一擊收頭的回合。<span class="quip">「這花圃既發績效獎金，也發防刺背心。」</span></p>
+            </li>
+            <li class="card red" id="perfect_sync">
+              <div class="card-head"><strong class="card-name">完美同步</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">2×1</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:84%"></span></div><span class="score">84<small>分</small></span>
+              <p class="review"><strong>左右各有一張緊貼的骰才可放；特殊階段把周圍骰改成兩側當時的點數總和。</strong> 能用兩顆大骰帶起整圈；如果兩側太小，反會蓋掉其他已放大的骰點。<span class="quip">「全員薪水跟兩位主管的總和看齊；原本更高的請別舉手。」</span></p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="tier" id="t1" aria-labelledby="heading-t1">
+          <h3 class="tier-heading" id="heading-t1"><span class="tier-badge">T1</span><span>地城好同事</span><span class="tier-meta">76–82 分 · 11 張</span></h3>
+          <ul class="card-list" role="list">
+            <li class="card red" id="chain">
+              <div class="card-head"><strong class="card-name">連鎖</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:82%"></span></div><span class="score">82<small>分</small></span>
+              <p class="review"><strong>周圍每張骰追加 4 傷；至少四張還會引爆 50% 骰點餘震，最多三波。</strong> 骰群夠密就能一口氣拉高傷害，擺得太散只剩基本追加。<span class="quip">「一桌坐滿四位，店家免費附爆炸。」</span></p>
+            </li>
+            <li class="card red" id="peak">
+              <div class="card-head"><strong class="card-name">頂尖</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:82%"></span></div><span class="score">82<small>分</small></span>
+              <p class="review"><strong>特殊階段把周圍骰點統一成其中最高值，每星再 +2。</strong> 讓一顆吃過倍率的大骰帶一群小骰；大家原本差不多時，就沒太多可抄。<span class="quip">「不是挑模範員工，是全員影印模範員工。」</span></p>
+            </li>
+            <li class="card red" id="overclock">
+              <div class="card-head"><strong class="card-name">過載</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:82%"></span></div><span class="score">82<small>分</small></span>
+              <p class="review"><strong>周圍骰 ×2.4；若未達斬殺判定，受影響骰下次抽到時數值減半。</strong> 用來收頭很爽，若明知要打好幾輪就得把冷卻算進去。<span class="quip">「今天先超頻，明天看看哪顆骰還能正常打卡。」</span></p>
+            </li>
+            <li class="card red" id="amp_tower">
+              <div class="card-head"><strong class="card-name">全域增幅塔</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:82%"></span></div><span class="score">82<small>分</small></span>
+              <p class="review"><strong>周圍骰 +4，正鄰再 +4（合計 +8）。</strong> 放中間給主力骰吃正鄰加成，再接倍率；名字叫全域，效果可不是全場。<span class="quip">「全域的意思是：門牌號碼在隔壁。」</span></p>
+            </li>
+            <li class="card green" id="verdant">
+              <div class="card-head"><strong class="card-name">翡翠藤蔓</strong><div class="tags"><span class="tag color">綠卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:81%"></span></div><span class="score">81<small>分</small></span>
+              <p class="review"><strong>周圍骰 +4；至少影響到一張骰就回 4 AP。</strong> 前期一格兼賺傷害和續航；後期骰很大時，固定加值通常讓位給高倍率。<span class="quip">「澆的是怪物的眼淚，長的是你的行動值。」</span></p>
+            </li>
+            <li class="card green" id="clover">
+              <div class="card-head"><strong class="card-name">幸運草</strong><div class="tags"><span class="tag color">綠卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:81%"></span></div><span class="score">81<small>分</small></span>
+              <p class="review"><strong>固定追加 6 傷，再按周圍每張骰追加 6 傷。</strong> 空場也有底傷；前期補傷好用，但這不是加到骰點再倍乘，後期上限較低。<span class="quip">「不用賭運氣，它把出勤費寫得很清楚。」</span></p>
+            </li>
+            <li class="card red" id="spring">
+              <div class="card-head"><strong class="card-name">生命之泉</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:80%"></span></div><span class="score">80<small>分</small></span>
+              <p class="review"><strong>回復周圍骰結算點數總和的 30% AP，不扣原有傷害。</strong> 讓大骰打怪兼補血，且只佔一格；缺的是當回合斬殺傷害時，還是要找別張。<span class="quip">「別人出大招，它在火線旁開溫泉旅館。」</span></p>
+            </li>
+            <li class="card red" id="parity">
+              <div class="card-head"><strong class="card-name">奇偶共鳴</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:78%"></span></div><span class="score">78<small>分</small></span>
+              <p class="review"><strong>乘算時周圍骰全奇或全偶 ×2.5，混合則 ×1.5。</strong> 單骰和可控奇偶的牌組容易拿高檔；小心前面的加值改了奇偶。<span class="quip">「兩種骰都錄取，但混班的津貼少一截。」</span></p>
+            </li>
+            <li class="card red" id="diagonal">
+              <div class="card-head"><strong class="card-name">斜光稜鏡</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:78%"></span></div><span class="score">78<small>分</small></span>
+              <p class="review"><strong>沿卡所在的兩條斜線，骰 ×2。</strong> 能把骰鋪上長對角線就好用，緊貼正上下左右反而吃不到；先看站位再選。<span class="quip">「最短路線是直走？請斜過去，謝謝。」</span></p>
+            </li>
+            <li class="card red" id="boost">
+              <div class="card-head"><strong class="card-name">增幅</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:76%"></span></div><span class="score">76<small>分</small></span>
+              <p class="review"><strong>周圍骰 +3，每星再 +2。</strong> 低點骰立刻見效，先加後乘也是好底座；後期單掛它不夠當主力。<span class="quip">「餐補不多，勝在隔壁同事人人有份。」</span></p>
+            </li>
+            <li class="card red" id="infinite_loop">
+              <div class="card-head"><strong class="card-name">無限迴圈</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">2×1</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:76%"></span></div><span class="score">76<small>分</small></span>
+              <p class="review"><strong>緊貼左右的兩顆骰都變成兩者之和，手牌有空再拿一張同點數臨時骰。</strong> 複製是乘算前的點數，還得留出左右兩格；名字無限，場地可有限。<span class="quip">「迴圈跑得動，工位沒長出來。」</span></p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="tier" id="t15" aria-labelledby="heading-t15">
+          <h3 class="tier-heading" id="heading-t15"><span class="tier-badge">T1.5</span><span>看班表再派上場</span><span class="tier-meta">68–75 分 · 12 張</span></h3>
+          <ul class="card-list" role="list">
+            <li class="card red" id="synergy_bridge">
+              <div class="card-head"><strong class="card-name">雙生連結</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">2×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:75%"></span></div><span class="score">75<small>分</small></span>
+              <p class="review"><strong>放置時左右各要有一張緊貼的骰，兩顆骰點都變為兩者之和。</strong> 加值階段就能接其他乘算，但機關加兩骰要吃掉同一列連續四格。<span class="quip">「兩邊都要帶伴才准過橋。」</span></p>
+            </li>
+            <li class="card red" id="assassin_star">
+              <div class="card-head"><strong class="card-name">暗殺星</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:75%"></span></div><span class="score">75<small>分</small></span>
+              <p class="review"><strong>正鄰恰有一張骰時，那張骰先 +10 再 ×3。</strong> 斜角仍可放其他骰；單核爆發很強，正鄰多放一顆就整張沒效果。<span class="quip">「刺客不是怕生，是兩個客戶就拒絕接單。」</span></p>
+            </li>
+            <li class="card red" id="heaven_bolt">
+              <div class="card-head"><strong class="card-name">天罰落雷</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×2</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:74%"></span></div><span class="score">74<small>分</small></span>
+              <p class="review"><strong>直接追加 25 傷，場上每張機制卡再 +5，包含自己。</strong> 單放就有 30 傷，能救缺骰回合；兩格換固定傷害，後期容易被倍乘追過。<span class="quip">「雷費基本 25，自己報名也算一份出席費。」</span></p>
+            </li>
+            <li class="card red" id="sacrifice">
+              <div class="card-head"><strong class="card-name">獻祭</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">2×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:73%"></span></div><span class="score">73<small>分</small></span>
+              <p class="review"><strong>落地扣 5 AP，周圍骰 ×2.5。</strong> 能因此少挨一輪揍就值得；本來就缺 AP、旁邊又沒幾張骰時，別急著付錢。<span class="quip">「怪物還沒出手，收銀機先出了。」</span></p>
+            </li>
+            <li class="card red" id="lone_wolf">
+              <div class="card-head"><strong class="card-name">孤狼</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:73%"></span></div><span class="score">73<small>分</small></span>
+              <p class="review"><strong>周圍一張骰 ×4、兩張骰 ×2，三張起無效。</strong> 單顆大骰打得很凶，多核牌組卻容易自己把效果擠掉。<span class="quip">「一張聚餐、兩張勉強，三張請另約。」</span></p>
+            </li>
+            <li class="card red" id="storm_matrix">
+              <div class="card-head"><strong class="card-name">雷暴矩陣</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×2</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:73%"></span></div><span class="score">73<small>分</small></span>
+              <p class="review"><strong>周圍每張骰追加 8 點雷擊傷害，不限每場觸發次數。</strong> 低點骰也能湊人頭，但固定追加不吃骰點倍乘，後期不能只靠它。<span class="quip">「雷暴認人頭，不查骰子成績單。」</span></p>
+            </li>
+            <li class="card red" id="golden_idol">
+              <div class="card-head"><strong class="card-name">黃金聖像</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">2×2</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:73%"></span></div><span class="score">73<small>分</small></span>
+              <p class="review"><strong>拿周圍骰點總和的 80% 當盾；勝利時它仍在場，剩餘護盾等量換金。</strong> 要空四格，也要打贏時還有盾；已有輸出和護盾的牌組更適合投資。<span class="quip">「這筆叫盾存款，取款密碼是『打贏』。」</span></p>
+            </li>
+            <li class="card red" id="corrode">
+              <div class="card-head"><strong class="card-name">侵蝕</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:72%"></span></div><span class="score">72<small>分</small></span>
+              <p class="review"><strong>周圍骰 ×1.6，每星倍率 +0.2。</strong> 不挑奇偶、沒冷卻，能穩穩過渡；同一格能換到更高倍乘時，通常就輪到它退休。<span class="quip">「有調薪，是通知單上字最小的那一欄。」</span></p>
+            </li>
+            <li class="card red" id="crosshair">
+              <div class="card-head"><strong class="card-name">十字狙擊</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:71%"></span></div><span class="score">71<small>分</small></span>
+              <p class="review"><strong>只有上下左右四格的骰各 +6。</strong> 主力骰正好貼著就比增幅加得多；散在斜角時，瞄多久都沒用。<span class="quip">「要我射斜角？那恐怕得另請稜鏡。」</span></p>
+            </li>
+            <li class="card red" id="holy_bastion">
+              <div class="card-head"><strong class="card-name">神聖壁壘</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">2×2</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:71%"></span></div><span class="score">71<small>分</small></span>
+              <p class="review"><strong>拿周圍骰點總和的 100% 當盾，沒有角落或邊行限制。</strong> 拖到下一回合很可靠，但要空四格，且不提供額外輸出。<span class="quip">「怪物打不動你；怪物也還活著。」</span></p>
+            </li>
+            <li class="card red" id="fullhouse">
+              <div class="card-head"><strong class="card-name">滿員戰鼓</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:70%"></span></div><span class="score">70<small>分</small></span>
+              <p class="review"><strong>同橫列的骰 +3；己方盤面該列五格填滿時，那一列的骰再 ×1.5。</strong> 自己也佔一格。能做滿列才有亮點，卡一格就只剩基本鼓點。<span class="quip">「鼓手到了，還在等第四位觀眾。」</span></p>
+            </li>
+            <li class="card red" id="altar">
+              <div class="card-head"><strong class="card-name">聖光祭壇</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">2×2</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:69%"></span></div><span class="score">69<small>分</small></span>
+              <p class="review"><strong>放置需貼骰；拿周圍骰點總和的 60% 當盾，每星再加 20 個百分點。</strong> 確定要挨反擊時有用，否則拿四格換純防禦會稀釋火力。<span class="quip">「一次保一整圈；保單本身佔四格。」</span></p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="tier" id="t2" aria-labelledby="heading-t2">
+          <h3 class="tier-heading" id="heading-t2"><span class="tier-badge">T2</span><span>找對工位才有戲</span><span class="tier-meta">58–67 分 · 4 張</span></h3>
+          <ul class="card-list" role="list">
+            <li class="card red" id="rail_array">
+              <div class="card-head"><strong class="card-name">電磁軌道陣</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×3</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:65%"></span></div><span class="score">65<small>分</small></span>
+              <p class="review"><strong>同一直行每骰追加 12 傷，該行填滿再 ×2.5，不限邊行。</strong> 用兩骰把剩餘位置填滿可追加 60 傷；問題是要先騰出同一直行的三格機身與兩格骰位。<span class="quip">「電磁特快：湊滿車廂，才按超速鍵。」</span></p>
+            </li>
+            <li class="card red" id="rowboost">
+              <div class="card-head"><strong class="card-name">戰列強化</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">2×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:63%"></span></div><span class="score">63<small>分</small></span>
+              <p class="review"><strong>同一橫列的骰 +6，放置時需要鄰接骰。</strong> 一列最多只剩三個骰位；貼著隔壁列的骰雖然能放，卻不會強化那顆骰。<span class="quip">「還沒加到戰力，先吃掉兩張辦公椅。」</span></p>
+            </li>
+            <li class="card red" id="abyss_maw">
+              <div class="card-head"><strong class="card-name">深淵魔口</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span><span class="tag">融合產物</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:60%"></span></div><span class="score">60<small>分</small></span>
+              <p class="review"><strong>永久吞正上及正下的骰，各把原本點數的兩倍加到自己的基礎傷害。</strong> 可餵臨時骰養成，誤吞常用骰就真的少一張；新養成的傷害要等下次結算。<span class="quip">「雙倍回饋，恕不退還原物。」</span></p>
+            </li>
+            <li class="card red" id="bolt">
+              <div class="card-head"><strong class="card-name">雷擊</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×2</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:59%"></span></div><span class="score">59<small>分</small></span>
+              <p class="review"><strong>場上另有機制卡時，才直接追加 15 傷。</strong> 單下不點火；有固定搭檔才能當早期補刀，兩格換固定傷害不值得硬塞。<span class="quip">「一人雷雨臨時取消，團報才發電。」</span></p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="tier" id="t25" aria-labelledby="heading-t25">
+          <h3 class="tier-heading" id="heading-t25"><span class="tier-badge">T2.5</span><span>邊緣員工，字面上的</span><span class="tier-meta">48–57 分 · 1 張</span></h3>
+          <ul class="card-list" role="list">
+            <li class="card red" id="railgun">
+              <div class="card-head"><strong class="card-name">軌道砲</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×3</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:55%"></span></div><span class="score">55<small>分</small></span>
+              <p class="review"><strong>只可放最左或最右直行；同一直行每骰追加 10 傷，該行填滿再 ×2。</strong> 兩骰填滿可追加 40 傷，但敵棋或凍格卡住邊線就難上班。<span class="quip">「只接受窗邊位，訂不到就不開砲。」</span></p>
+            </li>
+          </ul>
+        </section>
+
+        <section class="tier" id="t3" aria-labelledby="heading-t3">
+          <h3 class="tier-heading" id="heading-t3"><span class="tier-badge">T3</span><span>先把主力骰藏好</span><span class="tier-meta">0–47 分 · 1 張</span></h3>
+          <ul class="card-list" role="list">
+            <li class="card red" id="devourer">
+              <div class="card-head"><strong class="card-name">吞噬者</strong><div class="tags"><span class="tag color">紅卡</span><span class="tag">1×1</span></div></div>
+              <div class="track" aria-hidden="true"><span style="width:47%"></span></div><span class="score">47<small>分</small></span>
+              <p class="review"><strong>永久吞正下方原本點數 ≤10 的骰，把點數加到自己的基礎傷害。</strong> 第一口之前沒存貨，戰力要慢慢養；沒準備多餘骰或臨時骰，就別拿主力當飼料。<span class="quip">「它的成長曲線很健康；你的牌庫不一定。」</span></p>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell footer">
+    <p>規則來源：<a href="js/config.js">卡牌與配方</a> · <a href="js/battle-ui.js">卡色判定</a> · <a href="js/cards.js">機制結算</a> · <a href="js/battle.js">放置限制</a> · <a href="js/battle-flow.js">戰鬥後效</a></p>
+    <a href="#top">↑ 回頁首</a>
+  </footer>
+</body>
+</html>

@@ -43,6 +43,7 @@ function bindGuardedClick(id, handler, cooldownMs = 350) {
 }
 
 {
+  document.getElementById("tech-mulligan-btn")?.addEventListener("click", performOpeningMulligan);
   const confirmBtn = document.getElementById("confirm-btn");
   if (confirmBtn) confirmBtn.addEventListener("click", () => {
     if (!battle.active || battle.animating || battle.gameOver || battle.phase !== "PLANNING") return;
@@ -104,8 +105,9 @@ document.getElementById("deck-cancel-btn").addEventListener("click", () => {
     showCycleClear();   // 取消升級：回到輪次結算
   } else if (typeof mode === "string" && mode.indexOf("shop-") === 0) {
     const item = shopStock[run.pendingShopItem];
-    if (item) run.gold += item.price;   // 取消商店服務（升級／刪牌／熔合）：退款
+    run.gold += run.pendingShopPaidPrice ?? item?.price ?? 0;   // 取消商店服務（升級／刪牌／熔合）：退款
     run.pendingShopItem = null;
+    delete run.pendingShopPaidPrice;
     updateHud();
     openShopRefresh();
   } else {
