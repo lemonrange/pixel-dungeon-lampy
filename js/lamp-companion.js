@@ -1,5 +1,16 @@
 "use strict";
 
+/* ============================================================
+ * 【吉祥物「燈燈」陪伴系統（lamp-companion.js）】
+ *   1. 台詞資料庫與狀態對話引擎
+ *   2. 精靈 SVG、換物攤交易與戰鬥警示
+ *   3. 營火祝福與地圖氣泡互動
+ *   4. 流派點評、戰報復盤與統計追蹤掛載
+ * ============================================================ */
+
+/* ============================================================
+ * 1. 台詞資料庫與狀態對話引擎
+ * ============================================================ */
 const LAMP_LOADOUT_LINES = {
   "01": ["指南針能讓首戰多一張強化卡；先熟悉路線，別急著把牌組塞滿。"],
   "02": ["每次戰地熔合都能多打真傷；找相鄰配方，起手金幣可要精打細算。"],
@@ -139,6 +150,9 @@ function getLampDialogue(state) {
   };
 }
 
+/* ============================================================
+ * 2. 精靈 SVG、換物攤交易與戰鬥警示
+ * ============================================================ */
 function getLampRunState(variant) {
   const currentRun = (typeof run !== "undefined" && run) ? run : {};
   const deck = Array.isArray(currentRun.deck) ? currentRun.deck : [];
@@ -225,11 +239,22 @@ function renderLampTradeOffer(screen) {
     });
     const copy = document.createElement("div");
     lampSetStyles(copy, { flex: "1 1 auto", minWidth: "0", color: "#0b4375" });
+    const head = document.createElement("div");
+    lampSetStyles(head, { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" });
     const title = document.createElement("strong");
     title.textContent = "燈燈深夜換物小攤";
+    const limitBadge = document.createElement("span");
+    limitBadge.className = "lamp-trade-limit";
+    limitBadge.textContent = "本層限 1 次";
+    lampSetStyles(limitBadge, {
+      padding: "1px 6px", fontSize: "10px", fontWeight: "bold",
+      background: "#d6253d", color: "#ffffff", border: "1px solid #0b4375",
+    });
+    head.appendChild(title);
+    head.appendChild(limitBadge);
     const status = document.createElement("div");
     lampSetStyles(status, { fontSize: "11px", lineHeight: "1.4" });
-    copy.appendChild(title);
+    copy.appendChild(head);
     copy.appendChild(status);
     const tradeButton = document.createElement("button");
     tradeButton.type = "button";
@@ -347,17 +372,26 @@ function getLampBattleAlert(state) {
   return null;
 }
 
-function lampBattleAlertMarkup(alert) {
+function lampBattleAlertMarkup(alert, animate) {
   if (!alert) return "";
-  return '<div class="lamp-battle-alert" data-alert="' + alert.id +
+  const T = (text) => typeof I18N !== "undefined" && I18N ? I18N.t(text) : text;
+  const entering = animate ? " is-entering" : "";
+  if (alert.id === "lethal-attack") {
+    return '<div class="lamp-battle-alert is-lethal' + entering + '" data-alert="lethal-attack" role="alert">' +
+      '<span class="lamp-battle-alert-label">' + T(alert.label) + "</span></div>";
+  }
+  return '<div class="lamp-battle-alert' + entering + '" data-alert="' + alert.id +
     '" style="display:flex;align-items:center;gap:7px;margin:0 0 8px;padding:7px 8px;' +
     'background:#0b4375;color:#fff;border:2px solid #d6253d;box-shadow:3px 3px 0 #071c2a;' +
     'border-radius:0;font-family:inherit;font-size:12px;line-height:1.35">' +
-    '<span style="flex:0 0 auto;background:#d6253d;color:#fff;border:2px solid #fff;' +
-    'padding:1px 5px;font-weight:bold;border-radius:0">' + alert.label + '</span>' +
-    '<span>' + alert.text + "</span></div>";
+    '<span class="lamp-battle-alert-label" style="flex:0 0 auto;background:#d6253d;color:#fff;border:2px solid #fff;' +
+    'padding:1px 5px;font-weight:bold;border-radius:0">' + T(alert.label) + '</span>' +
+    '<span>' + T(alert.text) + "</span></div>";
 }
 
+/* ============================================================
+ * 3. 營火祝福與地圖氣泡互動
+ * ============================================================ */
 function applyLampCampfireBlessing(choice) {
   if (!run) return false;
   const key = String(run.cycle || 1) + ":" + String(run.layer) + ":" + String(run.nodeIndex);
@@ -472,16 +506,9 @@ function renderLampMapDialogue(dialogue) {
     bubble.textContent = T("燈燈：「" + line.text + "」");
   }
   if (sprite && !sprite.innerHTML) sprite.innerHTML = createLampSvg(48);
-  const dock = document.getElementById("lamp-map-dock");
-  if (dock && line.urgent && line.id !== lampMapDialogueId) lampMapBubbleOpen = true;
   lampMapDialogueId = line.id;
-  if (bubble && bubble.classList) bubble.classList.toggle("is-hidden", !lampMapBubbleOpen);
-  const toggle = document.getElementById("lamp-map-toggle");
-  if (toggle) {
-    delete toggle.__zh;
-    toggle.textContent = T(lampMapBubbleOpen ? "收起" : "展開");
-    toggle.setAttribute("aria-expanded", lampMapBubbleOpen ? "true" : "false");
-  }
+  lampMapBubbleOpen = true;
+  if (bubble && bubble.classList) bubble.classList.remove("is-hidden");
   return line;
 }
 
@@ -498,11 +525,14 @@ function cycleLampMapDialogue() {
 }
 
 function toggleLampMapBubble() {
-  lampMapBubbleOpen = !lampMapBubbleOpen;
+  lampMapBubbleOpen = true;
   renderLampMapDialogue();
   return lampMapBubbleOpen;
 }
 
+/* ============================================================
+ * 4. 流派點評、戰報復盤與統計追蹤掛載
+ * ============================================================ */
 function getLampLoadoutDialogue(loadout, variant) {
   const id = loadout && loadout.id ? String(loadout.id) : "01";
   const lines = LAMP_LOADOUT_LINES[id] || LAMP_LOADOUT_LINES["01"];
@@ -655,8 +685,6 @@ function mountLampCompanion() {
     mapSprite.innerHTML = createLampSvg(48);
     mapSprite.onclick = cycleLampMapDialogue;
   }
-  const mapToggle = document.getElementById("lamp-map-toggle");
-  if (mapToggle) mapToggle.onclick = toggleLampMapBubble;
   const loadoutSprite = document.getElementById("lamp-loadout-sprite");
   if (loadoutSprite) {
     loadoutSprite.innerHTML = createLampSvg(36);

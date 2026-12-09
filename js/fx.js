@@ -1,9 +1,14 @@
 "use strict";
 
-
 /* ============================================================
- * 【戰鬥特效層】衝擊波、光束、閃電、匯聚、血滴、錯誤抖動
- * 全部只是 DOM 疊層，不參與任何數值結算
+ * 【戰鬥特效與轉場層（fx.js）】
+ *   1. 主題色與基礎座標輔助（衝擊波、光束）
+ *   2. 能量球齊射、閃電、血滴與錯誤抖動
+ *   3. 牌組畫面特效（熔合光環、勝利彩帶）
+ *   4. 雙閘／電梯／CRT 畫面轉場（pixelTransition）
+ *   5. 回合／戰鬥開始／Boss 橫幅與連鎖計數
+ *   6. 打擊感（火花、受擊白閃、震動、頓幀、受擊分級）
+ *   7. 合成層生命週期、棋盤漂浮提示與特效清場
  * ============================================================ */
 // 各機制卡的主題色（rgb 片段）
 const FX_COLORS = {
@@ -129,7 +134,9 @@ function orbBarrage(shots, targetEl, opts) {
       if (s.label != null) {
         const num = document.createElement("span");
         num.className = "orb-num";
-        num.textContent = s.label;
+        num.textContent = (typeof formatBoardNumber === "function" && typeof s.label === "number")
+          ? formatBoardNumber(s.label)
+          : s.label;
         orb.appendChild(num);
       }
       orb.style.left = sx + "px";
@@ -275,6 +282,7 @@ function monsterDeathPixels(el, count) {
 
 // 放置失敗的紅色抖動
 function errorShake(el) {
+  if (typeof sfx !== "undefined" && sfx.play) sfx.play("error");
   if (!el || !el.classList) return;
   el.classList.remove("shake-error");
   void el.offsetWidth;
@@ -318,6 +326,80 @@ if (typeof document !== "undefined" && document.addEventListener) {
   let tipTarget = null;
   let pendingTip = null;
   let tipRaf = 0;
+  const renderTipGrid = (box, raw) => {
+    try {
+      const data = JSON.parse(raw);
+      if (data && data.spec && Array.isArray(data.lines)) {
+        box.innerHTML = "";
+        box.className = "is-spec";
+        const wrap = document.createElement("div");
+        wrap.className = "tip-spec";
+        const head = document.createElement("div");
+        head.className = "tip-spec-head";
+        const titleEl = document.createElement("span");
+        titleEl.className = "tip-spec-title";
+        titleEl.textContent = fxText(data.titleName || "") + (data.titleMeta || "");
+        head.appendChild(titleEl);
+        if (data.badgeVal) {
+          const badgeEl = document.createElement("span");
+          badgeEl.className = "tip-spec-now";
+          badgeEl.textContent = (data.badgeKey ? fxText(data.badgeKey) + " " : "") + fxText(data.badgeVal);
+          head.appendChild(badgeEl);
+        }
+        wrap.appendChild(head);
+        const ul = document.createElement("ul");
+        ul.className = "tip-spec-list";
+        data.lines.forEach(line => {
+          const li = document.createElement("li");
+          if (line.k) {
+            const kEl = document.createElement("span");
+            kEl.className = "tip-spec-k";
+            kEl.textContent = "▸ " + fxText(line.k) + "：";
+            li.appendChild(kEl);
+          } else {
+            li.appendChild(document.createTextNode("▸ "));
+          }
+          const vEl = document.createElement("span");
+          vEl.className = "tip-spec-v";
+          vEl.textContent = fxText(line.v || "");
+          li.appendChild(vEl);
+          ul.appendChild(li);
+        });
+        wrap.appendChild(ul);
+        box.appendChild(wrap);
+        return true;
+      }
+      if (!data || !Array.isArray(data.cells) || !data.cells.length) return false;
+      box.innerHTML = "";
+      box.className = "is-grid" + (data.tone ? " " + data.tone : "");
+      const grid = document.createElement("div");
+      grid.className = "tip-grid";
+      data.cells.slice(0, 4).forEach(item => {
+        const q = document.createElement("div");
+        q.className = "tip-q" + (item.hl ? " " + item.hl : "");
+        const k = document.createElement("span");
+        k.className = "tip-k";
+        k.textContent = fxText(item.k || "");
+        const v = document.createElement("span");
+        v.className = "tip-v" + (item.cls ? " " + item.cls : "");
+        if (item.vec && typeof vecBadgeGlyph === "function") {
+          v.innerHTML = vecBadgeGlyph(item.vec);
+          const vTxt = document.createElement("span");
+          vTxt.textContent = fxText(item.v || "");
+          v.appendChild(vTxt);
+        } else {
+          v.textContent = fxText(item.v || "");
+        }
+        q.appendChild(k);
+        q.appendChild(v);
+        grid.appendChild(q);
+      });
+      box.appendChild(grid);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
   const flushTip = () => {
     tipRaf = 0;
     const req = pendingTip;
@@ -328,7 +410,11 @@ if (typeof document !== "undefined" && document.addEventListener) {
     const t = req.target && req.target.closest ? req.target.closest("[data-desc]") : null;
     if (t !== tipTarget) {
       tipTarget = t;
-      box.textContent = t ? (t.getAttribute("data-desc") || "") : "";
+      const gridRaw = t && t.getAttribute ? t.getAttribute("data-tip-grid") : null;
+      if (!gridRaw || !renderTipGrid(box, gridRaw)) {
+        box.className = "";
+        box.textContent = t ? (t.getAttribute("data-desc") || "") : "";
+      }
       box.style.opacity = t ? "1" : "0";
     }
     if (t) {
@@ -405,25 +491,7 @@ const SHUTTER_OPEN_MS = 300;     // 與 CSS 開閘 transition 對齊
 const LIFT_ENTER_MS = 400;
 const LIFT_HOLD_MS = 700;
 const LIFT_EXIT_MS = 400;
-function pixelTransition(midAction, transitionType, status) {
-  const body = (typeof document !== "undefined" && document) ? document.body : null;
-  if (!body || !body.appendChild) { if (midAction) midAction(); return; }
-  if (pxWipeBusy) { if (midAction) midAction(); return; }   // 播放中：直接切換，不重播
-  pxWipeBusy = true;
-  const gen = ++pxWipeGen;
-  const alive = () => pxWipeGen === gen;
-  // v1.7.21：本次轉場的完成 Promise（重複 resolve 無害，resolve 後清空參考）
-  let resolveDone = null;
-  const myDone = new Promise(res => { resolveDone = res; });
-  pxWipeActive = myDone;
-  const finishDone = () => {
-    if (!resolveDone) return;
-    resolveDone();
-    resolveDone = null;
-    if (pxWipeActive === myDone) pxWipeActive = null;
-  };
-  const isLift = transitionType === "lift";
-  const isCrt = transitionType === "crt";
+function _buildTransitionLayer(isLift, isCrt, status) {
   const layer = document.createElement("div");
   layer.className = isLift ? "tx-layer tx-lift busy" : isCrt ? "tx-layer tx-crt busy" : "tx-layer tx-shutter busy";
   let slab = null;
@@ -461,6 +529,28 @@ function pixelTransition(midAction, transitionType, status) {
     layer.appendChild(bot);
     layer.appendChild(beam);
   }
+  return { layer, slab, beam };
+}
+
+function pixelTransition(midAction, transitionType, status) {
+  const body = (typeof document !== "undefined" && document) ? document.body : null;
+  if (!body || !body.appendChild) { if (midAction) midAction(); return; }
+  if (pxWipeBusy) { if (midAction) midAction(); return; }   // 播放中：直接切換，不重播
+  pxWipeBusy = true;
+  const gen = ++pxWipeGen;
+  const alive = () => pxWipeGen === gen;
+  let resolveDone = null;
+  const myDone = new Promise(res => { resolveDone = res; });
+  pxWipeActive = myDone;
+  const finishDone = () => {
+    if (!resolveDone) return;
+    resolveDone();
+    resolveDone = null;
+    if (pxWipeActive === myDone) pxWipeActive = null;
+  };
+  const isLift = transitionType === "lift";
+  const isCrt = transitionType === "crt";
+  const { layer, slab, beam } = _buildTransitionLayer(isLift, isCrt, status);
   body.appendChild(layer);   // 掛 body 最外層：fixed 全視窗，不受 #app 縮放裁切
   const closeNow = () => {
     if (!alive()) return;
@@ -618,9 +708,12 @@ function ensureRoundBanner() {
   return wrap;
 }
 
-function showRoundBanner(n) {
+function showRoundBanner(n, done) {
   const wrap = ensureRoundBanner();
-  if (!wrap || !wrap.classList) return;
+  if (!wrap || !wrap.classList) {
+    if (typeof done === "function") done();
+    return;
+  }
   const round = Math.max(1, Math.round(Number(n) || 1));
   if (roundBannerNumEl) roundBannerNumEl.textContent = String(round);
   if (wrap.setAttribute) {
@@ -636,6 +729,7 @@ function showRoundBanner(n) {
   roundBannerTimer = setTimeout(() => {
     roundBannerTimer = null;
     if (wrap.classList) wrap.classList.remove("show");
+    if (typeof done === "function") done();
   }, ROUND_BANNER_MS);
 }
 
@@ -952,21 +1046,6 @@ function fxAnimLayer(el, ms) {
 }
 
 /* ============================================================
- * 【特效清場】（v1.4.3）回合結算收尾／切回佈陣鏡頭時呼叫：
- *   把還飄在畫面上的彈道光球、傷害跳字、火花、衝擊波、殘影高亮
- *   全部移除，避免上一回合的特效節點卡進新回合的棋盤。
- *   連鎖計數器（#chain-counter）是長駐節點，fx.js 內部快取指著它——只隱藏不刪。
- * ============================================================ */
-const FX_TRANSIENT_CLASSES = [
-  "energy-orb", "blood-orb", "orb-num", "float-num", "hit-spark", "death-px",
-  "drag-ghost", "fx-wave", "fx-beam-v", "fx-beam-h", "fx-impact", "fx-flash",
-  "fx-lightning", "fx-merge-ring", "confetti", "fx-px-wipe", "fx-px-sq",
-  "cell-float", "fuse-ghost", "fuse-slider", "fuse-track", "fuse-settle-ring", "fuse-shockwave",
-  // 注意：不要放 round-banner。它是長駐節點（只切 .show），被刪掉的話
-  // fx.js 的快取會指到脫離 DOM 的節點，之後每回合的彈窗都不會再出現。
-];
-
-/* ============================================================
  * 【棋盤漂浮提示】（v1.4.4）結算時在格子內飄出「這一格發生了什麼」：
  *   ＋5（加法階段）、×2（乘法階段）、🕳／🛡60%／❄（特殊階段）…
  *   半透明小標籤，掛在 .cell（position:relative）內上浮淡出；
@@ -991,7 +1070,24 @@ function floatBoardBadge(r, c, text, kind) {
   }, 900);
 }
 
-function clearBattleFx() {
+/* ============================================================
+ * 【特效清場】（v1.4.3）回合結算收尾／切回佈陣鏡頭時呼叫：
+ *   把還飄在畫面上的彈道光球、傷害跳字、火花、衝擊波、殘影高亮
+ *   全部移除，避免上一回合的特效節點卡進新回合的棋盤。
+ *   連鎖計數器（#chain-counter）是長駐節點，fx.js 內部快取指著它——只隱藏不刪。
+ * ============================================================ */
+const FX_TRANSIENT_CLASSES = [
+  "energy-orb", "blood-orb", "orb-num", "float-num", "hit-spark", "death-px",
+  "drag-ghost", "fx-wave", "fx-beam-v", "fx-beam-h", "fx-impact", "fx-flash",
+  "fx-lightning", "fx-merge-ring", "confetti", "fx-px-wipe", "fx-px-sq",
+  "cell-float", "fuse-ghost", "fuse-slider", "fuse-track", "fuse-settle-ring", "fuse-shockwave",
+  "wipe-card-ghost", "wipe-fx-anchor", "wipe-flash-layer", "wipe-pillar", "wipe-cross", "wipe-ember",
+  // 注意：不要放 round-banner。它是長駐節點（只切 .show），被刪掉的話
+  // fx.js 的快取會指到脫離 DOM 的節點，之後每回合的彈窗都不會再出現。
+];
+
+function clearBattleFx(opts) {
+  const resetFlip = !!(opts && opts.resetFlip);
   if (typeof document === "undefined" || !document) return;
   const hosts = [];
   if (document.body) hosts.push(document.body);
@@ -1020,9 +1116,10 @@ function clearBattleFx() {
       //   mech-active／num-affected／value-up 一起收掉——中斷的步驟不會把紅框留到下一回合
       if (cell && cell.classList) {
         cell.classList.remove("fuse-land", "fuse-impact", "fuse-flash", "fuse-charge",
-          "fuse-lifting",
+          "fuse-lifting", "anim-wipe-up", "wipe-retain-pulse",
           "stage-add", "stage-mult", "stage-special",
           "mech-active", "num-affected", "value-up");
+        if (resetFlip) cell.classList.remove("mech-flipped");
       }
       if (!cell || !cell.children || !cell.children.length) return;
       Array.prototype.slice.call(cell.children).forEach(kid => {
@@ -1034,7 +1131,13 @@ function clearBattleFx() {
             cn.indexOf(" fuse-hold ") < 0 &&
             cn.indexOf(" fuse-land-tag ") < 0 &&
             cn.indexOf(" fuse-land-pin ") < 0 &&
-            cn.indexOf(" fuse-float-txt ") < 0) return;
+            cn.indexOf(" fuse-float-txt ") < 0 &&
+            cn.indexOf(" wipe-card-ghost ") < 0 &&
+            cn.indexOf(" wipe-fx-anchor ") < 0 &&
+            cn.indexOf(" wipe-flash-layer ") < 0 &&
+            cn.indexOf(" wipe-pillar ") < 0 &&
+            cn.indexOf(" wipe-cross ") < 0 &&
+            cn.indexOf(" wipe-ember ") < 0) return;
         if (typeof kid.remove === "function") kid.remove();
         else if (cell.removeChild) cell.removeChild(kid);
       });
@@ -1061,4 +1164,176 @@ function clearBattleFx() {
   const view = document.getElementById ? document.getElementById("battle-view") : null;
   if (view && view.classList) view.classList.remove("hitstop");
   if (typeof battle !== "undefined" && battle) battle.fuseFxGen = (battle.fuseFxGen || 0) + 1;
+}
+
+/* ============================================================
+ * 【提案 03：亮閃抽離（Wipe-Up Ascension）】
+ *   攻擊結算後 → 回合 N 彈窗前：棋盤與非保留手牌原地迸出
+ *   白金十字星芒、垂直光柱與上飄方形像素餘燼並昇華離場。
+ * ============================================================ */
+function wipeUpCardRgb(card) {
+  if (!card) return "75,163,227";
+  if (card.type === "number") return "75,163,227";
+  if (card.type === "curse") return "161,20,42";
+  if (card.type === "func") return "168,216,255";
+  if (card.type === "mech" && typeof GREEN_MECHS !== "undefined" && Array.isArray(GREEN_MECHS) && GREEN_MECHS.includes(card.mech)) {
+    return "47,158,68";
+  }
+  return "255,94,120";
+}
+
+function spawnWipeUpFx(cardEl, rgb, opts) {
+  const o = opts || {};
+  const mountTarget = (o.host && o.host.appendChild && o.rect) ? null : cardEl;
+  if (typeof document === "undefined" || !document) return [];
+  const created = [];
+  const color = rgb || "75,163,227";
+
+  let fxRoot = mountTarget;
+  let cleanupRoot = null;
+  if (o.host && o.host.appendChild && o.rect) {
+    fxRoot = document.createElement("div");
+    fxRoot.className = "wipe-fx-anchor";
+    if (fxRoot.style) {
+      fxRoot.style.left = o.rect.left + "px";
+      fxRoot.style.top = o.rect.top + "px";
+      fxRoot.style.width = o.rect.width + "px";
+      fxRoot.style.height = o.rect.height + "px";
+    }
+    o.host.appendChild(fxRoot);
+    cleanupRoot = fxRoot;
+  }
+  if (!fxRoot || !fxRoot.appendChild) return [];
+
+  const flash = document.createElement("span");
+  flash.className = "wipe-flash-layer";
+  fxRoot.appendChild(flash);
+  fxAnimLayer(flash, 380);
+  created.push(flash);
+
+  const pillar = document.createElement("span");
+  pillar.className = "wipe-pillar";
+  if (pillar.style && typeof pillar.style.setProperty === "function") {
+    pillar.style.setProperty("--wipe-rgb", color);
+  }
+  fxRoot.appendChild(pillar);
+  fxAnimLayer(pillar, 420);
+  created.push(pillar);
+
+  const cross = document.createElement("span");
+  cross.className = "wipe-cross";
+  const crossH = document.createElement("span");
+  crossH.className = "wipe-cross-h";
+  const crossV = document.createElement("span");
+  crossV.className = "wipe-cross-v";
+  cross.appendChild(crossH);
+  cross.appendChild(crossV);
+  fxRoot.appendChild(cross);
+  fxAnimLayer(cross, 340);
+  created.push(cross);
+
+  const offsets = [-16, -9, -3, 4, 10, 17];
+  for (let i = 0; i < offsets.length; i++) {
+    const ember = document.createElement("span");
+    ember.className = "wipe-ember" + (i % 2 === 0 ? " is-gold" : "");
+    if (ember.style && typeof ember.style.setProperty === "function") {
+      ember.style.setProperty("--wipe-rgb", color);
+      ember.style.setProperty("--ex", offsets[i] + "px");
+      ember.style.setProperty("--ed", (i * 28) + "ms");
+    }
+    fxRoot.appendChild(ember);
+    fxAnimLayer(ember, 460);
+    created.push(ember);
+  }
+
+  setTimeout(() => {
+    if (cleanupRoot && typeof cleanupRoot.remove === "function") {
+      cleanupRoot.remove();
+      return;
+    }
+    created.forEach(node => {
+      if (node && typeof node.remove === "function") node.remove();
+    });
+  }, 520);
+  return created;
+}
+
+function _spawnWipeUpCardGhost(item) {
+  if (!item || !item.ghostHost || !item.ghostHost.appendChild || !item.rect || typeof document === "undefined" || !document) {
+    return null;
+  }
+  const ghost = document.createElement("div");
+  ghost.className = "wipe-card-ghost anim-wipe-up";
+  if (ghost.style) {
+    ghost.style.left = item.rect.left + "px";
+    ghost.style.top = item.rect.top + "px";
+    ghost.style.width = item.rect.width + "px";
+    ghost.style.height = item.rect.height + "px";
+  }
+  if (item.snap) {
+    ghost.innerHTML = item.snap.html != null ? item.snap.html : "";
+    if (ghost.style) {
+      if (item.snap.background && item.snap.background !== "rgba(0, 0, 0, 0)" && item.snap.background !== "transparent") {
+        ghost.style.background = item.snap.background;
+      }
+      if (item.snap.border) ghost.style.borderColor = item.snap.border;
+      if (item.snap.color) ghost.style.color = item.snap.color;
+    }
+  }
+  item.ghostHost.appendChild(ghost);
+  fxAnimLayer(ghost, 440);
+  setTimeout(() => {
+    if (ghost && typeof ghost.remove === "function") ghost.remove();
+  }, 520);
+  return ghost;
+}
+
+async function playRoundRecallWipeUp(targets, opts) {
+  const list = Array.isArray(targets) ? targets : [];
+  const o = opts || {};
+  const isStale = typeof o.isStale === "function" ? o.isStale : (() => false);
+  const off = (typeof __test !== "undefined") ||
+    (typeof screenTransitionEnabled === "function" && !screenTransitionEnabled()) ||
+    (typeof feedbackMotionOff === "function" && feedbackMotionOff());
+  if (!list.length || off) {
+    list.forEach(t => { if (t && typeof t.onGone === "function") t.onGone(); });
+    if (typeof o.onAllDone === "function") o.onAllDone();
+    return;
+  }
+  const quick = typeof OPTIONS !== "undefined" && OPTIONS && OPTIONS.settlement === "quick";
+  const stepMs = quick ? 16 : 42;
+  const boardGapMs = quick ? 24 : 70;
+  const holdMs = quick ? 180 : 340;
+  let lastKind = null;
+  for (let i = 0; i < list.length; i++) {
+    if (isStale()) return;
+    const item = list[i];
+    if (lastKind && item && item.kind !== lastKind) {
+      await new Promise(res => setTimeout(res, boardGapMs));
+      if (isStale()) return;
+    }
+    lastKind = item ? item.kind : lastKind;
+    if (item && item.ghostHost && item.rect) {
+      // 棋盤格先恢復為完整空方格，再由獨立幽靈卡面與特效錨點昇華（不在棋盤上挖洞）
+      [item.el].concat(item.extraEls || []).forEach(cEl => {
+        if (!cEl) return;
+        cEl.className = "cell";
+        cEl.innerHTML = "";
+        if (cEl.removeAttribute) cEl.removeAttribute("data-desc");
+      });
+      _spawnWipeUpCardGhost(item);
+      spawnWipeUpFx(item.el, wipeUpCardRgb(item.card), { host: item.ghostHost, rect: item.rect });
+    } else if (item && item.el) {
+      if (item.el.classList) item.el.classList.add("anim-wipe-up");
+      spawnWipeUpFx(item.el, wipeUpCardRgb(item.card));
+    }
+    if (item && typeof item.onGone === "function") item.onGone();
+    if (i < list.length - 1) {
+      await new Promise(res => setTimeout(res, stepMs));
+    }
+  }
+  if (!isStale()) {
+    await new Promise(res => setTimeout(res, holdMs));
+    if (!isStale() && typeof o.onAllDone === "function") o.onAllDone();
+  }
 }

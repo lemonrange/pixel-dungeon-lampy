@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIXEL DUNGEON ─ 肉鴿卡牌</title>
+<!-- 像素字體：DotGothic16（含 CJK）＋ Press Start 2P（拉丁數字） -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<!-- v1.6.0 敵方紫色卡牌皮膚（AI 3）：只負責敵棋格子內部，舞台佈局仍在 style.css，兩檔互不覆蓋 -->
+<link rel="stylesheet" href="css/enemy-cards.css">
+</head>
+<body>
+<!-- 巨塔電梯窗景：窗外＝巨塔內部豎井視差，窗內＝車廂門框／窗框隔柵／玻璃斜光；
+     樓層主題與速度由 map.js 控制，純裝飾、不接事件 -->
+<div id="bg-lift" data-scene="gear" data-tone="1" data-pace="map" aria-hidden="true">
+  <div class="lift-sky"></div>
+  <div class="lift-scroll">
+    <div class="lift-tower"></div>
+    <div class="lift-far"></div>
+    <div class="lift-mid"></div>
+    <div class="lift-near"></div>
+    <div class="lift-dust"></div>
+  </div>
+  <div class="lift-streaks"></div>
+  <div class="lift-glass"></div>
+  <div class="lift-mullion"></div>
+  <div class="lift-frame"></div>
+  <div class="lift-car"></div>
+</div>
+<div id="app">
+<h1>◆ PIXEL DUNGEON ◆</h1>
+
+<div id="hud">
+  <span>GOLD <span class="val" id="hud-gold"></span></span>
+  <button class="hud-btn" id="hud-deck-btn" title="查看目前牌組">DECK <span class="val" id="hud-deck"></span></button>
+  <span>FLOOR <span class="val" id="hud-layer"></span></span>
+  <span>HP <span class="val" id="hud-vitals"></span></span>
+  <button class="hud-btn" id="hud-loadout-btn" title="流派與聖物詳情"><span id="hud-loadout"></span></button>
+  <button id="sfx-btn" title="音效開關" aria-label="音效開關" aria-pressed="false"><span class="px-inline-icon" aria-hidden="true" data-px-icon="speaker"></span></button>
+  <button id="options-btn" data-open-options title="選項" aria-label="選項"><span class="px-inline-icon" aria-hidden="true" data-px-icon="gear"></span></button>
+  <button type="button" id="hud-language-toggle" class="language-toggle" data-language-toggle aria-label="切換為英文">EN</button>
+</div>
+
+<!-- ===== 主畫面（標題） ===== -->
+<div class="screen active" id="screen-title">
+  <div class="title-embers-layer" id="title-embers" aria-hidden="true"></div>
+  <div class="title-command" id="title-command" data-panel="stats">
+    <div class="title-top-tools">
+      <button type="button" id="title-options-btn" class="options-trigger title-options-btn" data-open-options title="選項" aria-label="選項"><span class="px-inline-icon" aria-hidden="true" data-px-icon="gear"></span></button>
+      <button type="button" id="title-language-toggle" class="language-toggle title-language-toggle" data-language-toggle aria-label="切換為英文">EN</button>
+    </div>
+    <div class="title-command-main">
+      <div class="meta-title-hud"><span><span class="px-inline-icon" aria-hidden="true" data-px-icon="shard"></span> 餘燼碎晶 <b id="meta-shard-count">0</b></span></div>
+      <div class="title-logo-kicker">ROGUELIKE TACTICAL DECKBUILDER</div>
+      <h1 class="title-logo">◆ PIXEL DUNGEON ◆</h1>
+      <p class="title-sub">肉鴿卡牌 · 無盡深淵</p>
+      <div class="title-scene">
+        <span class="avatar" id="title-player"></span>
+        <span class="avatar" id="title-mascot"></span>
+      </div>
+      <button id="title-continue-btn" hidden>繼續冒險</button>
+      <button id="title-start-btn">開始冒險</button>
+      <p class="title-save-notice" id="active-save-notice" role="status" hidden></p>
+      <p class="title-save-notice" id="meta-save-notice" role="status" hidden></p>
+      <div class="meta-home-actions">
+        <button id="meta-workshop-btn"><span class="px-inline-icon" aria-hidden="true" data-px-icon="shard"></span> 餘燼工坊</button>
+        <button id="meta-codex-btn">地城圖鑑</button>
+        <button id="meta-tech-btn">餘燼科技樹</button>
+      </div>
+      <div class="title-guide">
+        <p class="title-guide-text" id="meta-lamp-line">我是燈燈！點擊「開始冒險」選擇難度，準備好再出發。</p>
+      </div>
+      <p class="title-hint">選擇路線、佈置陣型、擊敗怪物</p>
+    </div>
+    <div class="title-command-tabs" role="tablist" aria-label="戰術指揮所">
+      <button type="button" id="title-stats-tab" role="tab" aria-controls="title-stats" aria-selected="true">■ 戰績</button>
+      <button type="button" id="title-bounty-tab" role="tab" aria-controls="title-bounty" aria-selected="false" tabindex="-1">◆ 懸賞</button>
+    </div>
+    <section class="title-command-panel" id="title-stats" aria-labelledby="title-stats-heading">
+      <h2 id="title-stats-heading">■ 冒險者戰績紀錄</h2>
+      <p>最高通關深度 <b id="meta-best-depth">0 / 33</b></p>
+      <p>標準五層通關 <b id="meta-title-clears">0 次</b></p>
+      <p>無盡最高樓層 <b id="meta-title-endless">尚無紀錄</b></p>
+      <p id="meta-career">通關 0 · 擊殺 0 · 單次熔合 0</p>
+      <p>最高深淵烙印 <b id="meta-title-crest">尚無烙印</b></p>
+      <div id="meta-lane-wall" class="meta-lane-wall" aria-live="polite"></div>
+    </section>
+    <section class="title-command-panel" id="title-bounty" aria-labelledby="title-bounty-heading">
+      <h2 id="title-bounty-heading">◆ 燈燈的地城懸賞</h2>
+      <p>目前配置戒律深度 <b id="meta-title-bounty-depth">0 / 33</b></p>
+      <p>已領戒律首通懸賞 <b id="meta-title-bounty">0 / 55 碎晶</b></p>
+      <p>目前深度首通可領 <b id="meta-title-bounty-due">+0 碎晶</b></p>
+      <p>階梯規則 <b id="meta-title-bounty-tiers">Ⅰ +20／Ⅱ +35／Ⅲ +55</b></p>
+    </section>
+  </div>
+</div>
+
+<!-- ===== 深淵出征整備與餘燼工坊 ===== -->
+<div class="meta-modal hidden" id="meta-prep-modal" role="dialog" aria-modal="true" aria-labelledby="meta-prep-title">
+  <template id="meta-prep-scenery">
+    <div class="stage-bg-layer" id="meta-stage-bg" data-tier="0" aria-hidden="true">
+      <div class="meta-shaft-track meta-shaft-far"></div>
+      <svg class="meta-shaft-gear meta-shaft-gear-tl" viewBox="0 0 24 24" shape-rendering="crispEdges">
+        <path id="meta-shaft-gear-shape" fill-rule="evenodd" d="M10 2h4v3h2l2-2 3 3-2 2v2h3v4h-3v2l2 2-3 3-2-2h-2v3h-4v-3H8l-2 2-3-3 2-2v-2H2v-4h3V8L3 6l3-3 2 2h2V2zm2 7a3 3 0 100 6 3 3 0 000-6z"/>
+      </svg>
+      <svg class="meta-shaft-gear meta-shaft-gear-tr" viewBox="0 0 24 24" shape-rendering="crispEdges">
+        <use href="#meta-shaft-gear-shape"/>
+      </svg>
+      <svg class="meta-shaft-gear meta-shaft-gear-ml" viewBox="0 0 24 24" shape-rendering="crispEdges">
+        <use href="#meta-shaft-gear-shape"/>
+      </svg>
+      <svg class="meta-shaft-gear meta-shaft-gear-br" viewBox="0 0 24 24" shape-rendering="crispEdges">
+        <use href="#meta-shaft-gear-shape"/>
+      </svg>
+      <div class="meta-shaft-track meta-shaft-near"></div>
+      <div class="meta-shaft-glass"></div>
+    </div>
+  </template>
+  <section class="meta-modal-box" id="meta-prep-box">
+    <div class="hazard-tape"></div>
+    <div class="abyss-embers" id="meta-abyss-embers"></div>
+    <div class="tier-flash-bar" id="meta-tier-flash"></div>
+    <header class="meta-prep-header"><h2 id="meta-prep-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_expedition"></span> 出征整備：深淵戒律</h2><button data-meta-close="meta-prep-modal">返回</button></header>
+    <p class="meta-lamp-hint meta-prep-lamp" id="meta-prep-hint" role="status" aria-live="polite">燈燈：同組戒律互斥，跨組可疊加；不選戒律即為標準模式。</p>
+    <button type="button" class="meta-pure-toggle" id="meta-pure-mode-btn">純淨挑戰：關閉（科技加成生效）</button>
+    <div class="meta-tier-ruler tier-0" id="meta-tier-ruler" role="img" aria-label="深淵試煉階段標尺">
+      <span class="meta-tier-slider tier-0" id="meta-tier-slider" aria-hidden="true"></span>
+      <span class="meta-tier-segment is-active" data-tier="0" aria-hidden="true">0 標準</span>
+      <span class="meta-tier-segment" data-tier="1" aria-hidden="true">1–10 警戒</span>
+      <span class="meta-tier-segment" data-tier="2" aria-hidden="true">11–24 深淵</span>
+      <span class="meta-tier-segment" data-tier="3" aria-hidden="true">25–33 終焉</span>
+    </div>
+    <div class="meta-rdi-panel" id="meta-rdi-panel"></div>
+    <div class="meta-edict-groups" id="meta-edict-groups"></div>
+    <div class="meta-prep-summary" id="meta-prep-summary">
+      <p class="meta-prep-lamp" id="meta-prep-lamp-bottom" role="status" aria-live="polite">燈燈：不選戒律也能出發，先把碎晶倍率看清楚再決定！</p>
+      <p class="meta-prep-reward" id="meta-prep-reward"><span class="px-inline-icon" aria-hidden="true" data-px-icon="shard"></span> <span>通關餘燼碎晶倍率：1.00x（預估 +40 碎晶）</span></p>
+    </div>
+    <footer class="meta-prep-footer">
+      <div class="meta-depth-card tier-0" id="meta-depth-card">
+        <span>總試煉深度</span>
+        <b id="meta-depth-value">0 / 33</b>
+        <small id="meta-depth-tier-label">標準地城探索（1.00x 碎晶）</small>
+      </div>
+      <button id="meta-depart-btn"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_ember_flame"></span> 確認出征</button>
+    </footer>
+  </section>
+</div>
+<div class="meta-modal hidden" id="meta-tech-modal" role="dialog" aria-modal="true" aria-labelledby="meta-tech-title">
+  <section class="meta-modal-box meta-tech-box">
+    <header><h2 id="meta-tech-title">◆ 餘燼科技樹｜20 節點</h2><button data-meta-close="meta-tech-modal">關閉</button></header>
+    <div class="meta-tech-top-bar">
+      <div class="meta-tech-meta-badges">
+        <span class="meta-tech-badge" id="meta-tech-progress">已點亮 0 / 20</span>
+        <span class="meta-tech-badge meta-tech-shard-badge"><span class="px-inline-icon" aria-hidden="true" data-px-icon="shard"></span><b id="meta-tech-shards">0</b></span>
+      </div>
+      <p class="meta-tech-intro" id="meta-tech-intro-copy">聚焦調度容錯・經濟補給・防禦底線；前置節點與歷練深度皆須達標。</p>
+      <button type="button" class="meta-pure-toggle" id="meta-tech-pure-toggle" aria-pressed="false">純淨挑戰：關</button>
+    </div>
+    <div class="meta-tech-workbench">
+      <nav class="meta-tech-branches" id="meta-tech-branches" aria-label="科技路線"></nav>
+      <div class="meta-tech-tree" id="meta-tech-nodes"></div>
+      <aside class="meta-tech-detail" id="meta-tech-detail" aria-live="polite"></aside>
+    </div>
+  </section>
+</div>
+<div class="meta-modal hidden" id="meta-workshop-modal" role="dialog" aria-modal="true" aria-labelledby="meta-workshop-title">
+  <section class="meta-modal-box meta-workshop-box">
+    <header><h2 id="meta-workshop-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="shard"></span> 餘燼皮膚工坊</h2><button data-meta-close="meta-workshop-modal">關閉</button></header>
+    <div class="meta-fair-badge">純外觀皮膚・零數值加成</div>
+    <div class="meta-workshop-wallet">持有餘燼碎晶：<b id="meta-workshop-shards">0</b></div>
+    <div class="meta-workshop-layout">
+      <section class="meta-skin-preview" aria-label="外觀試穿預覽">
+        <div class="meta-skin-stage board-classic card-royal" id="meta-skin-stage">
+          <div class="meta-mini-board" aria-hidden="true">
+            <span>4</span><span>×2</span><span>5</span><span>+6</span><span>8</span><span>盾</span><span>3</span><span>7</span><span>★</span>
+          </div>
+        </div>
+        <div>
+          <b id="meta-skin-title">標準深藍石盤</b>
+          <p id="meta-skin-description">選取外觀即可即時預覽；不影響戰鬥數值。</p>
+        </div>
+        <button class="meta-tbc-button" type="button" disabled>鍛造／購買 · To be continued</button>
+      </section>
+      <section class="meta-skin-catalog" aria-label="皮膚櫥窗">
+        <div class="meta-skin-filters" id="meta-skin-filters">
+          <button type="button" data-skin-filter="all" class="active">全部外觀</button>
+          <button type="button" data-skin-filter="board">棋盤皮膚</button>
+          <button type="button" data-skin-filter="card">卡牌皮膚</button>
+        </div>
+        <div class="meta-skin-grid" id="meta-workshop-items"></div>
+      </section>
+    </div>
+  </section>
+</div>
+<div class="meta-modal hidden" id="meta-codex-modal" role="dialog" aria-modal="true" aria-labelledby="meta-codex-title">
+  <section class="meta-modal-box meta-codex-box">
+    <header><h2 id="meta-codex-title">地城圖鑑 · 混合檔案牆</h2><button data-meta-close="meta-codex-modal">關閉</button></header>
+    <div class="meta-codex-progress">
+      <div><span>流派深淵烙印</span><b id="meta-codex-stamps-value">0 / 4</b><i><span id="meta-codex-stamps-fill"></span></i></div>
+      <div><span>最高試煉深度</span><b id="meta-codex-depth-value">0 / 33</b><i><span id="meta-codex-depth-fill"></span></i></div>
+      <div><span>首領／聖物檔案</span><b id="meta-codex-archive-value">0 / 4</b><i><span id="meta-codex-archive-fill"></span></i></div>
+    </div>
+    <div class="meta-codex-filters" id="meta-codex-filters">
+      <button type="button" data-codex-filter="all" class="active">全部</button>
+      <button type="button" data-codex-filter="stamp">流派烙印</button>
+      <button type="button" data-codex-filter="boss">首領</button>
+      <button type="button" data-codex-filter="relic">聖物</button>
+    </div>
+    <div class="meta-codex-layout">
+      <div class="meta-codex-grid" id="meta-codex-groups"></div>
+      <aside class="meta-codex-dossier" id="meta-codex-dossier" aria-live="polite">
+        <div class="meta-dossier-body" id="meta-codex-dossier-body">
+          <header><div><b id="meta-codex-entry-title">選擇一份檔案</b><small id="meta-codex-entry-sub">點選左側徽章查看紀錄</small></div><code id="meta-codex-entry-code">—</code></header>
+          <p>通關紀錄：<b id="meta-codex-entry-record">尚無紀錄</b></p>
+          <p>檔案狀態：<b id="meta-codex-entry-status">未選取</b></p>
+          <p id="meta-codex-entry-lore">烙印、首領與聖物的情報將隨冒險逐步解鎖。</p>
+          <blockquote id="meta-codex-entry-note">燈燈筆記：「先找一份檔案看看吧！」</blockquote>
+        </div>
+      </aside>
+    </div>
+  </section>
+</div>
+<div class="meta-transition hidden" id="meta-transition" aria-hidden="true">
+  <div class="meta-blackout" id="meta-blackout"></div>
+  <div class="meta-beam" id="meta-beam"></div>
+</div>
+<template id="deferred-game-screens"></template>
+
+<!-- ===== 地圖 ===== -->
+<div class="screen" id="screen-map">
+  <h2>選擇路線</h2>
+  <div id="map"></div>
+  <p class="hint">戰鬥　精英　商店　鍛造爐　聖泉　競技場　休息　BOSS</p>
+  <div class="lamp-map-dock" id="lamp-map-dock">
+    <div class="lamp-speech-bubble" id="lamp-map-message" role="status" aria-live="polite"></div>
+    <button class="lamp-sprite-button" id="lamp-map-sprite" type="button" aria-label="點擊燈燈切換陪伴台詞"></button>
+    <button class="lamp-map-toggle" id="lamp-map-toggle" type="button" aria-expanded="true">收起</button>
+  </div>
+</div>
+
+<!-- ===== 戰鬥 ===== -->
+<div class="screen" id="screen-battle">
+  <div class="battle-view view-stage" id="battle-view">
+
+    <!-- 玩家行動值：貼戰鬥畫面左緣的長直條（水位＝行動值），見 CSS #player-hp-wrap -->
+    <div class="hp-bar-wrap" id="player-hp-wrap">
+      <div class="hp-bar-ghost" id="player-hp-ghost"></div>
+      <div class="hp-bar" id="player-hp"></div>
+      <div class="hp-text" id="player-hp-label"></div>
+    </div>
+
+    <!-- 頂部：玩家（左）與怪物血量（中） -->
+    <div class="bv-top">
+      <div class="bv-side bv-player">
+        <div class="label player-turn-banner">
+          <span class="avatar player-avatar-anchor" id="player-avatar" aria-hidden="true"></span>
+          <span id="player-hp-text"></span>
+        </div>
+        <!-- 左側可熔合提示面板（v1.4.6）：與玩家資訊條同一個垂直 flex 容器（gap 10px），
+             所以一定落在白色資訊條「下方」，大字模式也不會往上壓到頭像或行動值數字。
+             滑過／點擊條目會讓棋盤或手牌上對應的材料卡發光（見 CSS #battle-fusion-hints） -->
+        <div id="battle-fusion-hints">
+          <p class="fh-title">本回合可熔合</p>
+          <div class="fh-list" id="fusion-hint-list"></div>
+          <p class="fh-empty" id="fusion-hint-empty">暫無可用配方</p>
+          <!-- v1.7.25：真傷濺射拆解（嵌在面板底部，無真傷時整列隱藏） -->
+          <div class="splash-breakdown hidden" id="splash-breakdown"></div>
+        </div>
+      </div>
+      <div class="bv-side bv-monster">
+        <div class="label">
+          <!-- v1.5.2 怪物頭像並排嵌入資訊列左側（比照玩家側），清空棋盤上方空間 -->
+          <span><span class="avatar" id="monster-avatar"></span><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_oni_crest"></span> <span id="monster-name">怪物</span></span>
+          <span id="monster-hp-text"></span>
+        </div>
+        <div class="hp-bar-wrap" id="monster-hp-wrap">
+          <div class="hp-bar-ghost" id="monster-hp-ghost"></div>
+          <div class="hp-bar" id="monster-hp"></div>
+          <!-- v1.7.25：出招前真傷預扣（硬邊斜紋），無真傷時整段隱藏 -->
+          <div class="hp-true-preview hidden" id="monster-hp-true"></div>
+          <div class="hp-text" id="monster-hp-label"></div>
+          <!-- v1.7.27：真傷預扣文字標（硬邊紅牌，貼在血條右上） -->
+          <div class="hp-true-tag hidden" id="monster-hp-true-tag"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右側戰情面板（v1.3.6 排版整修）：戰報鈕在最上方，往下依序是怪物特性卡、聖物欄，
+         各區塊等寬同欄，形成一整條垂直面板；日誌展開時往下推，不蓋住卡片。
+         v1.5.3：DAMAGE 總傷害框是面板最底的第 5 塊（僅結算期間出現，見下方註解） -->
+    <div id="battle-side">
+      <!-- v1.7.25：純乘區狀態徽章（只亮燈，不顯示最終傷害算式）＋開關（localStorage 記憶） -->
+      <div id="mult-zone-bar">
+        <div class="mult-zone-head">
+          <span class="mult-zone-title">乘區</span>
+          <button id="mult-zone-toggle" type="button">乘區：開</button>
+        </div>
+        <div class="mult-chips" id="mult-zone-chips"></div>
+      </div>
+      <button id="log-btn" title="戰鬥日誌" aria-controls="log-wrap" aria-expanded="false">戰報</button>
+      <div id="log-wrap" class="collapsed" aria-hidden="true" inert>
+        <p class="log-title">戰鬥日誌</p>
+        <div id="log"></div>
+      </div>
+      <div class="side-card" id="side-trait-card">
+        <p class="side-title">怪物特性</p>
+        <div class="side-trait-flex">
+          <!-- v1.5.1 敵我共用 5×5 棋盤：怪物直接站在主棋盤上，舊的迷你 3×3 縮圖（#monster-strip）已移除；
+               這裡只留全畫面唯一的怪物特性文字節點（renderMonsterInfo() 寫入） -->
+          <p class="monster-trait" id="monster-trait"></p>
+        </div>
+      </div>
+      <div class="side-card" id="side-relic-card">
+        <p class="side-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_relic_gem"></span> 聖物</p>
+        <div id="side-relic-body"></div>
+      </div>
+      <!-- v1.5.3：DAMAGE 總傷害框從怪物血條下方搬到聖物卡下方（側欄最底，出現時不推擠其他卡片）。
+           平時（佈陣／手動放下棋盤檢視）display:none，只有「確認攻擊」結算演出期間
+           （#battle-view.is-resolving）才浮現，詳見 CSS「DAMAGE 總傷害框」段。 -->
+      <div class="damage-panel" id="damage-panel">
+        <p class="dmg-label">DAMAGE</p>
+        <p class="dmg-value" id="damage-total">0</p>
+        <p class="dmg-note" id="damage-note">等待攻擊</p>
+      </div>
+    </div>
+
+    <!-- 敵方頭像列（v1.5.0 一鏡到底）：舊的 3×3 怪物陣型舞台收成上方一條精簡橫幅，
+         敵方棋子本體直接站在下方 5×5 主棋盤上排；DAMAGE 面板已移到右側欄聖物卡下方（結算期間才顯示）。
+         v1.5.2：怪物頭像已搬進 bv-top 怪物資訊列，舞台只剩燈光裝飾（結算聚光效果沿用） -->
+    <div class="stage-scene" id="stage-scene">
+      <div class="spotlight"></div>
+      <div class="spotlight-pool"></div>
+      <div class="stage-floor"></div>
+    </div>
+
+    <!-- 棋盤（v1.5.0 一鏡到底：恆為正面立起的 5×5 主戰場，敵我共用；偷看層已移除） -->
+    <div class="board-stage" id="board-stage">
+      <div id="board"></div>
+    </div>
+
+    <!-- 圖二：出牌列（v1.5.1 一鏡到底：眼睛切換鈕已移除，佈陣恆為主棋盤鏡頭）
+         v1.5.5：棋盤與手牌之間的操作提示條已永久移除（不佔垂直高度、不壓行動值條） -->
+    <div class="play-tray" id="play-tray">
+      <div class="play-main">
+        <div id="hand">
+          <!-- 手牌分兩行：上行＝藍色數字卡、下行＝紅色機制卡＋白色物品卡＋詛咒卡 -->
+          <div class="hand-row hand-blue" id="hand-blue"></div>
+          <div class="hand-row hand-red" id="hand-red"></div>
+        </div>        <div class="play-side">
+          <!-- v1.5.2 棋盤拿起／放下視角切換：放下＝交鋒舞台（敵棋跳出並排、手牌收起） -->
+          <button id="lift-btn" title="放下棋盤看交鋒／拿起棋盤佈陣">放下棋盤</button>
+          <button id="confirm-btn">確認攻擊</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 戰後商店：普通戰鬥勝利後從底部彈出的卡包抽卡面板（取代三選一獎勵） -->
+    <div id="post-shop" class="hidden">
+      <p class="post-shop-title">戰後商店</p>
+      <p class="post-shop-sub">戰利品 <span class="val" id="post-shop-earned">0</span> 金幣 ／ 持有 <span class="val" id="post-shop-gold">0</span> 金幣</p>
+      <div class="post-packs" id="post-packs"></div>
+      <p class="post-shop-result" id="post-shop-result">挑一個卡包試試手氣（內容隨機，買多少都可以）</p>
+      <button id="post-shop-close">結束購物，繼續冒險</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== 獎勵 ===== -->
+<div class="screen" id="screen-reward">
+  <h2>戰鬥勝利！</h2>
+  <p>獲得 <span class="val" id="reward-gold">0</span> 金幣</p>
+  <p class="hint">選擇一張卡加入牌組：</p>
+  <div class="card-row" id="reward-cards"></div>
+  <button id="reward-upgrade-btn">改為升級現有卡</button>
+</div>
+
+<!-- ===== 商店 ===== -->
+<div class="screen" id="screen-shop">
+  <h2>商店</h2>
+  <p class="hint">購買卡牌／服務／永久強化；錢太多就重新進貨或 ★+2 直升</p>
+  <div class="card-row" id="shop-items"></div>
+  <div class="passive-row" id="shop-passives"></div>
+  <button id="shop-refresh-btn"><span>重新進貨</span> <span class="px-price"><span class="px-inline-icon" aria-hidden="true" data-px-icon="coin"></span><span>15</span><span class="px-price-unit">金幣</span></span></button>
+  <button id="shop-leave-btn">離開商店</button>
+</div>
+
+<!-- ===== 休息 ===== -->
+<div class="screen" id="screen-rest">
+  <h2>休息點</h2>
+  <p class="rest-ap" id="rest-ap"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_ember_flame"></span> 營火燒得正旺：本次休息只能擇一行動</p>
+  <p class="hint">每個行動消耗 1 行動點；用完或按「出發」離開</p>
+  <div class="rest-choices">
+    <button id="rest-heal-btn" data-desc="休整：回復 40% 最大行動值；若行動值已滿，改為最大行動值 +5"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_ember_flame"></span> 休整（回復行動值）</button>
+    <button id="rest-forge-btn" data-desc="鍛造：從牌組挑一張卡直接 ★+1 升星">鍛造（★+1 一張卡）</button>
+    <button id="rest-purify-btn" data-desc="淨化：永久移除一張卡並獲得 10 金幣（牌組至少保留 4 張）">淨化（刪 1 張＋10 金幣）</button>
+  </div>
+  <button id="rest-depart-btn"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_depart_boot"></span> 出發（結束休息）</button>
+</div>
+
+<!-- ===== 牌組選擇（升級／刪牌／熔合用） ===== -->
+<div class="screen" id="screen-deck">
+  <h2 id="deck-title">選擇要升級的卡</h2>
+  <p class="hint" id="deck-msg"></p>
+  <div id="deck-list"></div>
+  <button id="deck-cancel-btn">取消</button>
+</div>
+
+<!-- ===== 輪次結算（無盡模式） ===== -->
+<div class="screen" id="screen-cycle">
+  <h2 id="cycle-title"></h2>
+  <p id="cycle-detail"></p>
+  <p class="hint">選一項永久成長，接著進入下一輪：</p>
+  <div class="cycle-choices">
+    <button id="cycle-hp"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_growth_heart"></span> 最大行動值 +10（回滿）</button>
+    <button id="cycle-upgrade"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_star_rank"></span> 升級一張卡</button>
+    <button id="cycle-cards"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_hand_plus"></span> 獲得 2 張隨機卡</button>
+  </div>
+  <div class="lamp-report-stamp hidden" id="lamp-cycle-report" aria-live="polite">
+  <button class="lamp-sprite-button lamp-report-sprite" id="lamp-cycle-report-sprite" type="button" aria-label="點擊燈燈切換戰報評語"></button>
+  <div class="lamp-report-copy">
+    <span class="lamp-report-tag" id="lamp-cycle-report-tag"></span>
+    <p class="lamp-report-text" id="lamp-cycle-report-text"></p>
+  </div>
+  </div>
+</div>
+
+<!-- ===== 結束 ===== -->
+<div class="screen" id="screen-end">
+  <h2 id="end-title"></h2>
+  <p id="end-detail"></p>
+  <section class="defeat-review hidden" id="defeat-review" aria-live="polite">
+    <h3 id="defeat-review-title"></h3>
+    <p id="defeat-review-advice"></p>
+    <p class="defeat-pity">陣亡保底碎晶依抵達層數增加；不影響戰鬥數值。</p>
+  </section>
+  <div class="end-actions">
+    <button id="end-restart-btn">重新開始一局</button>
+    <button id="end-title-btn">返回主畫面</button>
+  </div>
+  <div class="lamp-report-stamp hidden" id="lamp-end-report" aria-live="polite">
+    <button class="lamp-sprite-button lamp-report-sprite" id="lamp-end-report-sprite" type="button" aria-label="點擊燈燈切換戰報評語"></button>
+    <div class="lamp-report-copy">
+      <span class="lamp-report-tag" id="lamp-end-report-tag"></span>
+      <p class="lamp-report-text" id="lamp-end-report-text"></p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 5 層標準通關：凱旋雙軌抉擇彈窗 ===== -->
+<div id="victory-modal" class="victory-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victory-modal-title">
+  <div class="victory-card">
+    <div class="victory-banner" id="victory-modal-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_trophy"></span> 試煉達成！5 層標準通關勝利</div>
+    <div class="reward-summary-box" id="victory-modal-summary"></div>
+    <div class="dual-choice-grid">
+      <div class="choice-panel">
+        <div>
+          <div class="choice-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_trophy"></span> 選項 A：榮耀凱旋（立即結算）</div>
+          <p class="choice-desc">全額領取餘燼碎晶、刷新最高通關深度紀錄並進入勝利結算頁。</p>
+        </div>
+        <button id="victory-claim-btn" class="primary"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_trophy"></span> 榮耀凱旋（立即結算）</button>
+      </div>
+      <div class="choice-panel endless-box">
+        <div>
+          <div class="choice-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_ember_flame"></span> 選項 B：無盡深淵（第 6 層＋）</div>
+          <p class="choice-desc">提前將通關碎晶安全存檔保底，保留當前牌組與聖物繼續挑戰第 6 層以上無盡模式（每推進一層額外追加碎晶）。</p>
+        </div>
+        <button id="victory-endless-btn"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_infinity"></span> 踏入無盡深淵（第 6 層＋）</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 吉祥物「燈燈」的引導提示框（在 #app 內，跟介面一起縮放，不蓋住右下角按鈕） ===== -->
+<div id="guide" class="hidden">
+  <div class="guide-head">
+    <span class="guide-mascot" id="guide-mascot"></span>
+    <p class="guide-name">燈燈</p>
+  </div>
+  <p class="guide-text" id="guide-text"></p>
+  <div class="guide-actions">
+    <button id="guide-btn" class="hidden">下一步</button>
+    <button id="guide-skip">跳過教學</button>
+  </div>
+</div>
+
+<!-- 教學箭頭：燈燈講到哪個元素，箭頭就指向哪個（位置由 tutorial.js 依目標換算） -->
+<div id="guide-arrow" class="hidden"></div>
+
+</div><!-- /#app -->
+
+<template id="deferred-game-overlays"></template>
+
+<!-- ===== 選項面板（字體大小／數字字體／傷害呈現／結算方式） ===== -->
+<div id="options-modal" class="hidden">
+  <div class="options-box">
+    <h3>選項</h3>
+    <div id="opt-groups"></div>
+    <div id="opt-save-block" class="opt-block opt-save-block">
+      <p class="opt-label">存檔備份</p>
+      <div class="opt-row">
+        <button id="options-export-file" class="opt-btn" type="button">匯出存檔 (.json)</button>
+        <button id="options-copy-save" class="opt-btn" type="button">複製存檔碼</button>
+        <button id="options-import-file" class="opt-btn" type="button">匯入存檔 (.json)</button>
+        <button id="options-paste-toggle" class="opt-btn" type="button">貼上存檔碼</button>
+      </div>
+      <input id="options-save-file-input" class="hidden" type="file" accept=".json,application/json">
+      <div id="opt-save-paste-wrap" class="opt-save-paste-wrap hidden">
+        <textarea id="opt-save-input" class="opt-save-input" rows="3" placeholder="在此貼上匯出的 JSON 存檔內容…"></textarea>
+        <div class="opt-save-paste-actions">
+          <button id="options-import-apply" class="opt-btn opt-btn-accent" type="button">套用匯入</button>
+        </div>
+      </div>
+      <p id="opt-save-status" class="opt-hint opt-save-status"></p>
+    </div>
+    <p class="options-foot">設定會自動記住，下次開啟遊戲沿用。</p>
+    <button id="options-replay-tutorial">重看新手教學</button>
+    <button id="options-close-btn">關閉</button>
+  </div>
+</div>
+
+<!-- ===== 卡牌全屏彈窗：獲得／失去卡時顯示 ===== -->
+<div id="card-popup" class="hidden">
+  <div class="card-popup-box">
+    <p class="card-popup-title" id="card-popup-title"></p>
+    <div class="card-popup-cards" id="card-popup-cards"></div>
+    <p class="card-popup-desc" id="card-popup-desc"></p>
+    <button id="card-popup-btn">收下</button>
+  </div>
+</div>
+
+<!-- ===== 聖物三選一彈窗（v1.6.1）：精英／Boss 勝利掉落——
+      從未持有的聖物池隨機開最多 3 個挑 1 個；剩 1~2 個照樣彈出（優雅降級） ===== -->
+<div id="relic-popup" class="hidden">
+  <div class="card-popup-box">
+    <p class="card-popup-title" id="relic-popup-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_relic_gem"></span> 聖物三選一</p>
+    <p class="relic-popup-sub" id="relic-popup-sub"></p>
+    <div class="relic-choices" id="relic-popup-cards"></div>
+    <button id="relic-popup-skip">跳過（不領取）</button>
+  </div>
+</div>
+
+<!-- ===== 開局起手三選一彈窗（v1.8.x）：10 套抽 3 套橫向並排 ===== -->
+<div id="loadout-popup" class="hidden">
+  <div class="card-popup-box loadout-box">
+    <p class="loadout-head" id="loadout-title">目前選定：</p>
+    <div class="lamp-stripe-dialog" id="lamp-loadout-dialog">
+      <button class="lamp-sprite-button" id="lamp-loadout-sprite" type="button" aria-label="點擊燈燈切換流派點評"></button>
+      <p id="lamp-loadout-comment" aria-live="polite"></p>
+    </div>
+    <div class="loadout-grid" id="loadout-grid"></div>
+    <button id="loadout-confirm">確認出發</button>
+  </div>
+</div>
+
+<!-- ===== 唯讀查閱彈窗：目前牌組／流派與聖物（v1.8.x） ===== -->
+<div id="deck-overview" class="hidden">
+  <div class="card-popup-box hud-popup-box">
+    <p class="card-popup-title">目前牌組一覽</p>
+    <div class="hud-popup-body" id="deck-overview-body"></div>
+    <button id="deck-overview-close">關閉</button>
+  </div>
+</div>
+<div id="loadout-details" class="hidden">
+  <div class="card-popup-box hud-popup-box">
+    <p class="card-popup-title">流派與聖物詳情</p>
+    <div class="hud-popup-body" id="loadout-details-body"></div>
+    <button id="loadout-details-close">關閉</button>
+  </div>
+</div>
+
+<!-- ===== 模組（依賴順序載入） ===== -->
+<script src="js/icons.js"></script>
+<script src="js/config.js"></script>
+<script src="js/state.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/options.js"></script>
+<!-- 英文語言包＋翻譯引擎：這兩行與 js/lang-en.js 一起刪掉，遊戲就回純中文 -->
+<script src="js/lang-en.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/loadouts.js"></script>
+<script src="js/enemy-board.js"></script>
+<script src="js/map.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/drag.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/battle-ui.js"></script>
+<script src="js/battle-flow.js"></script>
+<script src="js/tutorial.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/run-persistence.js"></script>
+<script src="js/meta-progression.js"></script>
+<script src="js/lamp-companion.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

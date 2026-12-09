@@ -44,7 +44,8 @@ function cardDesc(card) {
     const m = MECHANISMS[card.mech];
     const shape = (m.w || 1) > 1 || (m.h || 1) > 1 ? ` ／ 佔 ${m.w}×${m.h} 格` : "";
     const req = m.req && m.req.text ? ` ／ 限制：${m.req.text}` : "";
-    return `${m.name}${lv}：${m.desc}${shape}${req}`;
+    const base = card.bonusBase > 0 ? ` ／ 已累積基礎傷害 +${card.bonusBase}` : "";
+    return `${m.name}${lv}：${m.desc}${shape}${req}${base}`;
   }
   const f = FUNC_CARDS[card.func];
   return `${f.name}${lv}：${f.desc}（消耗：打出後移除，不進棄牌堆）`;
@@ -137,6 +138,8 @@ function findMerge(a, b) {
       tpl[k] = a[k];
     }
     const merged = makeCard(tpl);
+    const totalBonusBase = (a.bonusBase || 0) + (b.bonusBase || 0);
+    if (totalBonusBase > 0) merged.bonusBase = totalBonusBase;
     const baseLv = Math.max(0, a.level || 0);
     merged.level = targetLevel;
     applyLevelGrowth(merged, Math.max(0, targetLevel - baseLv));
@@ -151,6 +154,8 @@ function findMerge(a, b) {
       const tpl = { ...r.out };
       delete tpl.level;
       const merged = makeCard(tpl);
+      const totalBonusBase = (ma.bonusBase || 0) + (mb.bonusBase || 0);
+      if (totalBonusBase > 0) merged.bonusBase = totalBonusBase;
       merged.level = targetLevel;
       applyLevelGrowth(merged, targetLevel);
       // 合體必須比兩張單卡更強：下限保底＝材料下限之和
@@ -171,6 +176,8 @@ function findMerge(a, b) {
       tpl[k] = pick[k];
     }
     const merged = makeCard(tpl);
+    const totalBonusBase = (a.bonusBase || 0) + (b.bonusBase || 0);
+    if (totalBonusBase > 0) merged.bonusBase = totalBonusBase;
     const baseLv = Math.max(0, pick.level || 0);
     merged.level = targetLevel;
     applyLevelGrowth(merged, Math.max(0, targetLevel - baseLv));
@@ -229,14 +236,14 @@ function mechParams(card) {
     case "blood_altar":    return { phase: "mult", mult: Math.round((3 + 0.25 * lvl) * 100) / 100, scope: "around", healOnDevour: 8 };
     case "absolute_order": return { phase: "mult", mult: Math.round((2.8 + 0.2 * lvl) * 10) / 10, scope: "around", evenize: true };
     case "assassin_star":  return { phase: "special", singleAdd: 10, singleMult: 3 + 0.5 * lvl, scope: "cross" };
-    case "abyss_maw":      return { phase: "special", devour: true, devourBoth: true };
+    case "abyss_maw":      return { phase: "special", flat: card.bonusBase || 0, devour: true, devourBoth: true };
     case "overclock_core": return { phase: "mult", mult: Math.round((2.8 + 0.3 * lvl) * 10) / 10, scope: "around" };
     case "holy_bastion":   return { phase: "special", shieldRate: 1.0 + 0.1 * lvl };
     case "rail_array":     return { phase: "special", colPer: 12 + 4 * lvl, scope: "col", fullMult: 2.5 };
     case "infinite_loop":  return { phase: "add", combineLR: true, plus: 3 * lvl, copySum: true };
     case "perpetual_core": return { phase: "special", perCard: 6 + 2 * lvl, scope: "around" };
     case "golden_idol":    return { phase: "special", shieldRate: 0.8 + 0.1 * lvl };
-    case "soul_scythe":    return { phase: "special", devour: true, lifestealMax: 0.25 };
+    case "soul_scythe":    return { phase: "special", flat: card.bonusBase || 0, devour: true, lifestealMax: 0.25 };
     // 幾何型機制卡（v1.3.0 空間策略強化）
     case "cornerstone": return { phase: "add", add: 5 + 3 * lvl, scope: "all" };
     case "fullhouse":   return { phase: "add", add: 3 + lvl, scope: "row", rowFillMult: Math.round((1.5 + 0.25 * lvl) * 100) / 100 };
@@ -246,62 +253,57 @@ function mechParams(card) {
 }
 
 /* ============================================================
- * 【傷害結算】順序：① 加 → ② 乘 → ③ 特殊（玩家與怪物共用）
+ * 【傷害結算】順序：① 加 → ② 乘 → ③ 特殊 → ④ 引爆波（玩家與怪物共用）
  * opts.warp / opts.warpAdd：空間摺疊道具（全場範圍＋額外加值）
  * 回傳 numbers / mechs 供動畫播放，以及結算後要處理的副作用：
  *   shield（護盾）、devour（永久刪牌）、chill（下回合數值減半）
  * ============================================================ */
-function calculateDamage(board, opts) {
-  const o = opts || {};
+function _collectBoardNumbers(board) {
   const N = board.length;
-
-  // 數字卡（含特殊骰被動：不穩定骰奇數→1 並抽 1 張牌、偶數 ×1.5）
   const numbers = [];
-  let chaosLucky = 0;      // 不穩定骰奇數補償：結算後要抽的牌數
+  let chaosLucky = 0;
   for (let r = 0; r < N; r++) {
     for (let c = 0; c < N; c++) {
       const cell = board[r][c];
       if (!cell || cell.type !== "number") continue;
-      const raw = cell.value;
-      let eff;
+      const fallbackVal = Number.isFinite(Number(cell.min)) ? Number(cell.min) : 1;
+      const raw = Number.isFinite(Number(cell.value)) ? Number(cell.value) : fallbackVal;
+      let eff = raw;
       if (cell.dice === "chaos") {
         if (raw % 2 === 0) eff = Math.round(raw * 1.5);
-        else { eff = 1; chaosLucky++; }   // 奇數落空變 1，結算後每張補抽 1 張牌
+        else { eff = 1; chaosLucky++; }
       } else if (cell.dice === "chaos_giant") {
         eff = raw % 2 === 0 ? Math.round(raw * 1.5) : Math.floor(raw / 2);
       } else if (cell.dice === "lucky_even") {
         eff = Math.round(raw * 1.5);
-      } else {
-        eff = raw;
       }
       numbers.push({ r, c, uid: cell.uid, dice: cell.dice || null, primed: !!cell.primed, raw, base: eff, value: eff });
     }
   }
-
-  // 超新星骰：結算時對周圍 8 格數字卡濺射自身點數
   for (const n of numbers) {
     if (n.dice !== "supernova") continue;
     for (const t of numbers) {
-      if (t === n) continue;
-      if (Math.abs(t.r - n.r) <= 1 && Math.abs(t.c - n.c) <= 1) {
+      if (t !== n && Math.abs(t.r - n.r) <= 1 && Math.abs(t.c - n.c) <= 1) {
         t.value = Math.round(t.value + n.base);
       }
     }
   }
+  return { numbers, chaosLucky };
+}
 
-  // 機制卡：先固定影響範圍（多格卡以實際佔用格判定，同一張卡只算一次）
+function _collectBoardMechs(board, numbers, warp) {
+  const N = board.length;
   const mechs = [];
   const seenMechs = new Set();
   for (let r = 0; r < N; r++) {
     for (let c = 0; c < N; c++) {
       const cell = board[r][c];
-      if (!cell || cell.type !== "mech") continue;
-      if (seenMechs.has(cell)) continue;
+      if (!cell || cell.type !== "mech" || seenMechs.has(cell)) continue;
       seenMechs.add(cell);
       const params = mechParams(cell);
       const cells = footprintOf(board, cell);
       const own = (n) => cells.some(p => p.r === n.r && p.c === n.c);
-      const scope = o.warp ? "all" : (params.scope || "around");
+      const scope = warp ? "all" : (params.scope || "around");
       const inRange = (n) => {
         if (own(n)) return false;
         if (scope === "all") return true;
@@ -312,17 +314,28 @@ function calculateDamage(board, opts) {
         if (scope === "diag") return cells.some(p => Math.abs(p.r - n.r) === Math.abs(p.c - n.c));
         return cells.some(p => Math.abs(p.r - n.r) <= 1 && Math.abs(p.c - n.c) <= 1);
       };
-      const affected = numbers.filter(inRange);
       mechs.push({
         r, c, key: cell.mech, phase: params.phase, params, mult: params.mult || 1,
-        affected, cells, bonus: 0, note: "", card: cell,
+        affected: numbers.filter(inRange), cells, bonus: 0, note: "", card: cell,
       });
     }
   }
+  return mechs;
+}
 
-  // ① 加：加法效果先疊上去（雙生連結則是左右合併取和）
-  const tempCards = [];   // 結算中產生的臨時複製卡（虛空裂隙／無限迴圈）
-  let heal = 0;           // 回復生命（翡翠藤蔓／生命之泉／血魔祭壇）
+function _applyChillEffect(m, chill) {
+  if (!m.params.chill) return;
+  if (typeof hasRelic === "function" && hasRelic("fuse")) {
+    m.note = "保險絲吸收冷卻";
+  } else {
+    m.affected.forEach(n => { if (n.uid != null) chill.push(n.uid); });
+    m.note = `周圍 ${m.affected.length} 張將冷卻`;
+  }
+}
+
+function _applyAddPhase(board, numbers, mechs, opts, tempCards) {
+  const N = board.length;
+  let heal = 0;
   const inCross = (m, n) => m.cells.some(p => Math.abs(p.r - n.r) + Math.abs(p.c - n.c) === 1);
   for (const m of mechs) {
     if (m.phase !== "add") continue;
@@ -355,11 +368,11 @@ function calculateDamage(board, opts) {
           if (inCross(m, a)) a.value = Math.round(a.value * m.params.crossMult);
         }
       }
-      // 滿員戰鼓：放置的橫列補滿 4 格 → 該列數字再乘 rowFillMult（幾何完成獎勵）
       if (m.params.rowFillMult) {
         let filled = 0;
         for (let c2 = 0; c2 < N; c2++) if (board[m.r][c2]) filled++;
         if (filled >= N) {
+          m.rowFilled = true;
           for (const a of m.affected) a.value = Math.round(a.value * m.params.rowFillMult);
           m.note = `+${m.params.add}，橫列補滿再 ×${m.params.rowFillMult}`;
         } else {
@@ -368,22 +381,17 @@ function calculateDamage(board, opts) {
       }
       if (!m.note) m.note = `+${m.params.add}${m.params.crossAdd ? `（十字再 +${m.params.crossAdd}）` : ""}${m.params.crossMult ? `（交點 ×${m.params.crossMult}）` : ""}`;
     }
-    // 翡翠藤蔓：加成同時回復生命（周圍要有數字卡才生效）
     if (m.params.healFlat && m.affected.length) {
       heal += m.params.healFlat;
       m.note = (m.note ? m.note + "，" : "") + `回復 ${m.params.healFlat} HP`;
     }
   }
-  // 空間摺疊：全場數字額外加值
-  if (o.warp && o.warpAdd) numbers.forEach(n => { n.value = Math.round(n.value + o.warpAdd); });
+  if (opts.warp && opts.warpAdd) numbers.forEach(n => { n.value = Math.round(n.value + opts.warpAdd); });
+  return heal;
+}
 
-  // ② 乘：條件型（奇偶、孤狼）以 ① 之後的數值判定
-  const chill = [];   // 過載：受影響的數字卡下一次抽到時減半
-  let shield = 0;     // 聖光祭壇轉出的護盾
-  let soulStealMax = 0;  // 噬魂死神：總傷害轉永久最大生命比例
-  const devour = [];  // 吞噬者要永久移除的卡
-  // 狂暴堆疊（v1.3.0 對賭）：場上 2 張以上狂暴 → 每張倍率再 +1（×2 變 ×3），
-  // 交換條件是怪物該回合攻擊 +50%（battle-flow 依 result.berserkStacked 加成）
+function _applyMultPhase(mechs, tempCards, chill) {
+  let shield = 0;
   const berserkStacked = mechs.filter(m => m.key === "berserk").length >= 2;
   for (const m of mechs) {
     if (m.phase !== "mult") continue;
@@ -393,7 +401,6 @@ function calculateDamage(board, opts) {
       m.mult = (allOdd || allEven) ? m.params.mult : m.params.fallback;
       m.note = allOdd ? "全奇數" : allEven ? "全偶數" : "奇偶混雜";
     } else if (m.params.loneOnly) {
-      // 孤狼：1 張滿倍率、2 張妥協 ×2、3 張以上罷工
       if (m.affected.length === 1) {
         m.mult = m.params.mult;
         m.note = "單核觸發";
@@ -404,15 +411,12 @@ function calculateDamage(board, opts) {
         m.mult = 1;
         m.note = `周圍 ${m.affected.length} 張，無效`;
       }
+    } else if (m.key === "berserk" && berserkStacked) {
+      m.mult = m.mult + 1;
+      m.note = `雙狂暴 ×${m.mult}（怪物反噬 +50%）`;
     } else {
-      if (m.key === "berserk" && berserkStacked) {
-        m.mult = m.mult + 1;   // 堆疊：×(2+級) → ×(3+級)
-        m.note = `雙狂暴 ×${m.mult}（怪物反噬 +50%）`;
-      } else {
-        m.note = `×${m.mult}`;
-      }
+      m.note = `×${m.mult}`;
     }
-    // 絕對秩序：先把周圍數字歸正為偶數（奇數 +1）
     if (m.params.evenize) {
       for (const a of m.affected) if (a.value % 2 === 1) a.value += 1;
       m.note = `歸正為偶數 ×${m.mult}`;
@@ -423,7 +427,6 @@ function calculateDamage(board, opts) {
       shield += got;
       m.note = `×${m.mult}，獲得 ${got} 護盾`;
     }
-    // 荊棘之心：乘算後依數字總和比例獲得護盾
     if (m.params.shieldRate) {
       const got = Math.round(m.affected.reduce((s, n) => s + n.value, 0) * m.params.shieldRate);
       if (got > 0) {
@@ -436,29 +439,24 @@ function calculateDamage(board, opts) {
       tempCards.push({ type: "number", min: low.value, max: low.value, value: low.value, level: 0, temp: true });
       m.note += `，複製最低點臨時卡 ${low.value}`;
     }
-    if (m.params.chill) {
-      // 過載保險絲（聖物）：冷卻被保險絲吸收，數字卡不會減半
-      if (typeof hasRelic === "function" && hasRelic("fuse")) {
-        m.note = "保險絲吸收冷卻";
-      } else {
-        m.affected.forEach(n => { if (n.uid != null) chill.push(n.uid); });
-        m.note = `周圍 ${m.affected.length} 張將冷卻`;
-      }
-    }
+    _applyChillEffect(m, chill);
   }
+  return { shield, berserkStacked };
+}
 
-  // ③ 特殊：頂尖改寫最大值、連鎖／雷擊／軌道砲追加傷害、祭壇轉護盾、吞噬者刪牌
+function _applySpecialPhase(board, numbers, mechs, chill) {
+  const N = board.length;
   const mechCount = mechs.length;
+  let shield = 0, heal = 0, soulStealMax = 0;
+  const devour = [];
   for (const m of mechs) {
     if (m.phase !== "special") continue;
     if (m.params.setToMax) {
-      const top = Math.round(
-        m.affected.reduce((best, a) => Math.max(best, a.value), 0) + (m.params.plus || 0));
+      const top = Math.round(m.affected.reduce((best, a) => Math.max(best, a.value), 0) + (m.params.plus || 0));
       for (const a of m.affected) a.value = top;
       m.note = `周圍全部變為 ${top}`;
     }
     if (m.params.syncSides) {
-      // 完美同步：左右先相加，再將周圍 8 格全部同步為該總和
       const cols = m.cells.map(p => p.c).sort((a, b) => a - b);
       const left = numbers.find(n => n.r === m.r && n.c === cols[0] - 1);
       const right = numbers.find(n => n.r === m.r && n.c === cols[cols.length - 1] + 1);
@@ -473,11 +471,8 @@ function calculateDamage(board, opts) {
       }
     }
     if (m.params.flat) {
-      // 雷擊（v1.3.2）：每回合首次打出的機制卡會點燃它——
-      // 棋盤每回合清空，所以「場上有其他機制卡」＝本回合打出過；單獨上場不點燃
       if (m.params.firstMech) {
-        const fired = mechs.some(x => x !== m);
-        if (fired) {
+        if (mechs.some(x => x !== m)) {
           m.bonus += m.params.flat;
           m.note = `機制卡共鳴 → +${m.params.flat}`;
         } else {
@@ -502,8 +497,7 @@ function calculateDamage(board, opts) {
       let filled = 0;
       for (let r2 = 0; r2 < N; r2++) if (board[r2][col]) filled++;
       const fullMult = m.params.fullMult || 2;
-      const mult = filled >= N ? fullMult : 1;
-      const add = Math.round(m.affected.length * m.params.colPer * mult);
+      const add = Math.round(m.affected.length * m.params.colPer * (filled >= N ? fullMult : 1));
       m.bonus += add;
       m.note = `直行 ${m.affected.length} 張數字卡，+${add}${filled >= N ? `（直行已滿 ×${fullMult}）` : ""}`;
     }
@@ -514,18 +508,12 @@ function calculateDamage(board, opts) {
       m.note = `數字總和 ${sum} → 護盾 ${got}`;
     }
     if (m.params.healRate) {
-      // 生命之泉：周圍數字總和依比例轉為回復生命
       const sum = m.affected.reduce((s, n) => s + n.value, 0);
       const got = Math.round(sum * m.params.healRate);
-      if (got > 0) {
-        heal += got;
-        m.note = `數字總和 ${sum} → 回復 ${got} HP`;
-      } else {
-        m.note = "周圍沒有數字卡";
-      }
+      if (got > 0) { heal += got; m.note = `數字總和 ${sum} → 回復 ${got} HP`; }
+      else m.note = "周圍沒有數字卡";
     }
     if (m.params.singleAdd) {
-      // 暗殺星：正十字僅 1 張數字卡時先加成再乘
       if (m.affected.length === 1) {
         const a = m.affected[0];
         a.value = Math.round((a.value + m.params.singleAdd) * m.params.singleMult);
@@ -536,102 +524,101 @@ function calculateDamage(board, opts) {
     }
     if (m.params.devour) {
       const targets = [];
-      const cap = m.params.devourMax || Infinity;   // 吞噬者吃不下大卡：保護主力核彈
+      const cap = m.params.devourMax || Infinity;
       const below = board[m.r + 1] ? board[m.r + 1][m.c] : null;
-      if (below && below.type === "number" && Math.round(below.value) <= cap) {
-        targets.push({ r: m.r + 1, c: m.c, card: below });
-      }
+      if (below && below.type === "number" && Math.round(below.value) <= cap) targets.push({ r: m.r + 1, c: m.c, card: below });
       if (m.params.devourBoth) {
         const above = board[m.r - 1] ? board[m.r - 1][m.c] : null;
-        if (above && above.type === "number" && Math.round(above.value) <= cap) {
-          targets.push({ r: m.r - 1, c: m.c, card: above });
-        }
+        if (above && above.type === "number" && Math.round(above.value) <= cap) targets.push({ r: m.r - 1, c: m.c, card: above });
       }
       for (const t of targets) {
-        devour.push({
-          r: t.r, c: t.c, card: t.card,
-          value: Math.round(t.card.value),
-          double: !!m.params.devourBoth,
-        });
+        devour.push({ r: t.r, c: t.c, card: t.card, value: Math.round(t.card.value), double: !!m.params.devourBoth, ownerCard: m.card });
       }
-      m.note = targets.length
+      const basePrefix = m.params.flat > 0 ? `已累積 +${m.params.flat}；` : "";
+      m.note = basePrefix + (targets.length
         ? `吞噬 ${targets.length} 張數字卡（${targets.map(t => Math.round(t.card.value)).join("＋")}）`
         : below && below.type === "number" && Math.round(below.value) > cap
           ? `下方的 ${below.value} 點卡太大，吃不下`
-          : "沒有可吞噬的數字卡";
-    }
-    if (m.params.healOnDevour) {
-      const healed = m.params.healOnDevour * devour.length;
-      if (healed > 0) {
-        heal += healed;
-        m.note = (m.note ? m.note + "，" : "") + `吞噬回復 ${healed} HP`;
-      }
+          : "沒有可吞噬的數字卡");
     }
     if (m.params.lifestealMax) {
       soulStealMax = Math.max(soulStealMax, m.params.lifestealMax);
       m.note = m.note || "總傷害 25% 轉永久最大生命";
     }
-    if (m.params.chill) {
-      // 過載保險絲（聖物）：冷卻被保險絲吸收，數字卡不會減半
-      if (typeof hasRelic === "function" && hasRelic("fuse")) {
-        m.note = "保險絲吸收冷卻";
-      } else {
-        m.affected.forEach(n => { if (n.uid != null) chill.push(n.uid); });
-        m.note = `周圍 ${m.affected.length} 張將冷卻`;
-      }
+    _applyChillEffect(m, chill);
+  }
+  // 血魔祭壇為 phase: "mult"，且需在所有吞噬結算完成後才統計 devour.length
+  if (devour.length > 0) {
+    for (const m of mechs) {
+      if (!m.params.healOnDevour) continue;
+      const healed = m.params.healOnDevour * devour.length;
+      heal += healed;
+      m.note = (m.note ? m.note + "，" : "") + `吞噬回復 ${healed} HP`;
     }
   }
+  return { shield, heal, soulStealMax, devour };
+}
 
-  // 取整並加總（每一步都已取整，這裡是最後保險）
-  numbers.forEach(n => n.value = Math.round(n.value));
-
-  /* ④ 引爆波（v1.3.0 規則級連鎖）：超新星骰／過載蓄力骰（primed）引爆
-   *    → 周圍 8 格數字卡發「餘震」＝最終值 50%（每格整場限一次）
-   *    → 衝擊波沿著被掃到的數字卡繼續傳遞（第 2 波掃它們的鄰居）→ 連鎖最多 3 波
-   *    動畫層依 detonations 逐波追射（見 battle-flow），音調隨連鎖遞升 */
+function _computeDetonationWaves(numbers, mechs) {
   const detonations = [];
-  {
-    const echoed = new Set();
-    let front = numbers.filter(n => n.value > 0 &&
-      (n.dice === "supernova" || (n.dice === "charge" && n.primed)));
-    // 連鎖（v1.3.2）：周圍湊滿 4 張數字卡 → 自身也成為引爆波源
-    // （讓前期的加法卡也能玩到引爆爽感，不用等到融合出超新星）
-    for (const m of mechs) {
-      if (m.params.chainWave && m.affected.length >= 4) {
-        front.push({ r: m.r, c: m.c, value: 0, dice: "chain" });
+  const echoed = new Set();
+  let front = numbers.filter(n => n.value > 0 &&
+    (n.dice === "supernova" || (n.dice === "charge" && n.primed)));
+  for (const m of mechs) {
+    if (m.params.chainWave && m.affected.length >= 4) {
+      front.push({ r: m.r, c: m.c, value: 0, dice: "chain" });
+    }
+  }
+  for (let wave = 1; wave <= 3 && front.length; wave++) {
+    const targets = [];
+    const next = [];
+    for (const src of front) {
+      for (const t of numbers) {
+        if (t === src || t.value <= 0) continue;
+        if (Math.abs(t.r - src.r) > 1 || Math.abs(t.c - src.c) > 1) continue;
+        const key = t.r * 100 + t.c;
+        if (echoed.has(key)) continue;
+        echoed.add(key);
+        targets.push({ r: t.r, c: t.c, value: Math.max(1, Math.round(t.value * 0.5)), dice: t.dice || null });
+        next.push(t);
       }
     }
-    for (let wave = 1; wave <= 3 && front.length; wave++) {
-      const targets = [];
-      const next = [];
-      for (const src of front) {
-        for (const t of numbers) {
-          if (t === src || t.value <= 0) continue;
-          if (Math.abs(t.r - src.r) > 1 || Math.abs(t.c - src.c) > 1) continue;
-          const key = t.r * 100 + t.c;
-          if (echoed.has(key)) continue;
-          echoed.add(key);
-          targets.push({ r: t.r, c: t.c, value: Math.max(1, Math.round(t.value * 0.5)), dice: t.dice || null });
-          next.push(t);   // 衝擊波透過這張卡繼續往外傳
-        }
-      }
-      if (targets.length) {
-        detonations.push({
-          wave,
-          sources: front.map(s => ({ r: s.r, c: s.c, value: s.value, dice: s.dice || null })),
-          targets,
-        });
-      }
-      front = next;
+    if (targets.length) {
+      detonations.push({
+        wave,
+        sources: front.map(s => ({ r: s.r, c: s.c, value: s.value, dice: s.dice || null })),
+        targets,
+      });
     }
+    front = next;
   }
   const detonationDamage = detonations.reduce(
     (s, d) => s + d.targets.reduce((x, t) => x + t.value, 0), 0);
+  return { detonations, detonationDamage };
+}
+
+function calculateDamage(board, opts) {
+  const o = opts || {};
+  const { numbers, chaosLucky } = _collectBoardNumbers(board);
+  const mechs = _collectBoardMechs(board, numbers, o.warp);
+  const tempCards = [];
+  const chill = [];
+
+  const addHeal = _applyAddPhase(board, numbers, mechs, o, tempCards);
+  const { shield: multShield, berserkStacked } = _applyMultPhase(mechs, tempCards, chill);
+  const { shield: specShield, heal: specHeal, soulStealMax, devour } = _applySpecialPhase(board, numbers, mechs, chill);
+
+  numbers.forEach(n => { n.value = Math.round(n.value); });
+  const { detonations, detonationDamage } = _computeDetonationWaves(numbers, mechs);
 
   const bonus = mechs.reduce((s, m) => s + m.bonus, 0);
   const total = Math.round(numbers.reduce((s, n) => s + n.value, 0) + bonus + detonationDamage);
   return {
-    total, bonus, numbers, mechs, shield, devour, chill, heal, tempCards, soulStealMax,
+    total, bonus, numbers, mechs,
+    shield: multShield + specShield,
+    devour, chill,
+    heal: addHeal + specHeal,
+    tempCards, soulStealMax,
     detonations, detonationDamage, berserkStacked, chaosLucky,
   };
 }

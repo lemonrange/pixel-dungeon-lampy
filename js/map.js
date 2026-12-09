@@ -1,8 +1,16 @@
 "use strict";
 
+/* ============================================================
+ * 【地圖、畫面切換與電梯背景（map.js）】
+ *   1. 地圖生成與節點圖查詢
+ *   2. 抽屜彈窗、返回標題清理與電梯視覺引擎
+ *   3. 畫面切換（showScreen）、視窗縮放（fitScale）與 HUD
+ *   4. 唯讀牌組／流派／聖物查閱彈窗
+ *   5. 地圖繪製與節點進入／完成
+ * ============================================================ */
 
 /* ============================================================
- * 【地圖生成】
+ * 1. 地圖生成與節點圖查詢
  * ============================================================ */
 function pickNodeType(layer, layerCount) {
   if (layer === layerCount - 1) return "boss";
@@ -83,7 +91,7 @@ function isLinkPassed(layer, from, to) {
 }
 
 /* ============================================================
- * 【畫面切換與 HUD】
+ * 2. 抽屜彈窗、返回標題清理與電梯視覺引擎
  * ============================================================ */
 const SCREENS = ["title", "map", "battle", "reward", "shop", "rest", "deck", "cycle", "end"];
 // 立即切換 active（不播溶解轉場）——初始畫面與測試用
@@ -240,7 +248,7 @@ function cleanupReturnToTitle() {
   const gameScreenIds = [
     "screen-map", "screen-battle", "screen-reward", "screen-shop",
     "screen-rest", "screen-deck", "screen-cycle", "screen-end",
-    "guide", "guide-arrow",
+    "guide", "guide-arrow", "guide-spotlight",
   ];
   const gameOverlayIds = [
     "card-popup", "relic-popup",
@@ -248,7 +256,7 @@ function cleanupReturnToTitle() {
   ];
   if (typeof closeOptions === "function") closeOptions();
 
-  if (typeof clearBattleFx === "function") clearBattleFx();
+  if (typeof clearBattleFx === "function") clearBattleFx({ resetFlip: true });
   if (typeof hideFieldFusePreview === "function") hideFieldFusePreview();
   if (typeof hideEnemyAuraPreview === "function") hideEnemyAuraPreview();
 
@@ -322,6 +330,11 @@ function activateScreen(name) {
   });
   const clearEl = (id) => { const el = document.getElementById(id); if (el) el.innerHTML = ""; };
   if (name !== "map") clearEl("map");
+  if (name === "map") {
+    syncMapMotionState();
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(syncMapWirePositions);
+    else syncMapWirePositions();
+  }
   if (name !== "shop") { clearEl("shop-items"); clearEl("shop-passives"); }
   if (name !== "reward") clearEl("reward-cards");
   if (name !== "deck") clearEl("deck-list");
@@ -329,6 +342,7 @@ function activateScreen(name) {
     if (typeof cleanupReturnToTitle === "function") cleanupReturnToTitle();
     if (typeof renderContinueAdventure === "function") renderContinueAdventure();
   }
+  closeHudDiffDropdown();
   if (!wasActive && ["shop", "rest", "reward", "deck", "cycle"].includes(name)) {
     openDeckDrawerPopup(target, target, { backdrop: false, force: true });
   }
@@ -545,6 +559,7 @@ function playLiftPass() {
 
 // 離站的那一下：車廂先往下沉再回正
 function playLiftDepart() {
+  if (typeof sfx !== "undefined" && sfx.play) sfx.play("depart");
   const bg = document.getElementById("bg-lift");
   const sc = bg && bg.querySelector ? bg.querySelector(".lift-scroll") : null;
   if (!sc || !sc.classList || typeof sc.classList.add !== "function" || !liftMotionEnabled()) return;
@@ -584,9 +599,11 @@ function updateLiftScene(name) {
     bg.classList.remove("stopped", "shift", "brake");
     bg.classList.add("is-paused");
     liftDriveStop();
+    if (typeof sfx !== "undefined" && sfx.syncAmbience) sfx.syncAmbience(name, scene);
     liftLast = { scene, tone, stopped: false, floor };
     return;
   }
+  if (typeof sfx !== "undefined" && sfx.syncAmbience) sfx.syncAmbience(name, scene);
   bg.classList.remove("is-paused");
   bg.classList.toggle("stopped", stopped);
   setLiftPace(name === "map" ? "map" :
@@ -608,6 +625,9 @@ function updateLiftScene(name) {
 }
 
 // v1.7.20：轉場開關（CONFIG.screenTransition 或 OPTIONS.transition 任一關閉 → 直接切換，不卡住）
+/* ============================================================
+ * 3. 畫面切換（showScreen）、視窗縮放（fitScale）與 HUD
+ * ============================================================ */
 function screenTransitionEnabled() {
   if (CONFIG.screenTransition === false) return false;
   if (typeof OPTIONS !== "undefined" && OPTIONS && OPTIONS.transition === false) return false;
@@ -618,6 +638,7 @@ function screenTransitionEnabled() {
 
 function showScreen(name) {
   desiredScreen = name;
+  if (name === "map") syncMapMotionState();
   if (!screenTransitionEnabled()) {
     activateScreen(name);   // 轉場關閉：立即切換
     return;
@@ -652,9 +673,27 @@ function fitScale() {
   ));
   const s = Math.round(raw * 100) / 100;   // 量化到 0.01，濾掉 1~2px 的量測誤差
   if (!Number.isFinite(s)) return;
-  if (s === lastScale) return;
+  const syncGuidePos = () => {
+    const guideBox = document.getElementById("guide");
+    if (guideBox && guideBox.classList && !guideBox.classList.contains("hidden")) {
+      if (typeof updateGuideArrow === "function") updateGuideArrow();
+      if (typeof updateGuideSpotlight === "function") updateGuideSpotlight();
+    }
+  };
+  const syncMapIfActive = () => {
+    if (typeof document !== "undefined" && document.getElementById("screen-map")?.classList?.contains("active")) {
+      syncMapWirePositions();
+    }
+  };
+  if (s === lastScale) {
+    syncGuidePos();
+    syncMapIfActive();
+    return;
+  }
   lastScale = s;
   app.style.transform = `scale(${s})`;
+  syncGuidePos();
+  syncMapIfActive();
 }
 
 // 等這一輪畫面（含 renderBattle 等）都排完再量尺寸，避免量到舊內容而縮放錯誤
@@ -667,15 +706,270 @@ function scheduleFitScale() {
   else setTimeout(fire, 16);
 }
 
+let hudDiffOpen = false;
+let hudDiffBound = false;
+
+const HUD_TIER_NAMES = ["標準", "警戒", "深淵", "終焉"];
+
+function getHudActiveEdicts() {
+  const active = [];
+  const selected = (typeof run !== "undefined" && run && run.metaEdicts) || {};
+  if (typeof META_EDICT_GROUPS !== "undefined" && Array.isArray(META_EDICT_GROUPS)) {
+    META_EDICT_GROUPS.forEach(group => {
+      const pickedId = selected[group.id];
+      if (!pickedId) return;
+      const tag = (group.tags || []).find(t => t.id === pickedId);
+      if (tag) active.push({ groupTitle: group.title, level: tag.level, name: tag.name, desc: tag.desc });
+    });
+  }
+  return active;
+}
+
+function closeHudDiffDropdown() {
+  hudDiffOpen = false;
+  const dd = document.getElementById("hud-diff-dropdown");
+  const btn = document.getElementById("hud-diff-btn");
+  const caret = document.getElementById("hud-diff-caret");
+  if (dd) {
+    if (typeof closeDeckDrawerPopup === "function") closeDeckDrawerPopup(dd, dd);
+    else if (dd.classList) dd.classList.add("hidden");
+  }
+  if (btn) btn.setAttribute("aria-expanded", "false");
+  if (caret) caret.textContent = "▼";
+}
+
+function toggleHudDiffDropdown() {
+  hudDiffOpen = !hudDiffOpen;
+  const dd = document.getElementById("hud-diff-dropdown");
+  const btn = document.getElementById("hud-diff-btn");
+  const caret = document.getElementById("hud-diff-caret");
+  if (hudDiffOpen) {
+    renderHudDiffDropdown();
+    if (dd) {
+      if (typeof openDeckDrawerPopup === "function") {
+        openDeckDrawerPopup(dd, dd, { backdrop: false, force: true });
+      } else if (dd.classList) {
+        dd.classList.remove("hidden");
+      }
+    }
+  } else if (dd) {
+    if (typeof closeDeckDrawerPopup === "function") closeDeckDrawerPopup(dd, dd);
+    else if (dd.classList) dd.classList.add("hidden");
+  }
+  if (btn) btn.setAttribute("aria-expanded", hudDiffOpen ? "true" : "false");
+  if (caret) caret.textContent = hudDiffOpen ? "▲" : "▼";
+}
+
+function bindHudDiffControls() {
+  if (hudDiffBound) return;
+  closeHudDiffDropdown();
+  const btn = document.getElementById("hud-diff-btn");
+  if (btn) {
+    btn.onclick = (e) => {
+      if (e && e.stopPropagation) e.stopPropagation();
+      toggleHudDiffDropdown();
+    };
+  }
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("pointerdown", (e) => {
+      if (!hudDiffOpen) return;
+      const t = e && e.target;
+      if (t && t.closest && (t.closest("#hud-diff-btn") || t.closest("#hud-diff-dropdown"))) return;
+      closeHudDiffDropdown();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (hudDiffOpen && e && e.key === "Escape") closeHudDiffDropdown();
+    });
+  }
+  hudDiffBound = true;
+}
+
+function computeHudAbyssSummary() {
+  const hasRun = typeof run !== "undefined" && run;
+  const edictsSelection = (hasRun && run.metaEdicts) || {};
+  const profile = typeof metaEdictProfile === "function"
+    ? metaEdictProfile(edictsSelection)
+    : { depth: Number(hasRun && run.metaDepth) || 0, levels: Array(11).fill(0), resonance: 1, hp: 1, attack: 1, armor: 1 };
+  const depth = Math.max(0, Math.min(33, Number((hasRun && run.metaDepth) ?? profile.depth) || 0));
+  const amountOf = (idx) => (typeof metaEdictAmount === "function" ? metaEdictAmount(idx, profile.levels[idx] || 0) : 0);
+  const g1Mul = 1 + amountOf(0) / 100;
+  const g2Mul = 1 + amountOf(1) / 100;
+  const g3Mul = 1 + amountOf(2) / 100;
+  const rdi = typeof currentRunRdi === "function" ? currentRunRdi() : 100;
+  const rdiHpFactor = typeof abyssRdiHpFactor === "function" ? abyssRdiHpFactor(rdi) : 1;
+  const baseHpMul = profile.depth > 0 ? profile.hp * g1Mul : 1;
+  const normalHpMul = baseHpMul;
+  const eliteHpMul = profile.depth > 0 ? baseHpMul * g3Mul : 1;
+  const bossHpMul = eliteHpMul * rdiHpFactor;
+  const atkMul = depth > 0 ? profile.attack * g2Mul : 1;
+  const armor = depth > 0 ? (profile.armor || 1) : 1;
+  const armorReducePct = armor > 1 ? Math.max(0, (1 - 1 / armor) * 100) : 0;
+  const highStarBonus = typeof rdiHighStarChance === "function" ? rdiHighStarChance(rdi) : 0;
+  const shardMul = 1 + depth * 0.25;
+  const cycle = Math.max(1, Number(hasRun && run.cycle) || 1);
+  return {
+    depth, rdi, normalHpMul, eliteHpMul, bossHpMul, atkMul,
+    armorReducePct, highStarBonus, shardMul, cycle,
+  };
+}
+
+function renderHudDiffDropdown() {
+  const T = (text) => (typeof I18N !== "undefined" && I18N ? I18N.t(text) : text);
+  const sum = computeHudAbyssSummary();
+  const depth = sum.depth;
+  const tier = typeof metaTier === "function" ? metaTier(depth) : (depth <= 0 ? 0 : depth <= 10 ? 1 : depth <= 24 ? 2 : 3);
+  const tierName = T(HUD_TIER_NAMES[tier] || HUD_TIER_NAMES[0]);
+  const titleEl = document.getElementById("hud-diff-dd-title");
+  if (titleEl) {
+    delete titleEl.__zh;
+    titleEl.textContent = T(`深淵戒律 · 深度 ${depth} / 33`);
+  }
+  const tierEl = document.getElementById("hud-diff-dd-tier");
+  if (tierEl) {
+    delete tierEl.__zh;
+    tierEl.textContent = tierName;
+    if (tierEl.setAttribute) tierEl.setAttribute("data-tier", String(tier));
+  }
+  const statsEl = document.getElementById("hud-diff-dd-stats");
+  if (statsEl) {
+    const armorStr = sum.armorReducePct > 0 ? `-${sum.armorReducePct.toFixed(1)}%` : "-0%";
+    const statRows = [
+      `<div class="hud-dd-stat"><span class="hud-dd-sk">${T("敵人生命倍率")}</span>` +
+        `<span class="hud-dd-sv">${T("一般")} ×${sum.normalHpMul.toFixed(2)} · ${T("菁英")} ×${sum.eliteHpMul.toFixed(2)} · ${T("首領")} ×${sum.bossHpMul.toFixed(2)}</span></div>`,
+      `<div class="hud-dd-stat"><span class="hud-dd-sk">${T("敵人攻擊倍率")}</span>` +
+        `<span class="hud-dd-sv">×${sum.atkMul.toFixed(2)}</span></div>`,
+      `<div class="hud-dd-stat"><span class="hud-dd-sk">${T("深淵護甲減傷")}</span>` +
+        `<span class="hud-dd-sv">${armorStr}（${T("穿透無視")}）</span></div>`,
+      `<div class="hud-dd-stat"><span class="hud-dd-sk">${T("RDI 壓力／高星")}</span>` +
+        `<span class="hud-dd-sv">RDI ${sum.rdi} · ★3~★5 +${sum.highStarBonus}%</span></div>`,
+      `<div class="hud-dd-stat hud-dd-stat-reward"><span class="hud-dd-sk">${T("通關餘燼碎晶倍率")}</span>` +
+        `<span class="hud-dd-sv">${sum.shardMul.toFixed(2)}x</span></div>`,
+    ];
+    if (sum.cycle >= 2) {
+      const dualNote = sum.cycle >= 3 ? ` · ${T("怪物雙特性啟用")}` : "";
+      statRows.push(
+        `<div class="hud-dd-stat hud-dd-stat-cycle"><span class="hud-dd-sk">${T(`無盡第 ${sum.cycle} 輪`)}</span>` +
+        `<span class="hud-dd-sv">${T("小怪 ×1.5~3／BOSS ×1.6／敵攻 +0.8×/輪")}${dualNote}</span></div>`
+      );
+    }
+    statsEl.innerHTML = statRows.join("");
+  }
+  const listEl = document.getElementById("hud-diff-dd-list");
+  if (!listEl) return;
+  const active = getHudActiveEdicts();
+  const rows = [];
+  if (!active.length && !(run && run.metaPure)) {
+    rows.push(
+      `<div class="hud-diff-row is-empty">` +
+      `<span class="hud-diff-lv">${T("標準")}</span>` +
+      `<span class="hud-diff-desc">${T("未啟用深淵戒律")}</span>` +
+      `<span class="hud-diff-state is-muted">${T("標準模式")}</span>` +
+      `</div>`
+    );
+  } else {
+    active.forEach(item => {
+      rows.push(
+        `<div class="hud-diff-row">` +
+        `<span class="hud-diff-lv">Lv.${item.level}</span>` +
+        `<span class="hud-diff-desc"><b>${T(item.name)}</b> ${T(item.desc)}</span>` +
+        `<span class="hud-diff-state is-on">${T("生效中")}</span>` +
+        `</div>`
+      );
+    });
+    if (run && run.metaPure) {
+      rows.push(
+        `<div class="hud-diff-row">` +
+        `<span class="hud-diff-lv">PURE</span>` +
+        `<span class="hud-diff-desc">${T("純淨挑戰（停用科技加成）")}</span>` +
+        `<span class="hud-diff-state is-on">${T("生效中")}</span>` +
+        `</div>`
+      );
+    }
+  }
+  listEl.innerHTML = rows.join("");
+}
+
+function updateHudDifficulty() {
+  const T = (text) => (typeof I18N !== "undefined" && I18N ? I18N.t(text) : text);
+  const depth = Math.max(0, Math.min(33, Number((typeof run !== "undefined" && run && run.metaDepth) || 0) || 0));
+  const tier = typeof metaTier === "function" ? metaTier(depth) : (depth <= 0 ? 0 : depth <= 10 ? 1 : depth <= 24 ? 2 : 3);
+  const litPips = depth >= 33 ? 4 : tier;
+  const btn = document.getElementById("hud-diff-btn");
+  if (btn && btn.setAttribute) btn.setAttribute("data-tier", String(tier));
+  const valEl = document.getElementById("hud-diff-val");
+  if (valEl) {
+    delete valEl.__zh;
+    valEl.textContent = depth > 0 ? T(`深度 ${depth}`) : "0";
+  }
+  const pipsEl = document.getElementById("hud-diff-pips");
+  if (pipsEl) {
+    const html = [0, 1, 2, 3].map(i => `<i class="hud-pip${i < litPips ? " is-lit" : ""}"></i>`).join("");
+    pipsEl.innerHTML = html;
+  }
+  if (hudDiffOpen) renderHudDiffDropdown();
+}
+
+function countInFieldCards() {
+  if (typeof battle === "undefined" || !battle || !battle.active) return 0;
+  const seen = new Set();
+  let count = 0;
+  if (Array.isArray(battle.board)) {
+    for (const row of battle.board) {
+      if (!Array.isArray(row)) continue;
+      for (const card of row) {
+        if (!card || card.owner === "enemy") continue;
+        const k = card.uid != null ? "u" + card.uid : card;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        count++;
+      }
+    }
+  }
+  if (Array.isArray(battle.hand)) count += battle.hand.length;
+  return count;
+}
+
+function updateHudDeck(overrideFieldCount, opts) {
+  const deckEl = document.getElementById("hud-deck");
+  const deckBtn = document.getElementById("hud-deck-btn");
+  const total = (typeof run !== "undefined" && run && Array.isArray(run.deck)) ? run.deck.length : 0;
+  const inBattle = typeof battle !== "undefined" && battle && battle.active;
+  if (!inBattle) {
+    if (deckEl) deckEl.textContent = String(total);
+    if (deckBtn && deckBtn.classList) deckBtn.classList.remove("is-empty", "deck-pulse");
+    if (deckBtn && deckBtn.setAttribute) deckBtn.setAttribute("title", "查看目前牌組");
+    return;
+  }
+  const n = overrideFieldCount != null ? Math.max(0, Math.round(overrideFieldCount)) : countInFieldCards();
+  if (deckEl) {
+    deckEl.innerHTML = `<span class="deck-n">${n}</span><span class="deck-sep">/</span><span class="deck-m">${total}</span>`;
+  }
+  if (deckBtn && deckBtn.classList) {
+    deckBtn.classList.toggle("is-empty", n === 0);
+    if (opts && opts.pulse) {
+      deckBtn.classList.remove("deck-pulse");
+      if (typeof deckBtn.offsetWidth === "number") void deckBtn.offsetWidth;
+      deckBtn.classList.add("deck-pulse");
+    }
+  }
+  if (deckBtn && deckBtn.setAttribute) {
+    deckBtn.setAttribute("title", `在場牌數 ${n}（棋盤＋手牌）／總牌組 ${total}（點擊查看目前牌組）`);
+  }
+}
+
 function updateHud() {
   const T = (text) => (typeof I18N !== "undefined" && I18N ? I18N.t(text) : text);
   // v1.3.5 去冗余：頂部 HUD 不再顯示 AP——行動值以戰鬥畫面左緣的直式條為準
   const hpEl = document.getElementById("hud-hp");
   if (hpEl) hpEl.textContent = `${run.act}`;
   document.getElementById("hud-gold").textContent = run.gold;
-  document.getElementById("hud-deck").textContent = T(run.deck.length + " 張");
-  document.getElementById("hud-layer").textContent =
-    T(`輪${run.cycle} 層${run.layer < 0 ? "0" : run.layer + 1}`);
+  updateHudDeck();
+  const hudLayerEl = document.getElementById("hud-layer");
+  if (hudLayerEl) {
+    const cyc = Math.max(1, Number(run.cycle) || 1);
+    const fl = Math.max(1, (Number.isFinite(Number(run.layer)) ? Number(run.layer) : -1) + 1);
+    hudLayerEl.textContent = `${cyc}-${fl}`;
+  }
   // v1.8.x 地圖頂列：HP 現值＋起手流派簡稱與聖物數量（皆可點擊查閱）
   const vitals = document.getElementById("hud-vitals");
   if (vitals) vitals.textContent = `${run.act}`;
@@ -686,6 +980,8 @@ function updateHud() {
     const cap = (typeof MAX_RELICS !== "undefined") ? MAX_RELICS : 5;
     loEl.textContent = T((lo ? lo.id + " " + T(lo.name) : T("未選流派")) + " · 聖物 " + rel + "/" + cap);
   }
+  bindHudDiffControls();
+  updateHudDifficulty();
   const deckBtn = document.getElementById("hud-deck-btn");
   if (deckBtn) deckBtn.onclick = () => openDeckOverview();
   const loBtn = document.getElementById("hud-loadout-btn");
@@ -801,94 +1097,285 @@ function closeHudPopup(id) {
 }
 
 /* ============================================================
- * 【地圖繪製與互動】
+ * 5. 地圖繪製與互動（置中無外框：由底層往上＋90° SVG 折線＋兩段式點擊）
  * ============================================================ */
+let armedNode = null;
+let mapNodeEls = {};
+let mapWireEls = [];
+let mapWireSvg = null;
+let mapPanelBound = false;
+
+function mapT(text) {
+  return (typeof I18N !== "undefined" && I18N && I18N.t) ? I18N.t(text) : text;
+}
+
+function mapQuickMotion() {
+  const quick = typeof OPTIONS !== "undefined" && OPTIONS &&
+    (OPTIONS.settlement === "quick" || OPTIONS.reducedMotion === true);
+  return quick || !liftMotionEnabled();
+}
+
+function syncMapMotionState() {
+  const screen = document.getElementById("screen-map");
+  if (screen) screen.setAttribute("data-map-quick", mapQuickMotion() ? "true" : "false");
+}
+
+function bindMapDrawerControls() {
+  if (mapPanelBound) return;
+  const screen = document.getElementById("screen-map");
+  if (screen) {
+    screen.addEventListener("pointerdown", (e) => {
+      const target = e && e.target;
+      if (target && target.closest && target.closest(".node.reachable")) return;
+      clearMapArm();
+    });
+  }
+  mapPanelBound = true;
+}
+
+function bfsFutureRoutes(startLayer, startIndex) {
+  const nodes = new Set();
+  const nodeDepth = new Map();
+  const edgeKeys = new Set();
+  const edgeStep = new Map();
+  const startKey = `${startLayer}-${startIndex}`;
+  nodes.add(startKey);
+  nodeDepth.set(startKey, 0);
+  const queue = [{ layer: startLayer, index: startIndex, step: 0 }];
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    const curNode = run.map && run.map[cur.layer] && run.map[cur.layer][cur.index];
+    if (!curNode || !Array.isArray(curNode.links)) continue;
+    curNode.links.forEach(nextIdx => {
+      const nextLayer = cur.layer + 1;
+      const edgeKey = `${cur.layer}-${cur.index}-${nextIdx}`;
+      if (!edgeKeys.has(edgeKey)) {
+        edgeKeys.add(edgeKey);
+        edgeStep.set(edgeKey, cur.step + 1);
+      }
+      const nextKey = `${nextLayer}-${nextIdx}`;
+      if (!nodes.has(nextKey)) {
+        nodes.add(nextKey);
+        nodeDepth.set(nextKey, cur.step + 1);
+        queue.push({ layer: nextLayer, index: nextIdx, step: cur.step + 1 });
+      }
+    });
+  }
+  if (typeof run !== "undefined" && run.layer >= 0 && run.nodeIndex >= 0) {
+    const entryEdge = `${run.layer}-${run.nodeIndex}-${startIndex}`;
+    edgeKeys.add(entryEdge);
+    edgeStep.set(entryEdge, 0);
+  }
+  return { nodes, nodeDepth, edgeKeys, edgeStep };
+}
+
+function clearMapArm() {
+  armedNode = null;
+  Object.values(mapNodeEls).forEach(el => {
+    if (!el || !el.classList) return;
+    el.classList.remove("armed", "preview-reach", "dimmed");
+    if (el.style && el.style.setProperty) el.style.setProperty("--bfs-delay", "0ms");
+  });
+  mapWireEls.forEach(w => {
+    if (!w.el || !w.el.classList) return;
+    w.el.classList.remove("wire-preview");
+    if (w.el.style && w.el.style.setProperty) w.el.style.setProperty("--wire-delay", "0ms");
+  });
+}
+
+function armMapNode(layer, index) {
+  clearMapArm();
+  const targetKey = `${layer}-${index}`;
+  const targetEl = mapNodeEls[targetKey];
+  if (!targetEl) return;
+  const bfs = bfsFutureRoutes(layer, index);
+  const quick = mapQuickMotion();
+  const hasCls = (el, cls) => el.classList.contains(cls) ||
+    (" " + String(el.className || "") + " ").indexOf(" " + cls + " ") >= 0;
+  Object.entries(mapNodeEls).forEach(([key, el]) => {
+    if (!el || !el.classList) return;
+    if (key === targetKey) {
+      el.classList.add("armed");
+    } else if (bfs.nodes.has(key)) {
+      el.classList.add("preview-reach");
+      const step = bfs.nodeDepth.get(key) || 1;
+      if (el.style && el.style.setProperty) {
+        el.style.setProperty("--bfs-delay", quick ? "0ms" : `${step * 75}ms`);
+      }
+    } else if (!hasCls(el, "done") && !hasCls(el, "current") && !hasCls(el, "reachable")) {
+      el.classList.add("dimmed");
+    }
+  });
+  mapWireEls.forEach(w => {
+    const routeKey = `${w.fromL}-${w.fromI}-${w.toI}`;
+    if (!w.el || !w.el.classList) return;
+    if (bfs.edgeKeys.has(routeKey)) {
+      w.el.classList.add("wire-preview");
+      const step = bfs.edgeStep.get(routeKey) || 0;
+      if (w.el.style && w.el.style.setProperty) {
+        w.el.style.setProperty("--wire-delay", quick ? "0ms" : `${step * 45}ms`);
+      }
+    }
+  });
+  armedNode = { layer, index, futureCount: Math.max(0, bfs.nodes.size - 1) };
+}
+
+function mapWirePathD(x1, y1, x2, y2) {
+  const midY = Math.round(((y1 + y2) / 2) * 10) / 10;
+  return `M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}`;
+}
+
+function fallbackNodeCenter(layer, index, layerCount, count, width, height) {
+  const x = Math.round((((index + 1) / (count + 1)) * width) * 10) / 10;
+  const visualRow = layerCount - 1 - layer;
+  const rowH = height / Math.max(1, layerCount);
+  const y = Math.round(((visualRow + 0.5) * rowH) * 10) / 10;
+  return { x, y };
+}
+
+function syncMapWirePositions() {
+  const mapEl = document.getElementById("map");
+  if (!mapEl || !mapWireSvg || typeof mapEl.getBoundingClientRect !== "function") return;
+  const mr = mapEl.getBoundingClientRect();
+  if (!mr || mr.width < 120 || mr.height < 120) return;
+  mapWireSvg.setAttribute("viewBox", `0 0 ${Math.round(mr.width)} ${Math.round(mr.height)}`);
+  mapWireEls.forEach(w => {
+    const fromEl = mapNodeEls[`${w.fromL}-${w.fromI}`];
+    const toEl = mapNodeEls[`${w.toL}-${w.toI}`];
+    if (!fromEl || !toEl || typeof fromEl.getBoundingClientRect !== "function") return;
+    const fr = fromEl.getBoundingClientRect();
+    const tr = toEl.getBoundingClientRect();
+    if (!fr.width || !tr.width) return;
+    const x1 = Math.round((fr.left - mr.left + fr.width / 2) * 10) / 10;
+    const y1 = Math.round((fr.top - mr.top + fr.height / 2) * 10) / 10;
+    const x2 = Math.round((tr.left - mr.left + tr.width / 2) * 10) / 10;
+    const y2 = Math.round((tr.top - mr.top + tr.height / 2) * 10) / 10;
+    w.el.setAttribute("d", mapWirePathD(x1, y1, x2, y2));
+  });
+}
+
 function renderMap() {
   const mapEl = document.getElementById("map");
+  if (!mapEl) return;
+  bindMapDrawerControls();
   mapEl.innerHTML = "";
-  const layerCount = run.map.length;
+  if (mapEl.classList) mapEl.classList.remove("map-launching");
+  armedNode = null;
+  nodeLaunchBusy = false;
+  mapNodeEls = {};
+  mapWireEls = [];
+  mapWireSvg = null;
 
-  // 連線
+  const layerCount = run.map.length;
+  const W = 470, H = 440;
+  const svgNS = "http://www.w3.org/2000/svg";
+  const makeSvg = (tag) => (typeof document.createElementNS === "function"
+    ? document.createElementNS(svgNS, tag)
+    : document.createElement(tag));
+
+  const svg = makeSvg("svg");
+  svg.setAttribute("class", "map-wires");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  mapWireSvg = svg;
+  mapEl.appendChild(svg);
+
+  // 層間動態 SVG 折線連線
   for (let l = 0; l < layerCount - 1; l++) {
     const from = run.map[l], to = run.map[l + 1];
     from.forEach((node, i) => {
-      const p1 = nodePos(l, i, layerCount, from.length);
       if (!node.links) return;
+      const p1 = fallbackNodeCenter(l, i, layerCount, from.length, W, H);
       node.links.forEach(j => {
-        const p2 = nodePos(l + 1, j, layerCount, to.length);
-        const dx = p2.x - p1.x, dy = p2.y - p1.y;
-        const len = Math.hypot(dx, dy);
-        const angle = Math.atan2(dy, dx) * 180 / Math.PI;
-        const line = document.createElement("div");
-        line.setAttribute("data-route", `${l}-${i}-${j}`);
+        const p2 = fallbackNodeCenter(l + 1, j, layerCount, to.length, W, H);
+        const path = makeSvg("path");
+        path.setAttribute("data-route", `${l}-${i}-${j}`);
+        path.setAttribute("d", mapWirePathD(p1.x, p1.y, p2.x, p2.y));
         const active = run.layer === l && run.nodeIndex === i;
         const passed = isLinkPassed(l, i, j);
-        line.className = "link" + (passed ? " passed" : "") + (active ? " active flow" : "");   // 流動虛線表示可前進方向
-        line.style.left = p1.x + "px";
-        line.style.top = p1.y + "px";
-        line.style.width = len + "px";
-        line.style.transform = `rotate(${angle}deg)`;
-        mapEl.appendChild(line);
+        const cls = "wire-path" + (passed ? " passed wire-path-visited" : "") + (active ? " active flow" : "");
+        path.setAttribute("class", cls);
+        svg.appendChild(path);
+        mapWireEls.push({ el: path, fromL: l, fromI: i, toL: l + 1, toI: j });
       });
     });
   }
 
-  // 節點
+  // 由底層往上的樓層列（CSS flex-direction: column-reverse 使 data-layer=0 在最底、BOSS 在最頂）
   run.map.forEach((layerNodes, l) => {
+    const row = document.createElement("div");
+    const isBossLayer = l === layerCount - 1;
+    const isCurrentLayer = run.layer === l;
+    const isNextLayer = (run.reachable || []).some(x => x.layer === l);
+    row.className = "map-floor-row" +
+      (isBossLayer ? " is-boss-row" : "") +
+      (isCurrentLayer ? " is-current-floor" : "") +
+      (isNextLayer ? " is-next-floor" : "");
+    row.setAttribute("data-layer", String(l));
+
+    const nodesBox = document.createElement("div");
+    nodesBox.className = "map-floor-nodes";
+    row.appendChild(nodesBox);
+
     layerNodes.forEach((node, i) => {
-      const pos = nodePos(l, i, layerCount, layerNodes.length);
       const el = document.createElement("div");
-      const reachableIdx = run.reachable.findIndex(x => x.layer === l && x.index === i);
+      const reachableIdx = (run.reachable || []).findIndex(x => x.layer === l && x.index === i);
       const isReachable = reachableIdx >= 0;
       const isCurrent = run.layer === l && run.nodeIndex === i;
       const isDone = isNodeDone(l, i);
       const nodeIcon = node.type === "lamp-campfire" ? NODE_ICONS.rest : NODE_ICONS[node.type];
       const nodeName = node.type === "lamp-campfire" ? "燈燈營火" : NODE_NAMES[node.type];
-      // reachable 清單中的節點記錄編號，供點擊使用
       el.className = "node" + (isReachable ? " reachable" : "") +
-        (isDone ? " done" : "") + (isCurrent ? " current" : "");
-      el.style.left = pos.x + "px";
-      el.style.top = pos.y + "px";
+        (isDone ? " done" : "") + (isCurrent ? " current" : "") +
+        (node.type === "boss" ? " is-boss" : "");
+      el.setAttribute("data-layer", String(l));
+      el.setAttribute("data-index", String(i));
       el.innerHTML = `<div class="node-front">${pxSvg(nodeIcon)}` +
         `<div class="nlabel">${nodeName}</div></div>` +
-        (isReachable ? '<div class="node-back"><span>LOCK</span><span>出發</span></div>' : "");
+        (isReachable
+          ? `<div class="node-back"><span>LOCK</span><span>${mapT("出發")}</span></div>`
+          : "");
+
+      mapNodeEls[`${l}-${i}`] = el;
+
       if (isReachable) {
         el.addEventListener("pointerdown", (e) => {
           e.preventDefault();
+          if (e.stopPropagation) e.stopPropagation();
           if (nodeLaunchBusy) return;
-          if (!liftMotionEnabled() || !screenTransitionEnabled()) {
+          if (!armedNode || armedNode.layer !== l || armedNode.index !== i) {
+            armMapNode(l, i);
+            return;
+          }
+          if (!liftMotionEnabled() || !screenTransitionEnabled() || mapQuickMotion()) {
+            clearMapArm();
             enterNode(l, i);
             return;
           }
           nodeLaunchBusy = true;
+          el.classList.remove("armed");
           beginLiftTravel();
           if (node.type === "battle" || node.type === "elite" || node.type === "boss") {
             beginLiftLaunch(NODE_HOLD_MS);   // 戰鬥節點：停留期間電梯越升越快
           }
           el.classList.add("launching");
-          // 停留期間整個地圖不可再點（nodeLaunchBusy 是 JS 層防護，這裡是輸入層）
           if (mapEl && mapEl.classList) mapEl.classList.add("map-launching");
-          const mapNodes = mapEl.querySelectorAll
-            ? Array.from(mapEl.querySelectorAll(".node"))
-            : [];
-          mapNodes.forEach(nodeEl => {
+          const allNodes = Object.values(mapNodeEls);
+          allNodes.forEach(nodeEl => {
             if (nodeEl !== el && nodeEl.classList) nodeEl.classList.add("dimmed");
           });
-          const route = mapEl.querySelector
-            ? mapEl.querySelector(`[data-route="${run.layer}-${run.nodeIndex}-${i}"]`)
-            : null;
+          const routeEntry = mapWireEls.find(w =>
+            w.fromL === run.layer && w.fromI === run.nodeIndex && w.toL === l && w.toI === i);
+          const route = routeEntry ? routeEntry.el : null;
           if (route && route.classList) route.classList.add("launching");
-          // v1.8.x 流暢度：掃掠光束改純 transform，距離在這裡量一次寫進變數（之後不再讀版面）
-          if (route && route.style && typeof route.offsetWidth === "number") {
-            route.style.setProperty("--route-sweep", Math.max(0, route.offsetWidth - 28) + "px");
-          }
           const clearLaunch = () => {
             el.classList.remove("launching");
             if (route && route.classList) route.classList.remove("launching");
-            mapNodes.forEach(nodeEl => {
+            allNodes.forEach(nodeEl => {
               if (nodeEl.classList) nodeEl.classList.remove("dimmed");
             });
             if (mapEl && mapEl.classList) mapEl.classList.remove("map-launching");
+            clearMapArm();
             nodeLaunchBusy = false;
           };
           const launch = () => {
@@ -898,10 +1385,17 @@ function renderMap() {
           };
           setTimeout(launch, NODE_LAUNCH_MS);
         });
+      } else {
+        el.addEventListener("pointerdown", () => clearMapArm());
       }
-      mapEl.appendChild(el);
+      nodesBox.appendChild(el);
     });
+    mapEl.appendChild(row);
   });
+
+  syncMapMotionState();
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(syncMapWirePositions);
+  else syncMapWirePositions();
   scheduleFitScale();
 }
 
@@ -930,9 +1424,21 @@ function enterNode(layer, index) {
   }
   else if (node.type === "rest") openRest();
   else if (node.type === "shop") openShop();   // 商店節點（v1.6.1 修復：恢復入口）
-  else if (node.type === "lamp-campfire" && typeof openLampCampfire === "function") openLampCampfire();
+  else if (node.type === "lamp-campfire" && typeof openLampCampfire === "function") {
+    if (screenTransitionEnabled() && typeof pixelTransition === "function") {
+      pixelTransition(() => openLampCampfire(), "shutter");
+    } else {
+      openLampCampfire();
+    }
+  }
   else if (node.type === "forge") openForgeNode();   // 鍛造爐：免費升級一張卡
-  else if (node.type === "shrine") openShrineNode(); // 聖泉：回復 40% 最大行動值
+  else if (node.type === "shrine") {
+    if (screenTransitionEnabled() && typeof pixelTransition === "function") {
+      pixelTransition(() => openShrineNode(), "shutter");
+    } else {
+      openShrineNode(); // 聖泉：回復 40% 最大行動值
+    }
+  }
   // 燈燈及聖泉的開場效果均已套用，此時才提交原手牌與敵棋。
   if (["battle", "elite", "boss", "arena"].includes(node.type) && typeof checkpointBattle === "function") checkpointBattle();
 }

@@ -1,5 +1,15 @@
 "use strict";
 
+/* ============================================================
+ * 【局內進度持久化與續玩還原（run-persistence.js）】
+ *   1. 存檔欄位定義與快照驗證
+ *   2. 讀寫、檢查點與清除
+ *   3. 標題續玩入口與戰局還原
+ * ============================================================ */
+
+/* ============================================================
+ * 1. 存檔欄位定義與快照驗證
+ * ============================================================ */
 const ACTIVE_RUN_KEY = "pd_active_run_v1";
 const ACTIVE_RUN_FIELDS = [
   "act", "maxAct", "slain", "gold", "deck", "map", "layer", "nodeIndex", "reachable", "path", "cycle",
@@ -115,7 +125,13 @@ function validActiveRunSnapshot(snapshot) {
       (ACTIVE_BATTLE_STAGES.includes(stage.kind) ? !validSavedBattleState(snapshot.battle) : snapshot.battle !== null)) return false;
   if (stage.kind === "postShop") {
     const packs = list => Array.isArray(list) && list.every(kind => POST_PACKS.some(pack => pack.kind === kind));
-    return validSaveNumber(stage.gold) && packs(stage.stock) && packs(stage.bought);
+    const validChoices = stage.choices === undefined || (
+      persistenceRecord(stage.choices) &&
+      Object.entries(stage.choices).every(([kind, list]) =>
+        POST_PACKS.some(pack => pack.kind === kind) &&
+        Array.isArray(list) && list.every(card => validSavedCard(card, true)))
+    );
+    return validSaveNumber(stage.gold) && packs(stage.stock) && packs(stage.bought) && validChoices;
   }
   if (stage.kind === "relic") return validSaveNumber(stage.gold) && Array.isArray(stage.ids) &&
     stage.ids.length > 0 && stage.ids.every(id => validSaveIdIn(id, RELICS));
@@ -124,6 +140,9 @@ function validActiveRunSnapshot(snapshot) {
   return true;
 }
 
+/* ============================================================
+ * 2. 讀寫、檢查點與清除
+ * ============================================================ */
 function readActiveSaveRecord() {
   const raw = localStorage.getItem(ACTIVE_RUN_KEY);
   return raw === null ? null : JSON.parse(raw);
@@ -218,6 +237,9 @@ function clearActiveRun() {
   }
 }
 
+/* ============================================================
+ * 3. 標題續玩入口與戰局還原
+ * ============================================================ */
 function renderContinueAdventure() {
   const button = document.getElementById("title-continue-btn");
   if (!button) return;

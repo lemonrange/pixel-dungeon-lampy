@@ -23,18 +23,21 @@ const TUTORIAL_TEXT = {
   pick: "第一步：點擊發光的 **藍色數字卡**，卡上的數字就是傷害！",
   board: "第二步：點 **白色空格** 放牌（**紫格**是敵人，現在放牌不會被偷襲）。" +
     "按攻擊前都能隨時拖曳換位，或拖回下方手牌區收回！",
-  mech: "**紅色**是輔助卡，會讓 **上下左右** 相鄰的卡片傷害變高。" +
-    "注意：它也會強化旁邊的敵人，請放在藍卡旁邊並遠離敵人！",
-  item: "**白色**是「狙擊」物品卡，放上棋盤任何空格，這回合全場總傷變 **×1.5**！" +
-    "結算後會消耗並從牌組移除，不進棄牌堆。",
+  mech: "點選發光的 **紅色輔助卡**（放到棋盤才能繼續下一步）！它會讓 **上下左右** 相鄰的卡片傷害變高。",
+  mechBoard: "把 **紅色輔助卡** 放到藍卡 **上下左右** 相鄰的 **白色空格**（注意：它也會強化旁邊的敵人，請遠離 **紫格敵人**）！",
+  item: "點選發光的 **白色「狙擊」物品卡**（放到棋盤才能繼續下一步）！放上場這回合全場總傷變 **×1.5**。",
+  itemBoard: "點棋盤任何 **白色空格** 放下「狙擊」物品卡（結算後會消耗並從牌組移除）！",
   confirm: "準備好了就按「**確認攻擊**」！每張卡會自動打離它最近的敵人，" +
     "多出來的傷害會當場轉彎打下一隻怪！",
   repeat: "敵人還沒死！把剩下的手牌補上去（兩張可**熔合**的卡放**上下左右**相鄰會合體變強，" +
     "配方看左上角），再按「**確認攻擊**」！已使用的物品卡不會回到手牌。",
   // v1.7.8：兩場漸進式教學——第一戰三色＋HP，第二戰專攻熔合
   stage2Bridge: "第一戰過關！接下來進入**第二場教學戰**，燈燈教你把兩張卡**熔合**成更強的新卡！",
-  s2Fuse1: "先看左上角！這裡會列出目前手牌的**可熔合配方**，兩張合起來會變成更強的新卡！",
-  s2Fuse2: "把這兩張可熔合的卡放到棋盤**上下左右**相鄰格，看到合體預覽線就代表排對位置囉！",
+  s2Fuse1: "先看左上角！這裡會列出手牌的**可熔合配方**：兩張 **「7」** 相鄰就會合體升級！",
+  s2Pick1: "先點選（或拖曳）發光的 **「7」數字卡**（本關先放這兩張可熔合卡）！",
+  s2Board1: "把第一張 **「7」卡** 放到棋盤任何 **白色空格**！",
+  s2Pick2: "再點選（或拖曳）第二張 **「7」卡**，準備放到剛才那張 **上下左右** 相鄰格！",
+  s2Fuse2: "放到第一張「7」卡 **上下左右** 相鄰的 **白色空格**，看到合體預覽線就代表排對位置囉！",
   s2Fuse3: "排好就按「**確認攻擊**」！結算時兩張卡先**熔合升級**，對敵方全體打出**合體瞬發濺射**（下限和＋樓層輪次微加成），再補超高傷害！",
   s2Repeat: "敵人還沒倒！把剩下的卡補上棋盤，再按一次「**確認攻擊**」收尾！",
   fuseHint: "左上角亮起**可熔合配方**囉！把這兩張卡放在**上下左右**相鄰格，" +
@@ -71,10 +74,15 @@ const tutorial = {
   active: false,
   stage: 1,           // v1.7.8：1＝三色基礎戰、2＝熔合專場
   s2Placed: 0,        // 第二戰已放上棋盤的卡數（驅動 3 步引導）
+  s2RecipeAck: false, // 第二戰開局配方面板導覽已點擊確認
   step: 0,
   done: false,
   confirmed: false,   // 按過至少一次「確認攻擊」（提示改用 repeat 文字）
   stageTourDone: false, // 結算後第一次觀戰鏡頭的畫面導覽已播過
+  introWait: false,     // 等待「戰鬥開始」與「第 1 回合」彈窗播完再顯示提示框
+  tapAdvance: null,     // 非動作步驟的「點擊任意處繼續」回呼
+  tapReady: false,
+  tapArmTimer: null,
   summaryIndex: 0,    // 勝利後總結頁的頁碼
   flags: { number: false, mech: false, item: false },
   saved: null,
@@ -82,15 +90,16 @@ const tutorial = {
 };
 
 function startTutorial() {
-  tutorialForcedThisPage = true;   // 本次開頁的教學已經播過
   tutorial.active = true;
   tutorial.stage = 1;
   tutorial.s2Placed = 0;
+  tutorial.s2RecipeAck = false;
   battle.tutorialStage = 1;   // v1.7.8：第 1 戰（三色基礎）
   tutorial.step = 0;
   tutorial.done = false;
   tutorial.confirmed = false;
   tutorial.stageTourDone = false;
+  tutorial.introWait = (typeof __test === "undefined");
   tutorial.summaryIndex = 0;
   tutorial.flags = { number: false, mech: false, item: false };
   // 記下正式開局的狀態，教學結束後原樣還原
@@ -136,20 +145,38 @@ function startTutorial() {
   log(guideMarkup(`教學關卡：跟著燈燈排陣吧！左上角 **${run.act}** 是你的 **HP（生命值）**，歸零前清光敵人就贏了！`));
   const mdef = MONSTER_TYPES[battle.monsterType];
   log(guideMarkup(`${mdef.name}（**紫色敵棋**）站在棋盤最上面了！回合結束時牠會反擊，這隻會打你 **${battle.monsterDmg}** 點。`));
+  if (tutorial.introWait) hideGuide();
+  else refreshGuide();
+}
+
+function onTutorialIntroDone() {
+  if (!tutorial.active || battle.gameOver) return;
+  tutorial.introWait = false;
   refreshGuide();
 }
 
 // 依目前的完成度決定提示內容（順序不拘，玩家先做哪個都可以）
 function refreshGuide() {
-  // v1.7.8：第二戰只教熔合——先配方面板 → 相鄰擺放 → 確認攻擊
+  if (tutorial.introWait) return;
+  const selCard = battle.hand && battle.selectedHandIndex >= 0
+    ? battle.hand[battle.selectedHandIndex] : null;
+  // v1.7.8：第二戰只教熔合——先配方面板（點擊任意處繼續） → 選兩張「7」卡相鄰擺放 → 確認攻擊
   if (tutorial.active && tutorial.stage === 2 && !battle.gameOver) {
     tutorial.step = 10 + Math.min(2, tutorial.s2Placed || 0);
+    const pickedS2 = !!(selCard && tutorialAllowHandCard(selCard));
     if (tutorial.confirmed) {
       showGuide(TUTORIAL_TEXT.s2Repeat, "hand");
+    } else if ((tutorial.s2Placed || 0) <= 0 && !tutorial.s2RecipeAck) {
+      showGuide(TUTORIAL_TEXT.s2Fuse1, "battle-fusion-hints", "點擊任意處繼續", () => {
+        tutorial.s2RecipeAck = true;
+        refreshGuide();
+      });
     } else if ((tutorial.s2Placed || 0) <= 0) {
-      showGuide(TUTORIAL_TEXT.s2Fuse1, "battle-fusion-hints");
+      showGuide(pickedS2 ? TUTORIAL_TEXT.s2Board1 : TUTORIAL_TEXT.s2Pick1,
+        pickedS2 ? "board" : "hand-s2");
     } else if ((tutorial.s2Placed || 0) === 1) {
-      showGuide(TUTORIAL_TEXT.s2Fuse2, "board");
+      showGuide(pickedS2 ? TUTORIAL_TEXT.s2Fuse2 : TUTORIAL_TEXT.s2Pick2,
+        pickedS2 ? "board" : "hand-s2");
     } else {
       showGuide(TUTORIAL_TEXT.s2Fuse3, "confirm-btn");
     }
@@ -157,10 +184,10 @@ function refreshGuide() {
   }
   if (!tutorial.active || battle.gameOver) return;
   const f = tutorial.flags;
-  // v1.5.0 一鏡到底：結算後第一次回到主戰場 → 導覽 DAMAGE 面板／敵方棋子（只播一次）
+  // v1.5.0 一鏡到底：結算後第一次回到主戰場 → 導覽 DAMAGE 面板／敵方棋子（純介紹，點擊任意處繼續）
   if (battle.round > 0 && !tutorial.stageTourDone) {
     tutorial.stageTourDone = true;
-    showGuide(TUTORIAL_TEXT.stageTour, "damage-panel");
+    showGuide(TUTORIAL_TEXT.stageTour, "damage-panel", "點擊任意處繼續", () => refreshGuide());
     return;
   }
   if (!f.number) {
@@ -169,14 +196,17 @@ function refreshGuide() {
     // 正在說明的是「藍色數字卡」→ 金框＋箭頭對準藍色那排
     showGuide(picked ? TUTORIAL_TEXT.board : TUTORIAL_TEXT.pick, picked ? "board" : "hand-blue");
   } else if (!f.mech) {
+    const pickedMech = !!(selCard && selCard.type === "mech");
     tutorial.step = 2;
-    // 正在說明的是「紅色機制卡」→ 對準紅色那排
-    showGuide(TUTORIAL_TEXT.mech, "hand-red");
+    // 先聚焦紅色機制卡本身；點選後切到棋盤＋綠色可放格，引導放進棋盤
+    showGuide(pickedMech ? TUTORIAL_TEXT.mechBoard : TUTORIAL_TEXT.mech,
+      pickedMech ? "board" : "hand-mech");
   } else if (!f.item) {
+    const pickedItem = !!(selCard && selCard.type === "func");
     tutorial.step = 3;
-    // 物品卡跟機制卡一起躺在紅色那排，直接對準手牌區
-    // v1.7.4：白色物品卡獨立聚焦（不再與紅色機制卡共用同一排金框）
-    showGuide(TUTORIAL_TEXT.item, "hand-item");
+    // 先聚焦白色物品卡本身；點選後切到棋盤＋綠色可放格，引導放進棋盤
+    showGuide(pickedItem ? TUTORIAL_TEXT.itemBoard : TUTORIAL_TEXT.item,
+      pickedItem ? "board" : "hand-item");
   } else {
     tutorial.step = 4;
     // v1.7.7：按過一次確認後，若盤面上真的有可熔合配對 → 先把焦點帶到左上角配方面板；
@@ -192,12 +222,72 @@ function refreshGuide() {
   }
 }
 
-// 顯示提示框；btnText 為空時不顯示按鈕（靠玩家動作推進）
-function showGuide(text, focusId, btnText) {
+function clearGuideTapAdvance() {
+  if (tutorial.tapArmTimer) {
+    clearTimeout(tutorial.tapArmTimer);
+    tutorial.tapArmTimer = null;
+  }
+  tutorial.tapAdvance = null;
+  tutorial.tapReady = false;
+  const box = document.getElementById("guide");
+  if (box && box.classList) box.classList.remove("is-tap-advance");
+  if (typeof document !== "undefined" && document.body && document.body.classList) {
+    document.body.classList.remove("is-tut-tap");
+  }
+}
+
+function triggerGuideTapAdvance() {
+  const fn = tutorial.tapAdvance;
+  if (typeof fn === "function") {
+    clearGuideTapAdvance();
+    fn();
+    return true;
+  }
+  if (tutorial.active && tutorial.done) {
+    tutorialNext();
+    return true;
+  }
+  return false;
+}
+
+(function bindGuideTapAdvance() {
+  if (typeof document === "undefined" || typeof document.addEventListener !== "function") return;
+  document.addEventListener("click", (e) => {
+    if (!tutorial.active || typeof tutorial.tapAdvance !== "function" || !tutorial.tapReady) return;
+    const t = e && e.target;
+    if (t && t.id === "guide-skip") return;
+    if (t && t.closest && t.closest("#guide-skip, #options-modal, #confirm-modal")) return;
+    if (e.preventDefault) e.preventDefault();
+    if (e.stopPropagation) e.stopPropagation();
+    triggerGuideTapAdvance();
+  }, true);
+})();
+
+// 顯示提示框；btnText 為空時不顯示按鈕（靠玩家動作推進）；onTapAdvance 有值時點擊任意處即可進入下一步
+function showGuide(text, focusId, btnText, onTapAdvance) {
   // v1.5.6：英文模式把教學文案（含 ** 高亮標記的 key）換成 EN，guideMarkup 照常渲染紅色粗體
-  if (typeof I18N !== "undefined" && I18N.active && I18N.active()) text = I18N.t(text);
+  if (typeof I18N !== "undefined" && I18N.active && I18N.active()) {
+    text = I18N.t(text);
+    if (btnText) btnText = I18N.t(btnText);
+  }
   const box = document.getElementById("guide");
   if (!box) return;
+  clearGuideTapAdvance();
+  if (typeof onTapAdvance === "function") {
+    tutorial.tapAdvance = onTapAdvance;
+    if (box.classList) box.classList.add("is-tap-advance");
+    if (typeof document !== "undefined" && document.body && document.body.classList) {
+      document.body.classList.add("is-tut-tap");
+    }
+    if (typeof setTimeout === "function") {
+      tutorial.tapArmTimer = setTimeout(() => {
+        tutorial.tapArmTimer = null;
+        if (tutorial.tapAdvance === onTapAdvance) tutorial.tapReady = true;
+      }, 0);
+    } else {
+      tutorial.tapReady = true;
+    }
+  }
   const wasHidden = box.classList && (box.classList.contains("hidden") ||
     (typeof isDeckDrawerPopupClosing === "function" && isDeckDrawerPopupClosing(box)));
   if (wasHidden && typeof openDeckDrawerPopup === "function") {
@@ -226,6 +316,7 @@ function showGuide(text, focusId, btnText) {
 }
 
 function hideGuide() {
+  clearGuideTapAdvance();
   const box = document.getElementById("guide");
   if (box) {
     const isVisible = box.classList && !box.classList.contains("hidden");
@@ -243,6 +334,18 @@ function hideGuide() {
 // v1.7.4：焦點解析——"hand-item" 指向手牌裡那張白色物品卡（找不到才退回紅色那排）
 function resolveFocusEl(id) {
   if (!id) return null;
+  if (id === "hand-s2") {
+    const cardEl = (typeof document.querySelector === "function")
+      ? document.querySelector("#hand .card.number:not(.tut-locked)") : null;
+    if (cardEl && cardEl.classList && cardEl.classList.contains("card")) return cardEl;
+    return document.getElementById("hand-blue") || document.getElementById("hand");
+  }
+  if (id === "hand-mech") {
+    const cardEl = (typeof document.querySelector === "function")
+      ? document.querySelector("#hand .card.mech") : null;
+    if (cardEl && cardEl.classList && cardEl.classList.contains("card")) return cardEl;
+    return document.getElementById("hand-red") || document.getElementById("hand");
+  }
   if (id === "hand-item") {
     const cardEl = (typeof document.querySelector === "function")
       ? document.querySelector("#hand .card.func") : null;
@@ -253,12 +356,71 @@ function resolveFocusEl(id) {
   return document.getElementById(id);
 }
 
+// 教學關卡限制：第二戰放滿兩張「7」卡前鎖住非熔合卡「6」，確保玩家確實完成熔合
+function tutorialAllowHandCard(card) {
+  if (!tutorial.active || battle.gameOver) return true;
+  if (tutorial.stage === 2 && !tutorial.confirmed && (tutorial.s2Placed || 0) < 2) {
+    return !!(card && card.type === "number" && card.min === 7 && card.max === 7);
+  }
+  return true;
+}
+
+// 找出第二戰已放在棋盤上的第一張「7」卡位置
+function tutorialStage2AnchorCell() {
+  if (!battle.board) return null;
+  for (let r = 0; r < battle.board.length; r++) {
+    for (let c = 0; c < battle.board[r].length; c++) {
+      const cell = battle.board[r][c];
+      if (cell && cell.type === "number" && cell.min === 7 && cell.max === 7) {
+        return { r, c };
+      }
+    }
+  }
+  return null;
+}
+
+// 檢查確認攻擊前是否已完成本關教學規定動作，避免一回合直接打死怪物而跳過提示
+function tutorialCanConfirm() {
+  if (!tutorial.active || battle.gameOver) return { ok: true };
+  if (tutorial.stage === 1) {
+    const f = tutorial.flags;
+    if (!f.number || !f.mech || !f.item) {
+      return { ok: false, msg: "請先跟著燈燈把藍色、紅色、白色三種卡都放到棋盤上，再按確認攻擊！" };
+    }
+  } else if (tutorial.stage === 2 && !tutorial.confirmed) {
+    const hasPair = (typeof fuseReadyCells === "function") && fuseReadyCells().size > 0;
+    if ((tutorial.s2Placed || 0) < 2 || !hasPair) {
+      return { ok: false, msg: "請先把兩張「7」卡放在棋盤上下左右相鄰格進行熔合，再按確認攻擊！" };
+    }
+  }
+  return { ok: true };
+}
+
 // v1.7.6：焦點視覺升級——除了舊的 .guide-focus（測試契約），再掛 .tut-focus
 //   （4px 亮紅外框＋金黃光暈呼吸），並在 board 階段把可放的空格標成綠色虛線。
 function setTutDropHints(on) {
   const boardEl = document.getElementById("board");
   if (!boardEl || !boardEl.classList) return;
   boardEl.classList.toggle("tut-drop-hint", !!on);
+  const s2AdjOnly = !!(on && tutorial.active && tutorial.stage === 2 &&
+    !tutorial.confirmed && (tutorial.s2Placed || 0) === 1);
+  const anchor = s2AdjOnly ? tutorialStage2AnchorCell() : null;
+  boardEl.classList.toggle("tut-s2-only-adj", !!(s2AdjOnly && anchor));
+  if (boardEl.children && boardEl.children.length) {
+    const cols = (typeof CONFIG !== "undefined" && CONFIG.gridSize) ? CONFIG.gridSize : 5;
+    for (let i = 0; i < boardEl.children.length; i++) {
+      const cellEl = boardEl.children[i];
+      if (!cellEl || !cellEl.classList) continue;
+      if (s2AdjOnly && anchor) {
+        const r = Math.floor(i / cols);
+        const c = i % cols;
+        const isAdj = Math.abs(r - anchor.r) + Math.abs(c - anchor.c) === 1;
+        cellEl.classList.toggle("tut-s2-adj", isAdj);
+      } else {
+        cellEl.classList.remove("tut-s2-adj");
+      }
+    }
+  }
 }
 
 function setGuideFocus(id) {
@@ -272,6 +434,116 @@ function setGuideFocus(id) {
   }
   setTutDropHints(id === "board");
   updateGuideArrow();
+  updateGuideSpotlight();
+}
+
+// 共用座標換算：將目標元素的外框從視口座標換算回 #app 本地設計座標
+function measureFocusInApp(el, app) {
+  if (!el || !app || !el.getBoundingClientRect || !app.getBoundingClientRect) return null;
+  if (el.classList && el.classList.contains("hidden")) return null;
+  const appRect = app.getBoundingClientRect();
+  const elRect = el.getBoundingClientRect();
+  if (!appRect || !elRect || (elRect.width === 0 && elRect.height === 0)) return null;
+  const s = (typeof lastScale === "number" && lastScale > 0) ? lastScale : 1;
+  return {
+    left: (elRect.left - appRect.left) / s,
+    top: (elRect.top - appRect.top) / s,
+    w: elRect.width / s,
+    h: elRect.height / s,
+    appW: appRect.width / s,
+    appH: appRect.height / s,
+    appLeft: appRect.left,
+    appTop: appRect.top,
+    scale: s,
+  };
+}
+
+// 四片式幕簾聚光燈：暗幕鋪滿整個瀏覽器視窗（依視窗與 fitScale 自適應），全部走 GPU transform/opacity
+function updateGuideSpotlight() {
+  const spot = document.getElementById("guide-spotlight");
+  if (!spot || !spot.classList) return;
+  const hideSpot = () => spot.classList.add("hidden");
+
+  const guideBox = document.getElementById("guide");
+  if (guideBox && guideBox.classList && guideBox.classList.contains("hidden")) {
+    hideSpot();
+    return;
+  }
+  const el = tutorial.focusEl;
+  const app = document.getElementById("app");
+  if (!el || el.id === "screen-map") {
+    hideSpot();
+    return;
+  }
+  const m = measureFocusInApp(el, app);
+  if (!m || m.appW <= 0 || m.appH <= 0 || (m.w >= m.appW - 16 && m.h >= m.appH - 16)) {
+    hideSpot();
+    return;
+  }
+  if (typeof spot.querySelector !== "function") {
+    hideSpot();
+    return;
+  }
+
+  const topC = spot.querySelector('[data-curtain="top"]');
+  const botC = spot.querySelector('[data-curtain="bottom"]');
+  const leftC = spot.querySelector('[data-curtain="left"]');
+  const rightC = spot.querySelector('[data-curtain="right"]');
+  const edgeT = spot.querySelector('[data-spot-edge="t"]');
+  const edgeB = spot.querySelector('[data-spot-edge="b"]');
+  const edgeL = spot.querySelector('[data-spot-edge="l"]');
+  const edgeR = spot.querySelector('[data-spot-edge="r"]');
+  const pulse = document.getElementById("guide-spotlight-pulse");
+  if (!topC || !botC || !leftC || !rightC || !edgeT || !edgeB || !edgeL || !edgeR || !pulse) {
+    hideSpot();
+    return;
+  }
+
+  const vpW = (typeof window !== "undefined" && window.innerWidth) ? window.innerWidth : m.appW * m.scale;
+  const vpH = (typeof window !== "undefined" && window.innerHeight) ? window.innerHeight : m.appH * m.scale;
+  const bleed = 6;
+  const vx0 = (0 - m.appLeft) / m.scale - bleed;
+  const vy0 = (0 - m.appTop) / m.scale - bleed;
+  const vx1 = (vpW - m.appLeft) / m.scale + bleed;
+  const vy1 = (vpH - m.appTop) / m.scale + bleed;
+  const vw = Math.max(2, vx1 - vx0);
+  const vh = Math.max(2, vy1 - vy0);
+
+  const pad = 6;
+  const x = Math.max(vx0, m.left - pad);
+  const y = Math.max(vy0, m.top - pad);
+  const x2 = Math.min(vx1, m.left + m.w + pad);
+  const y2 = Math.min(vy1, m.top + m.h + pad);
+  const w = Math.max(2, x2 - x);
+  const h = Math.max(2, y2 - y);
+
+  const wasHidden = spot.classList.contains("hidden");
+  if (wasHidden) {
+    spot.classList.add("is-instant");
+    spot.classList.remove("hidden");
+  }
+
+  topC.style.transform = `translate3d(${vx0}px, ${vy0}px, 0) scale(${vw / 100}, ${Math.max(0.0001, (y - vy0) / 100)})`;
+  botC.style.transform = `translate3d(${vx0}px, ${y2}px, 0) scale(${vw / 100}, ${Math.max(0.0001, (vy1 - y2) / 100)})`;
+  leftC.style.transform = `translate3d(${vx0}px, ${y}px, 0) scale(${Math.max(0.0001, (x - vx0) / 100)}, ${Math.max(0.0001, h / 100)})`;
+  rightC.style.transform = `translate3d(${x2}px, ${y}px, 0) scale(${Math.max(0.0001, (vx1 - x2) / 100)}, ${Math.max(0.0001, h / 100)})`;
+
+  edgeT.style.transform = `translate3d(${x}px, ${y}px, 0) scaleX(${w / 100})`;
+  edgeB.style.transform = `translate3d(${x}px, ${Math.max(vy0, y2 - 3)}px, 0) scaleX(${w / 100})`;
+  edgeL.style.transform = `translate3d(${x}px, ${y}px, 0) scaleY(${h / 100})`;
+  edgeR.style.transform = `translate3d(${Math.max(vx0, x2 - 3)}px, ${y}px, 0) scaleY(${h / 100})`;
+
+  pulse.style.width = `${w + 10}px`;
+  pulse.style.height = `${h + 10}px`;
+  pulse.style.transform = `translate3d(${x - 5}px, ${y - 5}px, 0)`;
+
+  if (wasHidden && typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (spot.classList) spot.classList.remove("is-instant");
+    }));
+  } else if (wasHidden) {
+    spot.classList.remove("is-instant");
+  }
 }
 
 // 呼吸箭頭：標註「正在說明的那個東西」
@@ -280,24 +552,12 @@ function setGuideFocus(id) {
 function updateGuideArrow() {
   const arrow = document.getElementById("guide-arrow");
   if (!arrow || !arrow.classList) return;
-  const el = tutorial.focusEl;
-  const app = document.getElementById("app");
-  if (!el || !app || !el.getBoundingClientRect || !app.getBoundingClientRect ||
-      (el.classList && el.classList.contains("hidden"))) {
+  const m = measureFocusInApp(tutorial.focusEl, document.getElementById("app"));
+  if (!m) {
     arrow.classList.add("hidden");
     return;
   }
-  const appRect = app.getBoundingClientRect();
-  const elRect = el.getBoundingClientRect();
-  // 元素不可見（display:none 或量不到大小）→ 藏箭頭
-  if (!elRect || (elRect.width === 0 && elRect.height === 0)) {
-    arrow.classList.add("hidden");
-    return;
-  }
-  const s = (typeof lastScale === "number" && lastScale > 0) ? lastScale : 1;
-  const left = (elRect.left - appRect.left) / s;
-  const top = (elRect.top - appRect.top) / s;
-  const w = elRect.width / s, h = elRect.height / s;
+  const { left, top, w, h } = m;
   arrow.classList.remove("point-down", "point-left");
   if (left >= 170) {
     // 一般情況：箭頭貼在元素左側，指向右
@@ -319,6 +579,7 @@ function updateGuideArrow() {
 
 function tutorialEvent(name, card) {
   if (!tutorial.active || battle.gameOver) return;
+  tutorial.introWait = false;
   if (tutorial.stage === 2) {
     if (name === "place" && card) tutorial.s2Placed = (tutorial.s2Placed || 0) + 1;
     else if (name === "confirm") {
@@ -368,9 +629,17 @@ function tutorialVictory() {
   sfx.play("victory");
   victoryConfetti(24);
   if (tutorial.stage === 1) {
-    // v1.7.8：第一戰只給過場，不跳總結——按鈕進第二戰（熔合專場）
+    // v1.7.8：第一戰若一回合直接擊殺，先補播 DAMAGE／戰報導覽（stageTour），再進第二戰過場
     tutorial.step = 5;
-    showGuide(TUTORIAL_TEXT.stage2Bridge, null, "進入第二戰：學習熔合");
+    const showBridge = () => {
+      showGuide(TUTORIAL_TEXT.stage2Bridge, null, "進入第二戰：學習熔合", () => tutorialNext());
+    };
+    if (!tutorial.stageTourDone && typeof __test === "undefined") {
+      tutorial.stageTourDone = true;
+      showGuide(TUTORIAL_TEXT.stageTour, "damage-panel", "點擊任意處繼續", showBridge);
+      return;
+    }
+    showBridge();
     return;
   }
   tutorial.step = 6;
@@ -386,9 +655,11 @@ function startTutorialStage2() {
   tutorial.stage = 2;
   battle.tutorialStage = 2;
   tutorial.s2Placed = 0;
+  tutorial.s2RecipeAck = false;
   tutorial.step = 10;
   tutorial.done = false;
   tutorial.confirmed = false;
+  tutorial.introWait = (typeof __test === "undefined");
   tutorial.flags = { number: false, mech: false, item: false };
   run.deck = [
     makeCard({ type: "number", min: 7, max: 7 }),
@@ -411,7 +682,8 @@ function startTutorialStage2() {
   document.getElementById("log").innerHTML = "";
   log(guideMarkup("教學第二戰：左上角亮起**可熔合配方**了！試著把兩張卡合體成更強的新卡吧！"));
   log("🎓 教學第二戰：把兩張同點卡放**上下左右**相鄰格，按確認攻擊就會熔合！");
-  refreshGuide();
+  if (tutorial.introWait) hideGuide();
+  else refreshGuide();
 }
 
 // 顯示勝利後的總結頁；最後一頁的按鈕＝完成教學
@@ -419,7 +691,7 @@ function showSummaryPage(i) {
   tutorial.summaryIndex = i;
   const last = TUTORIAL_SUMMARY.length - 1;
   const page = TUTORIAL_SUMMARY[i] || TUTORIAL_SUMMARY[last];
-  showGuide(page.text, page.focus, i >= last ? "完成教學，前往地圖" : "下一步");
+  showGuide(page.text, page.focus, i >= last ? "完成教學，前往地圖" : "下一步", () => tutorialNext());
 }
 
 // 總結翻頁（guide-btn 綁定在 main.js）：還沒翻完 → 下一頁；翻完 → 結束教學
@@ -436,6 +708,7 @@ function tutorialNext() {
 function finishTutorial() {
   if (!tutorial.active) return;
   tutorial.active = false;
+  tutorial.introWait = false;
   battle.tutorial = false;
   hideGuide();
   markTutorialSeen();   // 跳過或完成都算看過：下次開啟不再自動彈出
@@ -454,7 +727,7 @@ function finishTutorial() {
   }
   battle.active = false;
   battle.gameOver = false;
-  if (typeof clearBattleFx === "function") clearBattleFx();
+  if (typeof clearBattleFx === "function") clearBattleFx({ resetFlip: true });
   updateHud();
   if (typeof renderMetaProgression === "function") renderMetaProgression();
   if (typeof metaLampLine === "function") {
@@ -495,32 +768,23 @@ function scheduleMapIntro() {
   }));
 }
 
-/* ===== v1.5.5：「跳過教學」記憶與「重看新手教學」入口 =====
- *   tutorialSeenKey 寫入 localStorage：玩家按過「跳過教學」或走完總結，
- *   下次開遊戲就不再強制播教學（選項面板可按「重看新手教學」重播）。
- *   localStorage 不存在（無痕／測試環境）時一律視為「沒看過」，功能不報錯。 */
-/* ===== v1.5.6：修復「一進遊戲直接跳過新手教學」 =====
- *   舊 key `pixelDungeon.tutorialSeen` 在 v1.5.5 上線後被任何一次「跳過」永久寫入，
- *   且之後玩家點「開始遊戲」就再也看不到教學（含全新一輪、清進度重玩都一樣）——這是回歸 bug。
- *   改版成帶版本號的 key：舊殘留值一律視為「沒看過」，所有玩家至少恢復一次教學；
- *   新 key 只由本版 finishTutorial()（跳過／走完總結）寫入，行為語意維持「看過就不再自動彈」。 */
+/* 新手教學只在尚未看過時自動播放；選項面板仍可手動重看。 */
 const TUTORIAL_SEEN_KEY = "pixelDungeon.tutorialSeen.v156";
-
-// 每次「重新開啟頁面」的第一場一律播教學：localStorage 只在同一次開頁的第二次之後生效，
-// 避免玩家（或舊版殘留）標記過一次後，教學就永遠不再出現。
-let tutorialForcedThisPage = false;
+let tutorialSeenThisPage = false;
 
 function tutorialShouldAutoStart() {
-  if (!tutorialForcedThisPage) return true;   // 本次開頁第一場：無條件播
   try {
-    if (typeof localStorage === "undefined" || !localStorage) return true;
-    return localStorage.getItem(TUTORIAL_SEEN_KEY) !== "1";
+    if (typeof localStorage === "undefined" || !localStorage) return !tutorialSeenThisPage;
+    const seen = localStorage.getItem(TUTORIAL_SEEN_KEY) === "1";
+    if (seen) tutorialSeenThisPage = true;
+    return !seen;
   } catch (e) {
-    return true;
+    return !tutorialSeenThisPage;
   }
 }
 
 function markTutorialSeen() {
+  tutorialSeenThisPage = true;
   try {
     if (typeof localStorage === "undefined" || !localStorage) return;
     localStorage.setItem(TUTORIAL_SEEN_KEY, "1");
@@ -529,6 +793,7 @@ function markTutorialSeen() {
 
 // 選項面板的「重看新手教學」：清掉記憶並立刻重播（正式進度由 startTutorial 存檔還原）
 function replayTutorial() {
+  tutorialSeenThisPage = false;
   try {
     if (typeof localStorage !== "undefined" && localStorage) {
       localStorage.removeItem(TUTORIAL_SEEN_KEY);

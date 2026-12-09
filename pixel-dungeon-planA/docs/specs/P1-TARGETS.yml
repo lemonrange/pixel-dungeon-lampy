@@ -1,0 +1,101 @@
+version: 1
+summary: { total: 9, verified: 4, pending: 5 }
+targets:
+  - id: V1
+    assert: "HUD 五欄（GOLD／DECK／FLOOR／HP／流派·聖物）在 1280px 下是否單排緊湊不撐破"
+    why: "需要實際畫面"
+    check: "開 index.html 進地圖，觀察頂列並縮到 900px"
+    expect: "單排不換行、間距均勻、不撐破視窗"
+    verified: false
+    source: "E7"
+  - id: V2
+    assert: "DECK 與流派欄的硬邊高亮與可點辨識度"
+    why: "hover 效果只能看圖"
+    check: "滑鼠移入兩個按鈕並點擊"
+    expect: "出現紅框硬邊陰影、點擊即開彈窗"
+    verified: false
+    source: "E7"
+  - id: V3
+    assert: "牌組一覽縮圖與流派詳情的資訊密度"
+    why: "縮圖與文字排版只能看圖"
+    check: "開兩個彈窗檢視"
+    expect: "卡牌不重疊、章節標題清楚、遮罩點擊可關"
+    verified: false
+    source: "E7"
+  - id: V4
+    assert: "戰鬥聖物欄滿編時公式列清晰，無水平溢出或重疊"
+    why: "需瀏覽器實際排版測量"
+    check: "六枚聖物加三項永久被動，共九列"
+    expect: "限高區可縱向捲動；九列無水平溢出與垂直重疊"
+    verified: true
+    source: "E9"
+  - id: V5
+    assert: "頂列顯示玩家真實 HP 現值／上限，不顯示行動值"
+    why: "目前限定檔案沒有獨立 run.hp／run.maxHp，也未追蹤 HP 戰鬥變化"
+    check: "需先在狀態與戰鬥流程建立並串接 HP 資料"
+    expect: "HP 顯示真實 current/max，行動值變動不改變 HP 顯示"
+    verified: false
+    source: "E11"
+  - id: V6
+    assert: "開局配置與牌組詳情縮圖的小卡名稱及效果值清楚且無重疊"
+    why: "共用純文字縮圖需同時確認兩種彈窗版型"
+    check: "瀏覽器查看開局配置縮圖與 DECK 牌組詳情縮圖"
+    expect: "上下兩行置中、44px 高、無 SVG／角標遮擋"
+    verified: true
+    source: "E15"
+  - id: V7
+    assert: "各配置無每回合放牌張數上限，裂隙沙漏與冰封格行為相容"
+    why: "需確認超過舊限制後可放牌，並保留回合觸發與封鎖格規則"
+    check: "執行無放牌限制專項回歸與全量測試"
+    expect: "第 4 張以上可放；沙漏每回合觸發一次；冰封格仍不可放"
+    verified: true
+    source: "E16,E17,E18"
+  - id: V8
+    assert: "戰鬥卡面說明中的物品消耗提示清晰且不遮擋效果文字"
+    why: "實際卡面 tooltip 的字級與換行需在瀏覽器確認"
+    check: "戰鬥中懸停物品卡，檢視完整說明"
+    expect: "顯示「消耗：打出後移除，不進棄牌堆」，文字無截斷或重疊"
+    verified: false
+    source: "E22"
+  - id: V9
+    assert: "一般敵棋金紅漣漪與 BOSS 超載浪在 5×5 棋盤中置中顯示且不遮擋操作"
+    why: "動畫層級、舞台閃光與透視效果需瀏覽器實際確認"
+    check: "分別擊殺一般、精英及 BOSS 敵棋，並啟用減少動態設定"
+    expect: "波浪由中心向外擴散、BOSS 有加強外框與二次超載浪、棋盤不移位且減少動態時無動畫"
+    verified: true
+    source: "E23"
+  - id: V10
+    assert: "五項演出的位置、像素硬邊及前景清晰度正確"
+    why: "假時鐘只能驗事件與時間，不代表瀏覽器合成後的視覺品質"
+    check: "瀏覽器操作商店刷新、戰報抽屜、新 Boss 戰、真敗北以及主畫面接關"
+    expect: "色票與位置符合派工單；不遮擋非目標控制；減少動態可跳過演出"
+    verified: false
+    source: "E33"
+  - id: EM-V1
+    assert: "核心圖示、價格及危險徽章在實際畫面上清楚且不遮擋"
+    why: "VM 樣本不會計算像素縮放、字體排版或溢出"
+    check: "在遊戲切換中英文及字體尺寸；操作音效兩態、續玩、棋盤兩態、補貨、卡包及餘燼工坊，查看危險角標"
+    expect: "SVG 邊緣清楚、兩種貨幣可辨、金額不裁切、紅色 ! 不遮擋牌面"
+    verified: false
+    source: "EM-E6"
+  - id: B2-V1
+    assert: "起手與掉落聖物及五種卡包在實際畫面可辨，不裁切或遮擋文字"
+    why: "字串與 VM 檢查不能測量遊戲畫面的縮放、對比或文字回流"
+    check: "在起手及掉落三選一、地圖聖物詳情、戰鬥側欄與戰後商店查看圖示；切換中英與字體尺寸並續玩既有存檔"
+    expect: "物品輪廓可辨，圖示邊緣清楚，無裸 ID 或舊 Emoji，所有名字與價格可讀"
+    verified: false
+    source: "B2-E6"
+  - id: RDI-V1
+    assert: "共鳴提示、凍格與敵棋意圖在中英文實際畫面不裁切，價格與結帳符合顯示"
+    why: "VM 可核對值與文本，不會測量裁切、動畫與棋盤實際可讀性"
+    check: "用中英切換查看選擇器、圖鑑及開戰提示；選 g4、g8、g11 從開戰到第七回合、局內商店與續玩"
+    expect: "封鎖格可辨，反擊前後角標一致，報價無重複加價，畫面無殘留原文或截斷"
+    verified: false
+    source: "RDI-E7"
+  - id: RDI-V2
+    assert: "實際遊玩在 24→25 和 33 階符合預期難度節奏"
+    why: "靜態參考指數不是玩家通關率，也不含所有牌組與路線差異"
+    check: "用相同牌組與可比較的樓層、敵陣，對照 24→25 及滿深度的回合數和可用策略"
+    expect: "24→25 無離散數值跳階；高深度有耐久壓力而非額外秒殺規則"
+    verified: false
+    source: "RDI-E7"

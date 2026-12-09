@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PIXEL DUNGEON · 卡牌作用角標（去 Pixel / 去 Emoji）盤點與設計提案</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --font-pixel: "DotGothic16", "Press Start 2P", "Cubic 11", "MS Gothic", "Microsoft JhengHei", monospace;
+      --font-ui: "Segoe UI Variable", "Segoe UI", "Microsoft JhengHei UI", sans-serif;
+      --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+      --bg: #070b14;
+      --panel: #0e1628;
+      --panel-hi: #14223d;
+      --border: rgba(217, 160, 54, .28);
+      --gold: #f5b942;
+      --gold-hi: #ffe08a;
+      --cyan: #5ce6d8;
+      --red: #e0364f;
+      --green: #40c057;
+      --purple: #c084fc;
+      --ink: #eef6ff;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      padding: clamp(12px, 2vw, 24px);
+      background:
+        radial-gradient(ellipse 75% 40% at 50% -10%, rgba(245, 185, 66, .10), transparent 60%),
+        radial-gradient(ellipse 55% 45% at 90% 18%, rgba(92, 230, 216, .08), transparent 55%),
+        var(--bg);
+      color: var(--ink);
+      font-family: var(--font-ui);
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    svg.px-icon { image-rendering: pixelated; shape-rendering: crispEdges; display: block; }
+
+    .wrap { width: min(100%, 1180px); margin: 0 auto; }
+
+    /* ===== 頂部標題與控制列 ===== */
+    .head {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 14px; flex-wrap: wrap; margin-bottom: 14px;
+    }
+    .eyebrow {
+      font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+      letter-spacing: .18em; color: var(--gold);
+    }
+    h1 { margin: 3px 0 0; font-size: clamp(18px, 2.2vw, 23px); color: #fff7e6; }
+    .sub { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+
+    .controls {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+      padding: 10px 12px; margin-bottom: 14px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    }
+    .mode-pills {
+      display: flex; gap: 5px; flex-wrap: wrap;
+      background: rgba(5, 9, 18, .75); padding: 3px;
+      border: 1px solid rgba(255, 255, 255, .1); border-radius: 8px;
+    }
+    .mode-pill {
+      padding: 7px 12px; border: 0; border-radius: 6px;
+      background: transparent; color: var(--muted);
+      font-size: 12px; font-weight: 700; transition: .15s ease;
+    }
+    .mode-pill:hover { color: #fff; }
+    .mode-pill.active {
+      background: linear-gradient(135deg, var(--gold-hi), var(--gold));
+      color: #161106;
+    }
+    .right-toggles { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .tog-btn {
+      padding: 6px 11px; border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 7px; background: rgba(18, 28, 48, .9);
+      font-size: 12px; font-weight: 700; color: #dbeafe;
+    }
+    .tog-btn.on { border-color: var(--cyan); color: var(--cyan); background: rgba(92, 230, 216, .14); }
+
+    /* 方案解說橫幅 */
+    .plan-banner {
+      padding: 11px 15px; margin-bottom: 16px; border-radius: 9px;
+      background: linear-gradient(135deg, rgba(245, 185, 66, .11), rgba(14, 22, 40, .92));
+      border: 1px solid rgba(245, 185, 66, .34);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      font-size: 12.5px; line-height: 1.55; color: #dbeafe;
+    }
+    .plan-banner b { color: var(--gold-hi); }
+    .plan-tag {
+      font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+      padding: 3px 8px; border-radius: 5px;
+      background: rgba(92, 230, 216, .14); color: var(--cyan);
+      border: 1px solid rgba(92, 230, 216, .35); white-space: nowrap;
+    }
+
+    /* ===== 區塊標題 ===== */
+    .sec-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin: 18px 0 10px; flex-wrap: wrap;
+    }
+    .sec-head h2 {
+      margin: 0; font-size: 15px; color: var(--gold-hi);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .sec-count {
+      font-family: var(--font-mono); font-size: 11px;
+      padding: 2px 8px; border-radius: 99px;
+      background: rgba(245, 185, 66, .16); color: var(--gold-hi);
+    }
+
+    /* ===== 卡牌前後對比網格（實機 48px 棋盤 ＋ 60px 手牌雙尺寸！） ===== */
+    .compare-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 12px;
+    }
+    .cmp-card {
+      background: var(--panel); border: 1px solid rgba(255, 255, 255, .10);
+      border-radius: 10px; padding: 12px 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .cmp-top {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    }
+    .cmp-name { font-size: 13.5px; font-weight: 800; color: #fff; }
+    .cmp-src {
+      font-family: var(--font-mono); font-size: 10px; color: var(--muted);
+      margin-top: 2px;
+    }
+    .kind-pill {
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; white-space: nowrap;
+    }
+    .kind-pill.px { background: rgba(224, 54, 79, .2); color: #ff8a9b; border: 1px solid rgba(224, 54, 79, .45); }
+    .kind-pill.em { background: rgba(245, 185, 66, .18); color: var(--gold-hi); border: 1px solid rgba(245, 185, 66, .45); }
+
+    /* 實機深海黃銅棋盤背景預覽槽 */
+    .stage-row {
+      display: grid; grid-template-columns: 1fr 24px 1fr; align-items: center; gap: 8px;
+      padding: 12px 10px; border-radius: 8px;
+      background: #0b1830; border: 2px solid #254773;
+      font-family: var(--font-pixel);
+    }
+    .stage-col {
+      display: flex; flex-direction: column; align-items: center; gap: 7px;
+    }
+    .stage-lbl {
+      font-family: var(--font-ui); font-size: 10px; font-weight: 700; letter-spacing: .05em;
+      color: var(--muted);
+    }
+    .stage-lbl.after { color: var(--cyan); }
+    .arrow { text-align: center; color: var(--gold); font-size: 16px; font-weight: 900; }
+
+    /* 放大模式（2× 檢視 48px 實機細節） */
+    .card-holder {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 64px;
+      transition: transform .18s ease;
+    }
+    body.zoom-2x .card-holder { transform: scale(1.6); margin: 16px 0; }
+
+    /* 實機卡牌方框（嚴格 0px 方角、無陰影，同步深海黃銅） */
+    .g-card, .g-card * { border-radius: 0 !important; }
+    .g-card {
+      position: relative;
+      width: 48px; height: 48px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      border: 3px solid #5ea8e6; background: #0b4375; color: #fff;
+      font-family: var(--font-pixel); font-weight: bold;
+    }
+    body.size-hand .g-card { width: 60px; height: 60px; }
+    .g-card.mech { background: #d6253d; border-color: #ff8a9b; }
+    .g-card.mech.green { background: #2f9e44; border-color: #7ee38f; }
+    .g-card.enemy { background: #241140; border-color: #a855f7; }
+    .g-card.charge { border-color: #ffc25e; }
+    .g-card > .px-icon { width: 28px; height: 28px; }
+    body.size-hand .g-card > .px-icon { width: 34px; height: 34px; }
+    .g-card .num-big { font-size: 20px; line-height: 1; }
+    body.size-hand .g-card .num-big { font-size: 24px; }
+    .g-card .c-lvl {
+      position: absolute; top: 1px; right: 1px;
+      padding: 1px 3px; font-size: 8px; line-height: 1;
+      background: #ffd43b; color: #0b4375; border: 1px solid #0b4375;
+    }
+    .g-card .ep-corner {
+      position: absolute; top: 0; right: 0; width: 0; height: 0;
+      border-top: 8px solid #f0abfc; border-left: 8px solid transparent;
+    }
+
+    /* ===== 現況（舊版含 Pixel / Emoji 角標） ===== */
+    .old-badge {
+      position: absolute; right: 1px; bottom: 1px;
+      display: inline-flex; align-items: center; gap: 2px;
+      padding: 1px 2px; font-size: 8px; line-height: 1;
+      background: #0b4375; color: #fff; border: 1px solid #fff;
+      white-space: nowrap;
+    }
+    .old-badge .px-icon { width: 9px; height: 9px; }
+    .old-badge.ep { background: #d8b4fe; color: #180a2b; border-color: #a855f7; }
+    .old-charge {
+      position: absolute; right: 2px; bottom: 1px;
+      display: inline-flex; align-items: center; gap: 1px;
+      font-size: 9px; line-height: 1; color: #ffc25e;
+    }
+    .old-charge .px-icon { width: 10px; height: 10px; }
+    .old-primed {
+      position: absolute; top: -6px; right: -4px;
+    }
+    .old-primed .px-icon { width: 14px; height: 14px; }
+    .old-status-stack {
+      position: absolute; left: 1px; top: 1px; display: grid; gap: 1px;
+    }
+    .old-st {
+      padding: 1px 2px; font-size: 7px; line-height: 1;
+      background: #3b1763; color: #f5d0fe; border: 1px solid #a855f7; white-space: nowrap;
+    }
+
+    /* ===== 新版非 Pixel 非 Emoji 角標（4 套方案共享定位，依 data-plan 換風格） ===== */
+    .new-badge {
+      position: absolute; right: 1px; bottom: 1px;
+      display: inline-flex; align-items: center; gap: 2px;
+      padding: 1px 3px; font-size: 8px; line-height: 1;
+      font-weight: bold; white-space: nowrap;
+      border: 1px solid rgba(255, 255, 255, .85);
+      background: #07192f; color: #fff;
+    }
+    body.size-hand .new-badge { font-size: 9px; padding: 1px 4px; }
+
+    /* 方案 1：語意色條＋純字體微縮牌（零圖示、零 Emoji） */
+    .new-badge.sem-shield { background: #0b3960; color: #d6f1ff; border-color: #7fd4ff; border-left: 3px solid #38bdf8; }
+    .new-badge.sem-heal   { background: #0f4424; color: #d3f9d8; border-color: #7ee38f; border-left: 3px solid #40c057; }
+    .new-badge.sem-charge { background: #362407; color: #ffe08a; border-color: #f5b942; border-left: 3px solid #f5b942; }
+    .new-badge.sem-primed { background: #8f1428; color: #fff6d6; border-color: #ffe08a; border-left: 3px solid #ffe08a; }
+    .new-badge.sem-frost  { background: #143652; color: #c5f6fa; border-color: #66d9e8; border-left: 3px solid #66d9e8; }
+    .new-badge.sem-mult   { background: #0b2442; color: #ffe08a; border-color: #ffe08a; }
+
+    /* 方案 2：極簡 1px 幾何向量線條（非 Pixel、非 Emoji） */
+    .vec-glyph { width: 8px; height: 8px; display: block; flex-shrink: 0; }
+
+    /* 方案 3：純 CSS 幾何微標與蓄能格 */
+    .css-dot-shield {
+      width: 6px; height: 7px; background: #5ce6d8; flex-shrink: 0;
+      clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%);
+    }
+    .css-dot-heal {
+      width: 7px; height: 7px; position: relative; flex-shrink: 0;
+      background:
+        linear-gradient(#7ee38f, #7ee38f) center / 7px 2px no-repeat,
+        linear-gradient(#7ee38f, #7ee38f) center / 2px 7px no-repeat;
+    }
+    .css-dot-frost {
+      width: 6px; height: 6px; background: #66d9e8; flex-shrink: 0;
+      clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    }
+    .css-pips { display: inline-flex; gap: 2px; align-items: center; }
+    .css-pip { width: 5px; height: 6px; border: 1px solid #f5b942; background: transparent; display: inline-block; }
+    .css-pip.on { background: #ffe08a; }
+    .css-pip.max { background: #ff6b81; border-color: #ffe08a; }
+
+    /* 新版敵棋左上狀態色條（去 🔥 / ❄） */
+    .new-st-stack { position: absolute; left: 1px; top: 1px; display: grid; gap: 1px; }
+    .new-st {
+      display: inline-flex; align-items: center; gap: 2px;
+      padding: 1px 3px; font-size: 7px; line-height: 1; white-space: nowrap;
+      background: rgba(14, 10, 28, .92); color: #f8f0ff; border: 1px solid #6b46a8;
+    }
+    .new-st.st-berserk { border-left: 3px solid #ff5b73; color: #ffd0d8; }
+    .new-st.st-frost   { border-left: 3px solid #66d9e8; color: #c5f6fa; }
+
+    /* Tooltip 預覽條 */
+    .tip-preview {
+      display: grid; grid-template-columns: 1fr 20px 1fr; align-items: center; gap: 8px;
+      padding: 10px; border-radius: 8px; background: #0b1830; border: 2px solid #254773;
+      font-family: var(--font-pixel); font-size: 11px;
+    }
+    .tip-box {
+      padding: 6px 8px; background: #091428; border: 2px solid #3a608a;
+    }
+    .tip-k { display: block; font-size: 9px; color: #8ba6c7; margin-bottom: 2px; }
+    .tip-v { display: inline-flex; align-items: center; gap: 4px; font-weight: bold; }
+    .tip-bar { display: inline-block; width: 3px; height: 11px; }
+    .cmp-note { font-size: 11.5px; color: #cbd5e1; line-height: 1.5; }
+    .cmp-note code {
+      font-family: var(--font-mono); font-size: 10.5px;
+      padding: 1px 4px; border-radius: 3px; background: rgba(255, 255, 255, .08); color: var(--gold-hi);
+    }
+
+    /* ===== 完整清單對照表 ===== */
+    .table-wrap {
+      overflow-x: auto; border-radius: 10px;
+      background: var(--panel); border: 1px solid rgba(255, 255, 255, .10);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td {
+      padding: 9px 12px; text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, .07);
+    }
+    th {
+      background: rgba(8, 14, 28, .85); color: var(--gold-hi);
+      font-size: 11px; letter-spacing: .05em; white-space: nowrap;
+    }
+    td code {
+      font-family: var(--font-mono); font-size: 11px;
+      padding: 1px 5px; border-radius: 4px; background: rgba(255, 255, 255, .07); color: #93c5fd;
+    }
+    .chip-old { color: #ff8a9b; font-family: var(--font-pixel); }
+    .chip-new { color: #5ce6d8; font-family: var(--font-pixel); font-weight: bold; }
+
+    /* ===== 底部其他 39 種純文字機制角標總覽 ===== */
+    .ref-strip {
+      margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+      background: rgba(14, 22, 40, .82); border: 1px solid rgba(255, 255, 255, .09);
+      font-size: 12px; color: #cbd5e1; line-height: 1.7;
+    }
+    .ref-strip b { color: var(--gold-hi); }
+    .ref-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; font-family: var(--font-pixel); }
+    .ref-t {
+      padding: 2px 6px; font-size: 10px;
+      background: #0b2442; border: 1px solid #3a608a; color: #eef6ff;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="head">
+      <div>
+        <div class="eyebrow">PIXEL DUNGEON · CARD MICRO-BADGE AUDIT &amp; REDESIGN</div>
+        <h1>卡牌作用提示框（去 Pixel 小圖 / 去 Emoji）完整盤點與替代提案</h1>
+        <p class="sub">全面掃描 <code>battle-ui.js</code> 與 <code>enemy-board.js</code>：揪出全部 9 處內含 9px 縮糊像素圖或系統 Emoji 的作用標籤，並提供 4 套純淨替代設計。</p>
+      </div>
+    </header>
+
+    <!-- 方案切換列 -->
+    <div class="controls">
+      <div class="mode-pills" role="tablist" aria-label="替代方案">
+        <button type="button" class="mode-pill active" data-plan="semantic">方案 1：語意色條純字牌（主推）</button>
+        <button type="button" class="mode-pill" data-plan="vector">方案 2：極簡 1px 幾何線條</button>
+        <button type="button" class="mode-pill" data-plan="css">方案 3：純 CSS 微標＋充能格</button>
+        <button type="button" class="mode-pill" data-plan="code">方案 4：英數戰術短碼</button>
+      </div>
+      <div class="right-toggles">
+        <button type="button" class="tog-btn" id="size-toggle">尺寸：棋盤 48px</button>
+        <button type="button" class="tog-btn" id="zoom-toggle">🔍 1.6× 放大檢視</button>
+      </div>
+    </div>
+
+    <div class="plan-banner" id="plan-banner">
+      <div><b>方案 1｜語意色條＋純字體微縮牌（最推薦）</b>：徹底拿掉 9px 糊掉的盾牌／閃電像素圖與所有 Emoji，改用「3px 左側語意色條＋對應底色＋精簡純文字」（藍＝護盾、綠＝回復、金＝蓄力、冰青＝冰霜、紅＝過載/狂暴），寬度最省、48px 棋盤格內絕對清晰不溢出。</div>
+      <span class="plan-tag" id="plan-tag">零圖示 · 零 Emoji · 最省寬</span>
+    </div>
+
+    <!-- 1. 實機尺寸視覺對比 -->
+    <div class="sec-head">
+      <h2>一、全部 9 處含 Pixel 小圖 / Emoji 的卡牌作用（現況 vs 修改後）</h2>
+      <span class="sec-count">5 處小 Pixel 圖 ＋ 4 處 Emoji</span>
+    </div>
+    <div class="compare-grid" id="compare-grid"></div>
+
+    <!-- 2. 完整盤點清單表 -->
+    <div class="sec-head">
+      <h2>二、程式位置完整盤點與對照表</h2>
+      <span class="sec-count">涵蓋 battle-ui.js &amp; enemy-board.js</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>類別</th>
+            <th>對象卡牌 / 區塊</th>
+            <th>目前顯示（含 Pixel / Emoji）</th>
+            <th>目前程式位置</th>
+            <th>當前選擇方案替代值</th>
+          </tr>
+        </thead>
+        <tbody id="audit-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- 3. 確認其餘純文字機制角標 -->
+    <div class="ref-strip">
+      <b>✓ 其餘 38 張玩家機制卡（已確認無 Pixel 圖、無 Emoji）</b>：原本就是純文字／數學符號，只需跟上述護盾／治療套用一致的微縮牌樣式即可全遊戲統一：
+      <div class="ref-tags">
+        <span class="ref-t">×2</span><span class="ref-t">×2.2</span><span class="ref-t">×3.5</span><span class="ref-t">×4</span>
+        <span class="ref-t">+3</span><span class="ref-t">+60%</span><span class="ref-t">+15擊</span><span class="ref-t">+10/張</span>
+        <span class="ref-t">列+6</span><span class="ref-t">十+6</span><span class="ref-t">全+4</span>
+        <span class="ref-t">吞≤10</span><span class="ref-t">吞×2</span><span class="ref-t">魂25%</span>
+        <span class="ref-t">MAX</span><span class="ref-t">合併</span><span class="ref-t">同步</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      /* 遊戲主卡面 16×16 像素圖示（只用來還原卡面主圖與「現況」對比） */
+      const PAL = {
+        o:'#06182b', w:'#ffffff', s:'#cbd8e6', m:'#7c98b6', g:'#465f7a',
+        y:'#f5b942', h:'#ffe58f', k:'#b87314', r:'#d6253d', f:'#ff6b57',
+        e:'#8a1226', b:'#2f88c4', c:'#7fd4ff', d:'#14487a', a:'#2f9e44', j:'#8ce99a'
+      };
+      const PX = {
+        altar:[".......oo.......","......ohho......",".....ohwwho.....","....ohwyywho....",".....ohwwho.....","......ohho......","..oooooooooooo..",".owwwwwwwwwwsso.",".osssssssssmmgo.","..oommmmmmmgoo..","...osmmmmmmgo...","...osmmggmmgo...","..osmmmmmmmmgo..",".osssssssssmmgo.",".oggggggggggggo.",".oooooooooooooo."],
+        block:["..oooooooooooo..",".owwwwwwwwwssmo.",".owccccccbbbbmo.",".owccbbhhbbbdmo.",".owccbbhybbbdmo.",".owchhhyyyhhdmo.",".owccbbhybbbdmo.",".osccbbhybbbdgo.","..osbbbhybbdgo..","...osbbhybdgo...","....osbbbbgo....",".....osbdgo.....","......osgo......",".......oo.......","................","................"],
+        bolt:["........ooo.....",".......ohho.....","......ohyyo.....",".....ohyyyo.....","....ohyyyyo.....","...ohyyyyyoooo..","..ohyyyyyyyyho..","..ooooohyyyyo...","......ohyyyo....",".....ohyyyo.....","....ohyyyo......","...ohyyo........","..ohyo..........","..ooo...........","................","................"],
+        spring:["......oooo......",".....occcco.....","....ocwwwwco....","...ooccccccoo...",".....ooccoo.....","..oooooooooooo..",".owwccccccccwwo.",".occbbbbbbbbcco.","..ooossssssgoo..","....osmmmmgo....","...osmmmmmmgo...","..osssssssssgo..",".oggggggggggggo.",".oooooooooooooo.","................","................"],
+        idol:["....oooooooo....","...ohhhhhhhko...","..ohhyyyyyyyko..",".ohywwoyyowwyko.",".ohywwoyyowwyko.",".ohyyyyyyyyyyko.","..okyykkkkkyko..","...okyyyyyyko...","..oohyyyyyykoo..",".ohhyyyyyyyyyko.",".okyyyyyyyyyyko.","..ookkkkkkkkoo..","...okyyyyyyko...","..okkkkkkkkkko..","..oooooooooooo..","................"]
+      };
+      const mkPx = k => {
+        const rows = PX[k]; if (!rows) return "";
+        const map = {};
+        rows.forEach((r, y) => { for (let x = 0; x < 16; x++) { const c = PAL[r[x]]; if (c) (map[c] ||= []).push(`M${x} ${y}h1v1h-1z`); } });
+        return `<svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges">${Object.entries(map).map(([f,d])=>`<path fill="${f}" d="${d.join('')}"/>`).join("")}</svg>`;
+      };
+
+      /* 方案 2 用：極簡 1px 單色幾何向量（非 Pixel Art、非 Emoji） */
+      const VEC = {
+        shield: `<svg class="vec-glyph" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 1.5h6v3.6C8 7.3 5 8.8 5 8.8S2 7.3 2 5.1V1.5z"/></svg>`,
+        heal:   `<svg class="vec-glyph" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 1.5v7M1.5 5h7"/></svg>`,
+        charge: `<svg class="vec-glyph" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="miter"><path d="M6 1L2.5 5.4H5.3L4 9L7.5 4.6H4.7z"/></svg>`,
+        frost:  `<svg class="vec-glyph" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M5 1l3.5 4L5 9 1.5 5z"/></svg>`,
+        flame:  `<svg class="vec-glyph" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 1.2L8.2 8.2H1.8z"/></svg>`
+      };
+
+      const PLANS = {
+        semantic: {
+          title: "方案 1｜語意色條＋純字體微縮牌（最推薦）",
+          desc: "徹底拿掉 9px 糊掉的盾牌／閃電像素圖與所有 Emoji，改用「3px 左側語意色條＋對應底色＋精簡純文字」（藍＝護盾、綠＝回復、金＝蓄力、冰青＝冰霜、紅＝過載/狂暴），寬度最省、48px 棋盤格內絕對清晰不溢出。",
+          tag: "零圖示 · 零 Emoji · 最省寬"
+        },
+        vector: {
+          title: "方案 2｜極簡 1px 單色幾何線條（非 Pixel、非 Emoji）",
+          desc: "用 1px 純單色幾何線框符號（極簡盾形、醫療十字、菱形冰晶、單折線）取代原本 16×16 多色像素圖與 Emoji；縮小到 8px 依然銳利，兼具圖形識別與視覺統一。",
+          tag: "1px 單色向量 · 8px 不糊"
+        },
+        css: {
+          title: "方案 3｜純 CSS 幾何微標＋獨立充能格",
+          desc: "連 SVG 都不用，改以純 CSS 畫出 6px 幾何色塊（倒尖盾形、雙線十字、菱形），蓄力骰直接用兩顆「充能方格 ■□」呈現進度，一眼秒懂不靠文字。",
+          tag: "純 CSS 形狀 · 蓄力視覺化"
+        },
+        code: {
+          title: "方案 4｜英數戰術短碼（街機 HUD 風）",
+          desc: "所有作用角標收斂為等寬英數短碼（SHD / HP+ / CHG / ICE），搭配遊戲原本的 Press Start 2P／DotGothic16 像素字體極具街機戰術感，中英文切換免重排。",
+          tag: "英數等寬 · 中英零破版"
+        }
+      };
+
+      /* 全部 9 處盤點項目 */
+      const ITEMS = [
+        {
+          id: "altar", kind: "px", kindLabel: "含 Pixel 小圖",
+          name: "聖光祭壇（altar）", src: "js/battle-ui.js:83, 116, 124",
+          oldText: "[盾牌像素圖] 盾60%",
+          cardCls: "mech", cardMain: () => mkPx("altar"),
+          oldHtml: () => `<span class="old-badge">${mkPx("block")}盾60%</span>`,
+          plans: {
+            semantic: { text: "盾60%（冰藍左條）", html: `<span class="new-badge sem-shield">盾60%</span>` },
+            vector:   { text: "[線框盾] 60%",      html: `<span class="new-badge sem-shield">${VEC.shield}60%</span>` },
+            css:      { text: "[CSS盾形] 60%",     html: `<span class="new-badge sem-shield"><i class="css-dot-shield"></i>60%</span>` },
+            code:     { text: "SHD60%",            html: `<span class="new-badge sem-shield">SHD60%</span>` }
+          },
+          note: "原本 <code>pxInlineIcon(\"block\")</code> 縮成 9×9px 糊成小點，還讓角標寬度達 40px 差點頂穿 48px 棋盤格。"
+        },
+        {
+          id: "bastion", kind: "px", kindLabel: "含 Pixel 小圖",
+          name: "神聖堡壘（holy_bastion）", src: "js/battle-ui.js:98, 116, 124",
+          oldText: "[盾牌像素圖] 盾100%",
+          cardCls: "mech", cardMain: () => mkPx("block"),
+          oldHtml: () => `<span class="old-badge">${mkPx("block")}盾100%</span>`,
+          plans: {
+            semantic: { text: "盾100%（冰藍左條）", html: `<span class="new-badge sem-shield">盾100%</span>` },
+            vector:   { text: "[線框盾] 100%",      html: `<span class="new-badge sem-shield">${VEC.shield}100%</span>` },
+            css:      { text: "[CSS盾形] 100%",     html: `<span class="new-badge sem-shield"><i class="css-dot-shield"></i>100%</span>` },
+            code:     { text: "SH100%",             html: `<span class="new-badge sem-shield">SH100%</span>` }
+          },
+          note: "<code>盾100%</code> 字數最長，拿掉冗餘像素盾圖後立刻省出 11px 寬度，再也不會溢出卡框。"
+        },
+        {
+          id: "idol", kind: "px", kindLabel: "含 Pixel 小圖",
+          name: "黃金神像（golden_idol）", src: "js/battle-ui.js:102, 116, 124",
+          oldText: "[盾牌像素圖] 盾80%",
+          cardCls: "mech", cardMain: () => mkPx("idol"),
+          oldHtml: () => `<span class="old-badge">${mkPx("block")}盾80%</span>`,
+          plans: {
+            semantic: { text: "盾80%（冰藍左條）", html: `<span class="new-badge sem-shield">盾80%</span>` },
+            vector:   { text: "[線框盾] 80%",      html: `<span class="new-badge sem-shield">${VEC.shield}80%</span>` },
+            css:      { text: "[CSS盾形] 80%",     html: `<span class="new-badge sem-shield"><i class="css-dot-shield"></i>80%</span>` },
+            code:     { text: "SHD80%",            html: `<span class="new-badge sem-shield">SHD80%</span>` }
+          },
+          note: "同屬 <code>startsWith(\"盾\")</code> 分支，移除小盾圖示後與其他護盾機制卡 100% 統一。"
+        },
+        {
+          id: "charge", kind: "px", kindLabel: "含 Pixel 小圖",
+          name: "蓄力骰充能進度（.charge-tag）", src: "js/battle-ui.js:59-62",
+          oldText: "[閃電像素圖] 1/2",
+          cardCls: "charge", cardMain: () => `<span class="num-big">5</span><span class="c-lvl">★1</span>`,
+          oldHtml: () => `<span class="old-charge">${mkPx("bolt")}1/2</span>`,
+          plans: {
+            semantic: { text: "充1/2（琥珀左條）", html: `<span class="new-badge sem-charge">充1/2</span>` },
+            vector:   { text: "[線框折線] 1/2",    html: `<span class="new-badge sem-charge">${VEC.charge}1/2</span>` },
+            css:      { text: "[雙充能格 ■□]",     html: `<span class="new-badge sem-charge"><span class="css-pips"><i class="css-pip on"></i><i class="css-pip"></i></span></span>` },
+            code:     { text: "C 1/2",             html: `<span class="new-badge sem-charge">C 1/2</span>` }
+          },
+          note: "蓄力進度原本直接漂浮在右下角無底框＋小像素閃電；改用角標牌或 CSS 充能格後清晰度大增。"
+        },
+        {
+          id: "primed", kind: "px", kindLabel: "含 Pixel 小圖",
+          name: "過載蓄力骰標記（.primed-tag）", src: "js/battle-ui.js:1399",
+          oldText: "[閃電像素圖]（飄在右上）",
+          cardCls: "charge", cardMain: () => `<span class="num-big">5</span><span class="c-lvl">★1</span>`,
+          oldHtml: () => `<span class="old-primed">${mkPx("bolt")}</span>`,
+          plans: {
+            semantic: { text: "過載×3（移右下）", html: `<span class="new-badge sem-primed">×3!</span>` },
+            vector:   { text: "[折線] ×3",        html: `<span class="new-badge sem-primed">${VEC.charge}×3</span>` },
+            css:      { text: "[雙滿格 ■■ ×3]",   html: `<span class="new-badge sem-primed"><span class="css-pips"><i class="css-pip max"></i><i class="css-pip max"></i></span>×3</span>` },
+            code:     { text: "MAX×3",            html: `<span class="new-badge sem-primed">MAX×3</span>` }
+          },
+          note: "原本飄在右上角會跟 <code>★1</code> 星數重疊！改移至右下角並直接寫出 <code>×3</code> 爆發倍率，直覺又防重疊。"
+        },
+        {
+          id: "spring", kind: "em", kindLabel: "含符號 / Emoji",
+          name: "生命之泉（spring）", src: "js/battle-ui.js:73",
+          oldText: "♥30%",
+          cardCls: "mech green", cardMain: () => mkPx("spring"),
+          oldHtml: () => `<span class="old-badge">♥30%</span>`,
+          plans: {
+            semantic: { text: "回30%（翠綠左條）", html: `<span class="new-badge sem-heal">回30%</span>` },
+            vector:   { text: "[線框十字] 30%",    html: `<span class="new-badge sem-heal">${VEC.heal}30%</span>` },
+            css:      { text: "[CSS十字] 30%",     html: `<span class="new-badge sem-heal"><i class="css-dot-heal"></i>30%</span>` },
+            code:     { text: "HP+30%",            html: `<span class="new-badge sem-heal">HP+30%</span>` }
+          },
+          note: "<code>♥</code> 在部分裝置會被強制轉成彩色 Emoji 並撐高行高；改為綠條 <code>回30%</code> 或幾何十字後跨平台 100% 一致。"
+        },
+        {
+          id: "enemy_frost", kind: "em", kindLabel: "含 Emoji ❄",
+          name: "敵方機制卡・冰霜凍結（frost）", src: "js/enemy-board.js:54, 158",
+          oldText: "❄+2",
+          cardCls: "enemy", cardMain: () => `${mkPx("block")}<span class="ep-corner"></span>`,
+          oldHtml: () => `<span class="old-badge ep">❄+2</span>`,
+          plans: {
+            semantic: { text: "冰+2（冰青左條）", html: `<span class="new-badge sem-frost">冰+2</span>` },
+            vector:   { text: "[線框菱晶] +2",    html: `<span class="new-badge sem-frost">${VEC.frost}+2</span>` },
+            css:      { text: "[CSS菱晶] +2",     html: `<span class="new-badge sem-frost"><i class="css-dot-frost"></i>+2</span>` },
+            code:     { text: "ICE+2",            html: `<span class="new-badge sem-frost">ICE+2</span>` }
+          },
+          note: "敵方紫色機制卡 <code>ENEMY_MECHS.frost.badge</code> 直接寫死了雪花 Emoji <code>❄+2</code>，改用冰青微縮牌立刻對齊像素畫風。"
+        },
+        {
+          id: "enemy_status", kind: "em", kindLabel: "含 Emoji 🔥 / ❄",
+          name: "敵棋受增益狀態標籤（.ep-status-tag）", src: "js/enemy-board.js:139-144",
+          oldText: "🔥 狂暴 / ❄ 冰霜",
+          cardCls: "enemy", cardMain: () => `<span class="num-big">13</span><span class="ep-corner"></span>`,
+          oldHtml: () => `<span class="old-status-stack"><span class="old-st">🔥 狂暴</span><span class="old-st">❄ 冰霜</span></span>`,
+          plans: {
+            semantic: { text: "紅條 狂暴 / 青條 冰霜", html: `<span class="new-st-stack"><span class="new-st st-berserk">狂暴</span><span class="new-st st-frost">冰霜</span></span>` },
+            vector:   { text: "[線框三角] 狂暴 / [菱晶] 冰霜", html: `<span class="new-st-stack"><span class="new-st st-berserk">${VEC.flame}狂暴</span><span class="new-st st-frost">${VEC.frost}冰霜</span></span>` },
+            css:      { text: "純色條＋文字", html: `<span class="new-st-stack"><span class="new-st st-berserk">狂暴</span><span class="new-st st-frost"><i class="css-dot-frost"></i>冰霜</span></span>` },
+            code:     { text: "ATK× / ICE+", html: `<span class="new-st-stack"><span class="new-st st-berserk">BRK</span><span class="new-st st-frost">ICE</span></span>` }
+          },
+          note: "敵棋左上狀態標籤用 <code>statusIcons = { berserk: \"🔥\", frost: \"❄\" }</code>，在 48px 格子裡兩顆 Emoji 非常擁擠。"
+        },
+        {
+          id: "tooltips", kind: "em", kindLabel: "含 Emoji 💀 / ⚡ / ⚠️",
+          name: "卡牌懸停格內效果欄（#tipbox.is-grid）", src: "js/battle-ui.js:182, 292, 320",
+          oldText: "💀 真傷斬殺 / ⚡ 可合 / ⚠️ 波及敵棋",
+          isTip: true,
+          plans: {
+            semantic: {
+              text: "純色左條＋精簡狀態詞",
+              rows: [
+                { k: "狀態", v: "真傷斬殺", bar: "#ff5b73", col: "#ffe08a" },
+                { k: "熔合狀態", v: "可合 → 混沌巨骰", bar: "#f5b942", col: "#ffe08a" },
+                { k: "敵棋光環", v: "波及敵方棋子", bar: "#ff5b73", col: "#ff8a9b" }
+              ]
+            },
+            vector: {
+              text: "極簡單色向量＋狀態詞",
+              rows: [
+                { k: "狀態", v: `${VEC.flame}真傷斬殺`, bar: "#ff5b73", col: "#ffe08a" },
+                { k: "熔合狀態", v: `${VEC.charge}可合 → 混沌巨骰`, bar: "#f5b942", col: "#ffe08a" },
+                { k: "敵棋光環", v: `${VEC.frost}波及敵方棋子`, bar: "#ff5b73", col: "#ff8a9b" }
+              ]
+            },
+            css: {
+              text: "幾何狀態點＋狀態詞",
+              rows: [
+                { k: "狀態", v: "[■] 真傷斬殺", bar: "#ff5b73", col: "#ffe08a" },
+                { k: "熔合狀態", v: "[◆] 可合 → 混沌巨骰", bar: "#f5b942", col: "#ffe08a" },
+                { k: "敵棋光環", v: "[!] 波及敵方棋子", bar: "#ff5b73", col: "#ff8a9b" }
+              ]
+            },
+            code: {
+              text: "[LETHAL] / [FUSE] / [WARN] 戰術標",
+              rows: [
+                { k: "狀態", v: "[LETHAL] 真傷斬殺", bar: "#ff5b73", col: "#ffe08a" },
+                { k: "熔合狀態", v: "[FUSE] 可合 → 混沌巨骰", bar: "#f5b942", col: "#ffe08a" },
+                { k: "敵棋光環", v: "[WARN] 波及敵方棋子", bar: "#ff5b73", col: "#ff8a9b" }
+              ]
+            }
+          },
+          note: "懸停四宮格提示框內殘留 3 處系統 Emoji（<code>💀</code>、<code>⚡</code>、<code>⚠️</code>），改用色條或文字標籤即可完全去 Emoji 化。"
+        }
+      ];
+
+      let plan = "semantic";
+      const grid = document.getElementById("compare-grid");
+      const tbody = document.getElementById("audit-tbody");
+      const banner = document.getElementById("plan-banner");
+
+      const render = () => {
+        const p = PLANS[plan];
+        banner.innerHTML = `<div><b>${p.title}</b>：${p.desc}</div><span class="plan-tag">${p.tag}</span>`;
+
+        grid.innerHTML = ITEMS.map(it => {
+          const cur = it.plans[plan];
+          if (it.isTip) {
+            return `<article class="cmp-card">
+              <div class="cmp-top">
+                <div><div class="cmp-name">${it.name}</div><div class="cmp-src">${it.src}</div></div>
+                <span class="kind-pill ${it.kind}">${it.kindLabel}</span>
+              </div>
+              <div class="tip-preview">
+                <div class="tip-box">
+                  <span class="tip-k">現況（含 Emoji）</span>
+                  <div style="color:#ffe08a">💀 真傷斬殺</div>
+                  <div style="color:#ffe08a">⚡ 可合 → 混沌巨骰</div>
+                  <div style="color:#ff8a9b">⚠️ 波及敵方棋子</div>
+                </div>
+                <div class="arrow">→</div>
+                <div class="tip-box">
+                  <span class="tip-k" style="color:#5ce6d8">修改後</span>
+                  ${cur.rows.map(r => `<div><span class="tip-v" style="color:${r.col}"><i class="tip-bar" style="background:${r.bar}"></i>${r.v}</span></div>`).join("")}
+                </div>
+              </div>
+              <div class="cmp-note">${it.note}</div>
+            </article>`;
+          }
+          return `<article class="cmp-card">
+            <div class="cmp-top">
+              <div><div class="cmp-name">${it.name}</div><div class="cmp-src">${it.src}</div></div>
+              <span class="kind-pill ${it.kind}">${it.kindLabel}</span>
+            </div>
+            <div class="stage-row">
+              <div class="stage-col">
+                <span class="stage-lbl">現況（舊版）</span>
+                <div class="card-holder">
+                  <div class="g-card ${it.cardCls}">${it.cardMain()}${it.oldHtml()}</div>
+                </div>
+              </div>
+              <div class="arrow">→</div>
+              <div class="stage-col">
+                <span class="stage-lbl after">修改後</span>
+                <div class="card-holder">
+                  <div class="g-card ${it.cardCls}">${it.cardMain()}${cur.html}</div>
+                </div>
+              </div>
+            </div>
+            <div class="cmp-note">${it.note}</div>
+          </article>`;
+        }).join("");
+
+        tbody.innerHTML = ITEMS.map((it, idx) => `<tr>
+          <td>${idx + 1}</td>
+          <td><span class="kind-pill ${it.kind}">${it.kindLabel}</span></td>
+          <td><b>${it.name}</b></td>
+          <td class="chip-old">${it.oldText}</td>
+          <td><code>${it.src}</code></td>
+          <td class="chip-new">${it.plans[plan].text}</td>
+        </tr>`).join("");
+      };
+
+      document.querySelectorAll("[data-plan]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          plan = btn.dataset.plan;
+          document.querySelectorAll("[data-plan]").forEach(b => b.classList.toggle("active", b === btn));
+          render();
+        });
+      });
+
+      const sizeBtn = document.getElementById("size-toggle");
+      let isHand = false;
+      sizeBtn.addEventListener("click", () => {
+        isHand = !isHand;
+        document.body.classList.toggle("size-hand", isHand);
+        sizeBtn.classList.toggle("on", isHand);
+        sizeBtn.textContent = isHand ? "尺寸：手牌 60px" : "尺寸：棋盤 48px";
+      });
+
+      const zoomBtn = document.getElementById("zoom-toggle");
+      let zoom = false;
+      zoomBtn.addEventListener("click", () => {
+        zoom = !zoom;
+        document.body.classList.toggle("zoom-2x", zoom);
+        zoomBtn.classList.toggle("on", zoom);
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

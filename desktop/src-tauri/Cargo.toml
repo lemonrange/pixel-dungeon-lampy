@@ -1,6 +1,6 @@
 [package]
 name = "pixel-dungeon"
-version = "1.1.0"
+version = "1.2.1"
 description = "PIXEL DUNGEON ─ 肉鴿卡牌（Tauri 桌面殼）"
 edition = "2021"
 

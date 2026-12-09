@@ -1,0 +1,2020 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07090f">
+  <title>PIXEL DUNGEON · 實機戰鬥 UI × 棋盤與手牌收回轉場模擬</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      /* Designer Shell (Obsidian & Brass Astral Atelier) */
+      --void: #07090f;
+      --obsidian: #0d1220;
+      --slate: #131a2e;
+      --ivory: #f6efe2;
+      --pewter: #929cb5;
+      --brass: #f2c97d;
+      --brass-hi: #ffebb8;
+      --cyan: #5ce6d8;
+      --font-display: "Palatino Linotype", "Book Antiqua", Georgia, "Noto Serif TC", serif;
+      --font-sans: "Segoe UI Variable", "Segoe UI", "Microsoft JhengHei UI", "PingFang TC", sans-serif;
+      --font-mono: "Cascadia Mono", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+      /* Real Game UI Palette (16-bit Pixel Dungeon) */
+      --g-ink: #0b4375;
+      --g-ink-deep: #06182b;
+      --g-ink-soft: #a9c6e2;
+      --g-red: #d6253d;
+      --g-red-dark: #a1142a;
+      --g-green: #2f9e44;
+      --g-white: #ffffff;
+      --g-ice: #eef4fb;
+      --g-ice-alt: #e2edf8;
+      --g-gold: #f5b942;
+      --g-purple: #2a1746;
+      --g-purple-hi: #a855f7;
+      --font-pixel: "DotGothic16", "Cubic 11", "MS Gothic", "Microsoft JhengHei", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      padding: clamp(10px, 2vw, 24px);
+      color: var(--ivory);
+      font-family: var(--font-sans);
+      background:
+        radial-gradient(ellipse 75% 45% at 50% -10%, rgba(242, 201, 125, .12), transparent 60%),
+        radial-gradient(ellipse 60% 50% at 90% 20%, rgba(92, 230, 216, .08), transparent 55%),
+        linear-gradient(180deg, #0b0f1b 0%, var(--void) 100%);
+      overflow-x: hidden;
+    }
+
+    button { color: inherit; font: inherit; }
+    svg.px-icon { image-rendering: pixelated; shape-rendering: crispEdges; display: block; }
+
+    .app {
+      width: min(100%, 1180px);
+      margin: 0 auto;
+    }
+
+    /* ===== 頂部設計師控制列 ===== */
+    .lab-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .lab-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .lab-mark {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      border: 1px solid rgba(242, 201, 125, .55);
+      border-radius: 10px;
+      color: var(--brass-hi);
+      background: linear-gradient(145deg, #252b44, #101526);
+      font-family: var(--font-display);
+      font-size: 19px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+    }
+    .lab-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: .2em;
+      color: var(--brass);
+      font-weight: 700;
+    }
+    .lab-title {
+      margin: 1px 0 0;
+      font-family: var(--font-display);
+      font-size: clamp(17px, 2.2vw, 22px);
+      font-weight: 700;
+      color: #fff6e5;
+    }
+    .lab-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .seg-group {
+      display: inline-flex;
+      padding: 2px;
+      border: 1px solid rgba(255, 255, 255, .14);
+      border-radius: 8px;
+      background: rgba(7, 9, 15, .75);
+    }
+    .seg-btn {
+      padding: 5px 10px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--pewter);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: .16s ease;
+    }
+    .seg-btn.active {
+      color: #16120b;
+      background: linear-gradient(135deg, var(--brass-hi), var(--brass));
+      font-weight: 700;
+    }
+    .ghost-btn {
+      padding: 7px 12px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 9px;
+      background: rgba(19, 26, 46, .8);
+      color: var(--ivory);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: .16s ease;
+    }
+    .ghost-btn:hover { border-color: var(--brass); color: var(--brass-hi); }
+    .ghost-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(92, 230, 216, .12); }
+
+    .play-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 16px;
+      border: 1px solid rgba(255, 235, 184, .85);
+      border-radius: 9px;
+      color: #1a130b;
+      background: linear-gradient(135deg, #ffecb8, #f2c97d 55%, #dca149);
+      box-shadow: 0 3px 0 #8a622a, 0 8px 22px rgba(242, 201, 125, .25);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform .12s ease, filter .12s ease;
+    }
+    .play-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .play-btn:active { transform: translateY(2px); }
+    .play-btn:disabled { cursor: wait; filter: saturate(.65); }
+
+    /* ===== 6 種模式選擇列 ===== */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .mode-btn {
+      position: relative;
+      padding: 8px 10px;
+      border: 1px solid rgba(255, 255, 255, .11);
+      border-radius: 10px;
+      background: linear-gradient(155deg, rgba(22, 29, 49, .92), rgba(12, 16, 30, .95));
+      color: #c8cfe2;
+      text-align: left;
+      cursor: pointer;
+      transition: .18s ease;
+    }
+    .mode-btn:hover { border-color: rgba(242, 201, 125, .45); transform: translateY(-1px); }
+    .mode-btn.active {
+      border-color: rgba(242, 201, 125, .82);
+      color: #fff7e2;
+      background: linear-gradient(145deg, rgba(242, 201, 125, .22), rgba(92, 230, 216, .08) 70%, rgba(15, 21, 38, .92));
+      box-shadow: 0 0 0 1px rgba(242, 201, 125, .22) inset, 0 6px 20px rgba(242, 201, 125, .14);
+    }
+    .mode-num {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--brass);
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    .mode-tag {
+      font-size: 9px;
+      padding: 0 4px;
+      border-radius: 3px;
+      color: var(--cyan);
+      background: rgba(92, 230, 216, .12);
+    }
+    .mode-name { display: block; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+    .mode-sub { display: block; font-size: 10px; color: var(--pewter); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* ============================================================
+     * 【實機遊戲畫面模擬框架】PIXEL DUNGEON 16-BIT 戰鬥實景
+     * ============================================================ */
+    .game-frame {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      border: 2px solid rgba(242, 201, 125, .42);
+      border-radius: 12px;
+      background: #0b1b36;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, .72);
+      font-family: var(--font-pixel);
+      -webkit-font-smoothing: none;
+    }
+    .game-frame.shake { animation: stage-shake .34s ease-out; }
+
+    /* 實機電梯鐘樓像素背景層 + VFX 雙 Canvas 層 */
+    .game-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #bg-canvas { z-index: 0; image-rendering: pixelated; }
+    #vfx-canvas { z-index: 25; }
+
+    /* 遊戲內所有元件強制方角（與 style.css 一致） */
+    .game-ui, .game-ui * { border-radius: 0 !important; }
+    .game-ui {
+      position: relative;
+      z-index: 5;
+      padding: 10px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 590px;
+    }
+
+    /* ----- 頂部實機 HUD 條 ----- */
+    .g-hud {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 0;
+      width: min(100%, 880px);
+      margin: 0 auto;
+      background: #ffffff;
+      border: 3px solid var(--g-ink);
+      color: var(--g-ink);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .g-hud-diff {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      background: var(--g-ink);
+      color: #ffffff;
+      white-space: nowrap;
+      font-size: 11px;
+    }
+    .g-hud-slots {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      justify-content: space-around;
+      gap: 6px;
+      padding: 4px 10px;
+      flex-wrap: wrap;
+    }
+    .g-hud-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 6px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      transition: transform .2s ease, background .2s ease, color .2s ease;
+    }
+    .g-hud-item .px-icon { width: 15px; height: 15px; }
+
+    /* 頂部 HUD 總牌組鈕（方案 D：顯示 n / m，n＝目前在場牌數、m＝總牌組數） */
+    .g-hud-deck {
+      border: 2px solid #b9cfe4;
+      background: #eef4fb;
+      padding: 2px 8px;
+      position: relative;
+      cursor: pointer;
+    }
+    .g-hud-deck .deck-n {
+      color: #0284c7;
+      font-weight: 900;
+      transition: color .18s ease;
+    }
+    .g-hud-deck .deck-sep { color: #7c98b6; margin: 0 1px; }
+    .g-hud-deck .deck-m { color: #0b4375; font-weight: 700; }
+    .g-hud-deck.empty .deck-n { color: #94a3b8; }
+    .g-hud-deck.pulse {
+      transform: scale(1.08);
+      border-color: #5ce6d8;
+      background: #e0f7ff;
+    }
+
+    .g-hud-tools {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
+      border-left: 2px solid #cbd9e8;
+    }
+    .g-tool-btn {
+      width: 26px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--g-ink);
+      background: #ffffff;
+      color: var(--g-ink);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .g-tool-btn.lang {
+      background: #f5b942;
+      color: #06182b;
+      width: auto;
+      padding: 0 6px;
+    }
+    .g-tool-btn .px-icon { width: 14px; height: 14px; }
+
+    /* ----- 三欄戰鬥主區（完全比照截圖比例） ----- */
+    .g-battle-grid {
+      display: grid;
+      grid-template-columns: 205px minmax(0, 1fr) 215px;
+      gap: 14px;
+      width: min(100%, 920px);
+      margin: 0 auto;
+      flex: 1;
+      align-items: start;
+    }
+
+    /* 左欄：Turn 1 + 本回合可熔合 */
+    .g-left {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .g-turn-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      background: #ffffff;
+      border: 3px solid var(--g-ink);
+      color: var(--g-ink);
+    }
+    .g-turn-num {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+    .g-hp-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border: 2px solid var(--g-ink);
+      background: #eef4fb;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .g-hp-chip .heart { color: var(--g-red); }
+
+    .g-fuse-panel {
+      background: rgba(8, 22, 46, .88);
+      border: 2px solid #2b6296;
+      padding: 8px 9px;
+      color: #dbeafe;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .g-fuse-title {
+      color: #ff6b81;
+      font-weight: 700;
+      margin-bottom: 5px;
+      font-size: 11px;
+    }
+    .g-fuse-row {
+      padding: 3px 0;
+      border-top: 1px dashed rgba(148, 197, 255, .2);
+      color: #cbd5e1;
+      font-size: 10px;
+    }
+    .g-fuse-chip {
+      display: inline-block;
+      padding: 0 4px;
+      border: 1px solid #5995cc;
+      background: rgba(15, 45, 86, .85);
+      color: #ffffff;
+    }
+    .g-fuse-out { color: #ffe58f; font-weight: 700; }
+
+    .g-phase-ticker {
+      background: rgba(6, 20, 42, .9);
+      border: 2px solid #5ce6d8;
+      padding: 7px 9px;
+      color: #e6fffb;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    .g-phase-ticker b {
+      display: block;
+      color: #5ce6d8;
+      font-size: 10px;
+      letter-spacing: .08em;
+      margin-bottom: 2px;
+    }
+
+    /* 中欄：怪物資訊列 + 5×5 棋盤 + 兩列手牌 */
+    .g-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* 怪物資訊與血條 */
+    .g-monster-wrap {
+      width: 100%;
+      max-width: 390px;
+      position: relative;
+      transition: transform .18s ease, opacity .3s ease, filter .3s ease;
+    }
+    .g-monster-wrap.hit { animation: enemy-hit .36s ease; }
+    .g-monster-wrap.defeated { opacity: .52; filter: grayscale(.75); }
+    .g-monster-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 10px;
+      background: #ffffff;
+      border: 3px solid var(--g-ink);
+      color: var(--g-ink);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .g-monster-id {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .g-monster-av {
+      width: 26px;
+      height: 26px;
+      display: grid;
+      place-items: center;
+    }
+    .g-monster-av .px-icon { width: 26px; height: 26px; }
+    .g-monster-oni .px-icon { width: 14px; height: 14px; }
+    .g-monster-intent {
+      font-size: 11px;
+      color: #475569;
+      font-weight: 600;
+    }
+    .g-hp-bar-wrap {
+      position: relative;
+      height: 18px;
+      margin-top: 4px;
+      background: #23111c;
+      border: 2px solid var(--g-ink);
+      overflow: hidden;
+    }
+    .g-hp-ghost {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 100%;
+      background: #ffe08a;
+      transition: width .95s cubic-bezier(.16, 1, .3, 1) .16s;
+    }
+    .g-hp-fill {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background:
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, .18) 0 4px, transparent 4px 8px),
+        linear-gradient(180deg, #ff5b73, #d6253d);
+      transition: width .42s cubic-bezier(.22, 1, .36, 1);
+    }
+    .g-hp-text {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 1px 1px 0 #06182b;
+      z-index: 2;
+    }
+    .g-dmg-float {
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      z-index: 10;
+      padding: 2px 10px;
+      background: #ffffff;
+      border: 2px solid var(--g-red);
+      color: var(--g-red);
+      font-size: 18px;
+      font-weight: 900;
+      opacity: 0;
+      transform: translate(-50%, 10px) scale(.75);
+      pointer-events: none;
+    }
+    .g-dmg-float.show { animation: damage-up .9s cubic-bezier(.16, 1, .3, 1) forwards; }
+
+    /* 5×5 實機棋盤 */
+    .g-board {
+      display: grid;
+      grid-template-columns: repeat(5, 50px);
+      grid-template-rows: repeat(5, 50px);
+      gap: 5px;
+      padding: 7px;
+      background: #eef4fb;
+      border: 3px solid var(--g-ink);
+      position: relative;
+    }
+    .g-cell {
+      position: relative;
+      width: 50px;
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f7fbff;
+      border: 2px solid #c6daee;
+      transition: background .2s ease, border-color .2s ease;
+    }
+    .g-cell:nth-child(even) { background: #e6f0f9; }
+    .g-cell.has-card { border-color: var(--g-ink); background: #ffffff; }
+    .g-cell.cleared { border-color: #c6daee; background: #f7fbff; }
+    .g-cell.strike::after {
+      position: absolute;
+      inset: -4px;
+      border: 2px solid #f5b942;
+      content: "";
+      pointer-events: none;
+      animation: cell-wave .52s ease-out var(--delay, 0ms) both;
+    }
+
+    /* 敵方紫色卡牌（截圖中央那張 4） */
+    .ep-card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--g-purple);
+      border: 3px solid var(--g-purple-hi);
+      color: #ffffff;
+      font-size: 21px;
+      font-weight: 800;
+      box-shadow: none;
+      transition: transform .25s ease, opacity .35s ease, filter .25s ease;
+    }
+    .ep-card.hit { animation: enemy-hit .36s ease; border-color: #ff4d6d; }
+    .ep-card.defeated { opacity: .28; filter: grayscale(.8); transform: scale(.88); }
+    .ep-card-corner {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 0;
+      height: 0;
+      border-top: 8px solid #f0abfc;
+      border-left: 8px solid transparent;
+    }
+
+    /* 實機玩家卡片（棋盤卡 + 手牌卡，已去除陰影，完全一致！） */
+    .g-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 3px solid var(--g-ink);
+      font-weight: 800;
+      line-height: 1;
+      overflow: hidden;
+      box-shadow: none;
+      text-shadow: none;
+      user-select: none;
+      will-change: transform, opacity, filter;
+      transition: transform .12s ease;
+    }
+    .g-board-card {
+      width: 100%;
+      height: 100%;
+      font-size: 21px;
+    }
+    .g-board-card .px-icon { width: 26px; height: 26px; }
+    .g-hand-card {
+      width: 56px;
+      height: 56px;
+      font-size: 24px;
+      cursor: pointer;
+    }
+    .g-hand-card:hover { transform: translateY(-3px); }
+    .g-hand-card .px-icon { width: 28px; height: 28px; }
+
+    .g-card.number { background: #0b4375; color: #ffffff; }
+    .g-card.mech   { background: #d6253d; color: #ffffff; }
+    .g-card.green  { background: #2f9e44; color: #ffffff; }
+    .g-card.func   { background: #ffffff; color: #0b4375; }
+
+    .g-card.powered {
+      outline: 2px solid #ffe58f;
+      outline-offset: -2px;
+      filter: brightness(1.18);
+    }
+    .g-card.attack {
+      animation: board-strike .52s cubic-bezier(.16, 1, .3, 1) both;
+      animation-delay: var(--delay, 0ms);
+    }
+    .g-card-name {
+      font-size: 10px;
+      font-weight: 700;
+      margin-top: 2px;
+      letter-spacing: .2px;
+      white-space: nowrap;
+    }
+    .g-mech-badge {
+      position: absolute;
+      right: 1px;
+      bottom: 1px;
+      padding: 1px 3px;
+      font-size: 9px;
+      background: var(--g-ink);
+      color: #ffffff;
+      border: 1px solid #ffffff;
+      line-height: 1;
+    }
+    .g-card.returning { z-index: 15; pointer-events: none; overflow: visible; }
+
+    /* 實機兩列手牌盒（上列藍字卡、下列紅/白功能卡） */
+    .g-hand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px;
+      background: #dfe9f4;
+      border: 3px solid var(--g-ink);
+      min-width: 316px;
+    }
+    .g-hand-row {
+      display: flex;
+      justify-content: center;
+      gap: 5px;
+      min-height: 56px;
+    }
+
+    /* 右欄：乘區 / 戰鬥日誌 / 怪物特性 / 聖物 / 放下棋盤 / 確認攻擊 */
+    .g-right {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      height: 100%;
+    }
+    .g-mult-box {
+      background: rgba(8, 22, 46, .9);
+      border: 2px solid #2b6296;
+      padding: 6px 8px;
+      color: #e2e8f0;
+      font-size: 11px;
+    }
+    .g-mult-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .g-mult-toggle {
+      padding: 1px 6px;
+      border: 1px solid #5995cc;
+      background: #102a52;
+      color: #ffffff;
+      font-size: 10px;
+    }
+    .g-mult-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .g-chip {
+      padding: 2px 6px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #94a3b8;
+      font-size: 10px;
+    }
+    .g-chip.lit {
+      background: #d6253d;
+      border-color: #ffe58f;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .g-side-btn {
+      width: 100%;
+      padding: 6px 8px;
+      background: #ffffff;
+      border: 3px solid var(--g-ink);
+      color: var(--g-ink);
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+    }
+    .g-side-card {
+      background: #eef5fc;
+      border: 3px solid var(--g-ink);
+      padding: 7px 9px;
+      color: var(--g-ink);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .g-side-title {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #3a608a;
+      margin: 0 0 4px;
+      border-bottom: 1px dashed #b9cfe4;
+      padding-bottom: 3px;
+    }
+    .g-side-title .px-icon { width: 13px; height: 13px; }
+    .g-relic-line {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 800;
+      margin-bottom: 2px;
+    }
+    .g-relic-line .px-icon { width: 15px; height: 15px; }
+    .g-relic-desc { font-size: 10px; color: #334e68; line-height: 1.4; }
+
+    .g-right-bottom {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 8px;
+    }
+    .g-act-btn {
+      width: 100%;
+      padding: 9px 10px;
+      border: 3px solid #ffffff;
+      outline: 2px solid var(--g-ink);
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: transform .1s ease, filter .12s ease;
+    }
+    .g-act-btn.secondary {
+      background: #0b4375;
+      color: #ffffff;
+    }
+    .g-act-btn.primary {
+      background: #d6253d;
+      color: #ffffff;
+      animation: atk-pulse 2.2s ease-in-out infinite;
+    }
+    .g-act-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .g-act-btn:active { transform: translateY(1px); }
+    .g-act-btn:disabled { cursor: wait; filter: saturate(.6); animation: none; }
+
+    /* ----- 實機回合 N 彈窗 ----- */
+    .g-round-banner {
+      position: absolute;
+      z-index: 30;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(6, 18, 38, .72);
+      opacity: 0;
+      visibility: hidden;
+      backdrop-filter: blur(0px);
+      transition: opacity .28s ease, visibility .28s, backdrop-filter .28s ease;
+    }
+    .g-round-banner.show {
+      opacity: 1;
+      visibility: visible;
+      backdrop-filter: blur(4px);
+    }
+    .g-rb-box {
+      min-width: 280px;
+      padding: 18px 34px;
+      background: #ffffff;
+      border: 4px solid var(--g-gold);
+      outline: 3px solid var(--g-ink);
+      text-align: center;
+      color: var(--g-ink);
+      transform: scale(.86) translateY(12px);
+      transition: transform .42s cubic-bezier(.22, 1.32, .36, 1);
+    }
+    .g-round-banner.show .g-rb-box { transform: scale(1) translateY(0); }
+    .g-rb-kicker {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--g-red);
+      letter-spacing: 2px;
+    }
+    .g-rb-title {
+      margin: 4px 0 3px;
+      font-size: 30px;
+      font-weight: 900;
+      color: var(--g-ink);
+      letter-spacing: 3px;
+    }
+    .g-rb-sub {
+      font-size: 11px;
+      color: #475569;
+    }
+
+    /* 底部模式解析列 */
+    .mode-blurb {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 16px;
+      border: 1px solid rgba(242, 201, 125, .2);
+      border-radius: 10px;
+      background: rgba(13, 18, 32, .85);
+      font-size: 12px;
+      color: #c4ccdf;
+      flex-wrap: wrap;
+    }
+    .mode-blurb b { color: var(--brass-hi); }
+    .blurb-spec {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--cyan);
+      padding: 3px 8px;
+      border: 1px solid rgba(92, 230, 216, .28);
+      border-radius: 5px;
+      background: rgba(92, 230, 216, .08);
+    }
+
+    /* ===== 卡牌轉場狀態 ===== */
+    .anim-fold-in {
+      transform-origin: 50% 50%;
+      animation: fold-in calc(.6s * var(--spd, 1)) cubic-bezier(.42, 0, .2, 1) both;
+    }
+    .anim-wipe-up {
+      animation: wipe-up calc(.68s * var(--spd, 1)) cubic-bezier(.22, .85, .28, 1) both;
+    }
+    .anim-pixel-dissolve {
+      animation: pixel-dissolve calc(.4s * var(--spd, 1)) steps(6, end) both;
+    }
+    .anim-magnetic-charge {
+      animation: mag-tremble calc(.22s * var(--spd, 1)) linear infinite;
+      border-color: #5ce6d8 !important;
+      filter: brightness(1.35);
+    }
+    .anim-deal-in {
+      animation: deal-in .32s cubic-bezier(.22, 1.28, .36, 1) both;
+    }
+
+    @keyframes atk-pulse {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.12); }
+    }
+    @keyframes stage-shake {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      22% { transform: translate3d(-5px, 2px, 0); }
+      50% { transform: translate3d(5px, -2px, 0); }
+      75% { transform: translate3d(-3px, 1px, 0); }
+    }
+    @keyframes enemy-hit {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-7px); filter: brightness(1.7); }
+      55% { transform: translateX(6px); }
+    }
+    @keyframes board-strike {
+      0%   { transform: translateY(0) scale(1); filter: brightness(1); }
+      35%  { transform: translateY(-20px) scale(1.16); filter: brightness(1.55); }
+      100% { transform: translateY(0) scale(1); filter: brightness(1); }
+    }
+    @keyframes cell-wave {
+      0%   { opacity: .95; transform: scale(.78); }
+      100% { opacity: 0; transform: scale(1.42); }
+    }
+    @keyframes damage-up {
+      0%   { opacity: 0; transform: translate(-50%, 10px) scale(.75); }
+      25%  { opacity: 1; transform: translate(-50%, -8px) scale(1.18); }
+      75%  { opacity: 1; transform: translate(-50%, -22px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -36px) scale(.92); }
+    }
+    @keyframes fold-in {
+      0%   { opacity: 1; transform: perspective(460px) rotateX(0deg) scaleY(1) scaleX(1); filter: brightness(1); }
+      42%  { opacity: 1; transform: perspective(460px) rotateX(72deg) scaleY(.4) scaleX(1.06); filter: brightness(1.85); }
+      78%  { opacity: .95; transform: perspective(460px) rotateX(87deg) scaleY(.06) scaleX(1.16); filter: brightness(2.6); }
+      100% { opacity: 0; transform: perspective(460px) rotateX(90deg) scaleY(.01) scaleX(.25); filter: brightness(3); }
+    }
+    @keyframes wipe-up {
+      0%   { opacity: 1; transform: translateY(0) scale(1); filter: brightness(1); }
+      30%  { opacity: 1; transform: translateY(-10px) scale(1.08); filter: brightness(2.4); }
+      100% { opacity: 0; transform: translateY(-74px) scaleX(.52) scaleY(1.4); filter: brightness(3.4); }
+    }
+    @keyframes pixel-dissolve {
+      0%   { opacity: 1; filter: brightness(1.25); transform: scale(1); }
+      40%  { opacity: .9; filter: brightness(2.2); transform: scale(1.04); }
+      100% { opacity: 0; filter: brightness(2.8); transform: scale(.86); }
+    }
+    @keyframes mag-tremble {
+      0%   { transform: translate(-1.5px, -1.5px) rotate(-2deg); }
+      33%  { transform: translate(1.8px, -2px) rotate(1.8deg); }
+      66%  { transform: translate(-1px, 1px) rotate(-1.5deg); }
+      100% { transform: translate(-1.5px, -1.5px) rotate(-2deg); }
+    }
+    @keyframes deal-in {
+      0%   { opacity: 0; transform: translateY(12px) scale(.84); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (max-width: 900px) {
+      .mode-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .g-battle-grid { grid-template-columns: 1fr; justify-items: center; }
+      .g-left, .g-right { width: 100%; max-width: 420px; }
+    }
+    @media (max-width: 560px) {
+      .mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .g-board { grid-template-columns: repeat(5, 44px); grid-template-rows: repeat(5, 44px); }
+      .g-cell { width: 44px; height: 44px; }
+      .g-hand { min-width: 0; width: 100%; }
+      .g-hand-card { width: 48px; height: 48px; font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <!-- 頂部設計師控制列 -->
+    <header class="lab-header">
+      <div class="lab-brand">
+        <div class="lab-mark" aria-hidden="true">✦</div>
+        <div>
+          <div class="lab-eyebrow">PIXEL DUNGEON · IN-GAME UI SIMULATION</div>
+          <h1 class="lab-title">實機戰鬥 UI 模擬｜棋盤與手牌收回轉場（6 提案）</h1>
+        </div>
+      </div>
+      <div class="lab-actions">
+        <div class="seg-group" role="group" aria-label="播放速度">
+          <button type="button" class="seg-btn active" data-speed="1">1.0×</button>
+          <button type="button" class="seg-btn" data-speed="2">0.5× 慢動作</button>
+        </div>
+        <button type="button" class="ghost-btn" id="tour-btn">⟳ 輪播 1→6</button>
+        <button type="button" class="play-btn" id="play-btn"><span>▶</span><span>播放轉場</span></button>
+      </div>
+    </header>
+
+    <!-- 6 種收牌提案切換 -->
+    <nav class="mode-grid" aria-label="轉場模式">
+      <button type="button" class="mode-btn" data-mode="fly-deck" aria-pressed="false">
+        <span class="mode-num">01 <span class="mode-tag">流光</span></span>
+        <span class="mode-name">流光收束</span>
+        <span class="mode-sub">貝茲光帶匯入中央光紋</span>
+      </button>
+      <button type="button" class="mode-btn active" data-mode="fold-in" aria-pressed="true">
+        <span class="mode-num">02 <span class="mode-tag">D 推薦</span></span>
+        <span class="mode-name">折疊收合</span>
+        <span class="mode-sub">原地 3D 對折成金光刃</span>
+      </button>
+      <button type="button" class="mode-btn" data-mode="wipe-up" aria-pressed="false">
+        <span class="mode-num">03 <span class="mode-tag">D 推薦</span></span>
+        <span class="mode-name">亮閃抽離</span>
+        <span class="mode-sub">原地白金光柱昇華抽離</span>
+      </button>
+      <button type="button" class="mode-btn" data-mode="arc-return" aria-pressed="false">
+        <span class="mode-num">04 <span class="mode-tag">華麗</span></span>
+        <span class="mode-name">星軌迴旋</span>
+        <span class="mode-sub">雙軸翻轉收束於戰場中軸</span>
+      </button>
+      <button type="button" class="mode-btn" data-mode="pixel-dissolve" aria-pressed="false">
+        <span class="mode-num">05 <span class="mode-tag">D 推薦</span></span>
+        <span class="mode-name">像素解構</span>
+        <span class="mode-sub">原地 64 像素粒子昇散</span>
+      </button>
+      <button type="button" class="mode-btn" data-mode="magnetic" aria-pressed="false">
+        <span class="mode-num">06 <span class="mode-tag">張力</span></span>
+        <span class="mode-name">磁力奇點</span>
+        <span class="mode-sub">棋盤中心張開電弧奇點</span>
+      </button>
+    </nav>
+
+    <!-- ===== 實機遊戲畫面模擬器 ===== -->
+    <section class="game-frame" id="game-frame" aria-label="PIXEL DUNGEON 實機戰鬥模擬畫面">
+      <canvas class="game-canvas" id="bg-canvas"></canvas>
+      <canvas class="game-canvas" id="vfx-canvas"></canvas>
+
+      <div class="game-ui">
+        <!-- 頂部 HUD 條（比照截圖） -->
+        <div class="g-hud">
+          <div class="g-hud-diff">難度 0 ▢▢▢▢ ▾</div>
+          <div class="g-hud-slots">
+            <span class="g-hud-item"><span data-px="coin"></span><span>0</span></span>
+            <span class="g-hud-item g-hud-deck" id="deck-pile" title="方案 D：在場牌數 n（棋盤＋手牌）／ 總牌組數 m（點擊展開牌組）">
+              <span data-px="ui_hand_plus"></span>
+              <span id="deck-count"><span class="deck-n" id="deck-n">12</span><span class="deck-sep">/</span><span class="deck-m" id="deck-m">15</span></span>
+            </span>
+            <span class="g-hud-item"><span style="color:#d6253d">♥</span><span>50</span></span>
+            <span class="g-hud-item"><span>📶</span><span>1-1</span></span>
+            <span class="g-hud-item"><span data-px="ui_relic_gem"></span><span>No class selected · Relics 1/5</span></span>
+          </div>
+          <div class="g-hud-tools">
+            <button type="button" class="g-tool-btn" aria-label="音效"><span data-px="speaker"></span></button>
+            <button type="button" class="g-tool-btn" aria-label="設定"><span data-px="gear"></span></button>
+            <button type="button" class="g-tool-btn lang">EN</button>
+          </div>
+        </div>
+
+        <!-- 三欄戰鬥實景 -->
+        <div class="g-battle-grid">
+          <!-- 左欄 -->
+          <aside class="g-left">
+            <div class="g-turn-box">
+              <span class="g-turn-num" id="turn-label">Turn 1</span>
+              <span class="g-hp-chip"><span class="heart">♥</span><span>60</span></span>
+            </div>
+
+            <div class="g-fuse-panel">
+              <div class="g-fuse-title">本回合可熔合</div>
+              <div class="g-fuse-row"><span class="g-fuse-chip">Die 4-4</span> + <span class="g-fuse-chip">Die 4-4</span> → <span class="g-fuse-out">Die 6-6</span><br>📍 手牌</div>
+              <div class="g-fuse-row"><span class="g-fuse-chip">Die 3-3</span> + <span class="g-fuse-chip">Die 3-3</span> → <span class="g-fuse-out">Die 5-5</span><br>📍 手牌</div>
+              <div class="g-fuse-row"><span class="g-fuse-chip">格擋</span> + <span class="g-fuse-chip">格擋</span> → <span class="g-fuse-out">格擋★1</span></div>
+            </div>
+
+            <div class="g-phase-ticker">
+              <b>轉場進度</b>
+              <span id="phase-label">點擊右下「確認攻擊」或上方「▶ 播放轉場」</span>
+            </div>
+          </aside>
+
+          <!-- 中欄：怪物 + 5×5 棋盤 + 兩列手牌 -->
+          <div class="g-center">
+            <div class="g-monster-wrap" id="monster-wrap">
+              <div class="g-monster-bar">
+                <span class="g-monster-id">
+                  <span class="g-monster-av" data-px="monster_gargoyle"></span>
+                  <span class="g-monster-oni" data-px="ui_oni_crest"></span>
+                  <span>石像鬼</span>
+                </span>
+                <span class="g-monster-intent" id="monster-intent">Next turn: Attack 4</span>
+              </div>
+              <div class="g-hp-bar-wrap">
+                <div class="g-hp-ghost" id="hp-ghost"></div>
+                <div class="g-hp-fill" id="hp-fill"></div>
+                <div class="g-hp-text" id="hp-text">66 / 66</div>
+              </div>
+              <div class="g-dmg-float" id="dmg-float">-28</div>
+            </div>
+
+            <!-- 5×5 主棋盤（含敵方紫卡 4 + 我方 3 張已放牌） -->
+            <div class="g-board" id="board">
+              <!-- Row 0 -->
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+              <!-- Row 1: (1,1) 敵方紫卡 4 -->
+              <div class="g-cell"></div>
+              <div class="g-cell"><div class="ep-card" id="enemy-pawn"><span class="ep-card-corner"></span>4</div></div>
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+              <!-- Row 2: 玩家已放上棋盤的 3 張卡（數5、狂暴×2、數4） -->
+              <div class="g-cell"></div>
+              <div class="g-cell has-card" data-bcell="0">
+                <div class="g-card g-board-card number" data-board-card data-role="dmg" data-base="5" data-boosted="10" data-color="#4ba3e3">
+                  <span class="val">5</span>
+                </div>
+              </div>
+              <div class="g-cell has-card" data-bcell="1">
+                <div class="g-card g-board-card mech" data-board-card data-role="buff" data-color="#ff5e78">
+                  <span data-px="berserk"></span>
+                  <span class="g-mech-badge">×2</span>
+                </div>
+              </div>
+              <div class="g-cell has-card" data-bcell="2">
+                <div class="g-card g-board-card number" data-board-card data-role="dmg" data-base="4" data-boosted="8" data-color="#4ba3e3">
+                  <span class="val">4</span>
+                </div>
+              </div>
+              <div class="g-cell"></div>
+              <!-- Row 3 -->
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+              <!-- Row 4 -->
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+              <div class="g-cell"></div>
+            </div>
+
+            <!-- 實機兩列手牌（上：藍數字卡 / 下：紅機制＋白物品卡） -->
+            <div class="g-hand" id="hand">
+              <div class="g-hand-row">
+                <div class="g-card g-hand-card number" data-hand-card data-color="#4ba3e3">4</div>
+                <div class="g-card g-hand-card number" data-hand-card data-color="#4ba3e3">3</div>
+                <div class="g-card g-hand-card number" data-hand-card data-color="#4ba3e3">3</div>
+                <div class="g-card g-hand-card number" data-hand-card data-color="#4ba3e3">5</div>
+                <div class="g-card g-hand-card number" data-hand-card data-color="#4ba3e3">4</div>
+              </div>
+              <div class="g-hand-row">
+                <div class="g-card g-hand-card mech" data-hand-card data-color="#ff5e78">
+                  <span data-px="altar"></span>
+                  <span class="g-mech-badge">盾60%</span>
+                </div>
+                <div class="g-card g-hand-card func" data-hand-card data-color="#a8d8ff">
+                  <span data-px="block"></span>
+                  <span class="g-card-name">格擋</span>
+                </div>
+                <div class="g-card g-hand-card func" data-hand-card data-color="#a8d8ff">
+                  <span data-px="block"></span>
+                  <span class="g-card-name">格擋</span>
+                </div>
+                <div class="g-card g-hand-card func" data-hand-card data-color="#ff8a9b">
+                  <span data-px="expose"></span>
+                  <span class="g-card-name">破防</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右欄：乘區 / 戰報 / 怪物特性 / 聖物 / 操作按鈕 -->
+          <aside class="g-right">
+            <div class="g-mult-box">
+              <div class="g-mult-head">
+                <span>乘區</span>
+                <span class="g-mult-toggle">乘區：開</span>
+              </div>
+              <div class="g-mult-chips" id="mult-chips">
+                <span class="g-chip">無乘區</span>
+              </div>
+            </div>
+
+            <div class="g-side-btn">戰鬥日誌</div>
+
+            <div class="g-side-card">
+              <p class="g-side-title">怪物特性</p>
+              <div>每張卡的傷害 -3（至少 1）：小點數卡吃虧，靠機制加乘</div>
+            </div>
+
+            <div class="g-side-card">
+              <p class="g-side-title"><span data-px="ui_relic_gem"></span><span>聖物</span></p>
+              <div class="g-relic-line"><span data-px="block"></span><span>塔盾紋章</span></div>
+              <div class="g-relic-desc">回合結束時保留 50% 剩餘護盾並反彈等量傷害</div>
+            </div>
+
+            <div class="g-right-bottom">
+              <button type="button" class="g-act-btn secondary" id="board-toggle-btn">放下棋盤</button>
+              <button type="button" class="g-act-btn primary" id="confirm-atk-btn">確認攻擊</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- 實機風格 回合 N 彈窗 -->
+      <div class="g-round-banner" id="round-banner" aria-hidden="true">
+        <div class="g-rb-box">
+          <div class="g-rb-kicker">FIELD CLEARED · READY FOR NEXT TURN</div>
+          <div class="g-rb-title" id="round-title">TURN 2</div>
+          <div class="g-rb-sub">在場牌數已清零（0/15）· 即將重新發牌</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部模式說明 -->
+    <div class="mode-blurb">
+      <div id="mode-note"><b>方案 D（HUD 顯示 在場 n / 總數 m）· 02 折疊收合</b>　不飛向頂部總牌組按鈕避免語意誤導；棋盤 3 張與手牌 9 張原地 3D 摺疊化光消散，頂部在場數即時從 <b>12/15</b> 遞減至 <b>0/15</b>。</div>
+      <span class="blurb-spec" id="mode-spec">方案 D · n/m 在場計數 · 原地收束</span>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      /* ===== 1. 遊戲真實 16×16 像素圖示渲染器（同步 js/icons.js） ===== */
+      const PAL = {
+        o:'#06182b', w:'#ffffff', s:'#cbd8e6', m:'#7c98b6', g:'#465f7a',
+        y:'#f5b942', h:'#ffe58f', k:'#b87314', r:'#d6253d', f:'#ff6b57',
+        e:'#8a1226', b:'#2f88c4', c:'#7fd4ff', d:'#14487a', a:'#2f9e44', j:'#8ce99a'
+      };
+      const PX = {
+        coin:[
+          ".....oooooo.....","...oohhhhhkoo...","..ohhyyyyyyyko..",".ohyhhwwwwhyyko.",
+          ".ohyhwyyyykyyko.",".ohyhwyhhykyyko.",".oyyhwyhhykyyko.",".oyyhwyhhykyyko.",
+          ".oyyhwyhhykyyko.",".oyyhwyyyykyyko.",".oyyykyyyykyyko.",".okyykkkkkkykko.",
+          "..okyyyyyykkko..","...ookkkkkkoo...",".....oooooo.....","................"
+        ],
+        ui_hand_plus:[
+          "...........oo...",".ooooooo..ohho..",".occccbo.ohyyho.",".ocbbboooohyyho.",
+          ".ocbboowwwoyyoo.",".ocbbowsswoooo..",".ocbbowrrwo.....",".ocbbowrrwo.....",
+          ".odddowwwwo.....","..oooowwwso.....",".....owwsso.....",".....osssmo.....",
+          ".....osmmmo.....",".....oooooo.....","................","................"
+        ],
+        ui_relic_gem:[
+          "................","....oooooooo....","...owwwwwccbo...","..owwccccbbddo..",
+          ".owwccwwwwbbddo.",".oooooooooooooo.",".owccbbbbbbbddo.","..occbbbbbbddo..",
+          "...ocbbbbbddo...","....ocbbbddo....",".....ocbddo.....","......obdo......",
+          ".......oo.......","................","................","................"
+        ],
+        ui_oni_crest:[
+          "..oo........oo..",".ohyo......oyho.",".oyyo.oooo.oyyo.","..oyorrrrrroyo..",
+          "..oorffrrffroo..",".orrrrrrrrrrrro.",".orrwoorrwoorro.",".orrwrorrwrorro.",
+          ".orrrrrrrrrrrro.",".oerrooooorrreo.",".oeroworoworreo.","..oerooooorreo..",
+          "...oeeeeeeeeo...","....oooooooo....","................","................"
+        ],
+        speaker:[
+          "................","......oo........",".....owwo...oo..","....owwwo..occo.",
+          "...owwwso.oo.oco",".ooowwwsooco..oo",".owbbwwso.oco...",".owbbwsmo.oco.oo",
+          ".owbbwsmo.oco.oo",".osbbwsmo.oco...",".ooosmmgooco..oo","...osmmgo.oo.oco",
+          "....osmgo..occo.",".....oggo...oo..","......oo........","................"
+        ],
+        gear:[
+          "......oooo......","......owwo......","..oo..osso..oo..",".owwooossoowwmo.",
+          ".osssssssssmmgo.","..ossssooooggo..","ooosssogggoggooo","owwsssogoogmmggo",
+          "osssssogoogmmggo","ooosssogggoggooo","..osmmsooooggo..",".osmmmmmmmmgggo.",
+          ".oggoooggmooggo.","..oo..oggo..oo..","......oggo......","......oooo......"
+        ],
+        monster_gargoyle:[
+          ".oo..........oo.","ogmo.oo..oo.omgo","ogmmoosmmsoommgo","osmmossssssommso",
+          "osmmosmmmmgommso",".osmosmggmgomso.",".ogmosyggygomgo.","..ooommggmmooo..",
+          "..osmmmoommmso..",".osmmmosommmggo.",".ogmmooooooggmo.","..ogmowmmwoggo..",
+          "...ogmmmmgggo...","....oooooooo....","................","................"
+        ],
+        berserk:[
+          ".......oo.......","......offo......",".....offrfo.....","....offyffro....",
+          "...offyyffrro...","..ooffyyffrrro..","..offyhhhyffro..",".offyhhwhhyffro.",
+          ".ofyyhwwwhyffro.",".orfyhwwwhyfrro.",".orrfyyyyyfrrro.","..orrfffffrrro..",
+          "..oerrrrrrrreo..","...oeeeeeeeeo...","....oooooooo....","................"
+        ],
+        altar:[
+          ".......oo.......","......ohho......",".....ohwwho.....","....ohwyywho....",
+          ".....ohwwho.....","......ohho......","..oooooooooooo..",".owwwwwwwwwwsso.",
+          ".osssssssssmmgo.","..oommmmmmmgoo..","...osmmmmmmgo...","...osmmggmmgo...",
+          "..osmmmmmmmmgo..",".osssssssssmmgo.",".oggggggggggggo.",".oooooooooooooo."
+        ],
+        block:[
+          "..oooooooooooo..",".owwwwwwwwwssmo.",".owccccccbbbbmo.",".owccbbhhbbbdmo.",
+          ".owccbbhybbbdmo.",".owchhhyyyhhdmo.",".owccbbhybbbdmo.",".osccbbhybbbdgo.",
+          "..osbbbhybbdgo..","...osbbhybdgo...","....osbbbbgo....",".....osbdgo.....",
+          "......osgo......",".......oo.......","................","................"
+        ],
+        expose:[
+          ".ooooo....ooooo.","owwccbo..obbbgso","owccbo.oo.obbgso","owcbbooffoobbgso",
+          "owcbbboffoobbgso","owcbbbboffobbgso","osbbbooffoobbgso",".osbboffhoobdgo.",
+          "..osboffhoobgo..","...osboffoobgo..","....osboffogo...",".....osbofro....",
+          "......o..oo.....","................","................","................"
+        ]
+      };
+      const mkSvg = key => {
+        const rows = PX[key];
+        if (!rows) return "";
+        const map = {};
+        rows.forEach((row, y) => {
+          for (let x = 0; x < 16; x++) {
+            const c = PAL[row[x]];
+            if (c) (map[c] ||= []).push(`M${x} ${y}h1v1h-1z`);
+          }
+        });
+        return `<svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges">${Object.entries(map).map(([f,d])=>`<path fill="${f}" d="${d.join('')}"/>`).join("")}</svg>`;
+      };
+      document.querySelectorAll("[data-px]").forEach(el => { el.innerHTML = mkSvg(el.dataset.px); });
+
+      /* ===== 2. 模式資料與 DOM ===== */
+      const MODES = {
+        "fly-deck": {
+          label: "01 流光收束",
+          spec: "方案 D · 戰場中軸光紋匯聚 · n/m 遞減",
+          note: "不飛向頂部總牌組鈕；棋盤 3 張與手牌 9 張沿流光貝茲弧線收束入棋盤下緣的暫時性金色光紋，頂部在場數同步從 12/15 遞減至 0/15。"
+        },
+        "fold-in": {
+          label: "02 折疊收合",
+          spec: "方案 D 推薦 · 原地 3D 對折光刃 · n/m 遞減",
+          note: "最契合方案 D：棋盤卡與兩列手牌在原位 3D 俐落對折並迸出秘金光刃橫掃消散，零跨區移動干擾，頂部在場計數即時歸零（12/15 → 0/15）。"
+        },
+        "wipe-up": {
+          label: "03 亮閃抽離",
+          spec: "方案 D 推薦 · 原地白金光柱昇華 · n/m 遞減",
+          note: "最契合方案 D：所有棋盤卡與手牌原地爆出白金十字星芒、化作垂直光柱與上飄餘燼昇華離場，HUD 在場數隨每張卡昇華平滑遞減。"
+        },
+        "arc-return": {
+          label: "04 星軌迴旋",
+          spec: "方案 D · 雙軸 3D 翻轉收束 · n/m 遞減",
+          note: "棋盤與手牌雙軸翻轉升空，沿寬幅左右星軌弧線灑落金青星塵，最終於棋盤中央收束成一道星爆光環離場，不誤觸頂部總牌組鈕。"
+        },
+        "pixel-dissolve": {
+          label: "05 像素解構",
+          spec: "方案 D 推薦 · 原地 64 像素昇散 · n/m 遞減",
+          note: "最契合方案 D：棋盤與手牌共 12 張卡原地解體為 768 顆發光物理像素，向上飄散化為星塵離場，完美保留 16-bit 像素地城質感。"
+        },
+        "magnetic": {
+          label: "06 磁力奇點",
+          spec: "方案 D · 戰場中心奇點放電吸入 · n/m 遞減",
+          note: "攻擊結束後於棋盤正中央短暫張開青金磁場奇點，對棋盤卡與手牌射出跳動電弧並全數吸入閉合，同時頂部在場數 12/15 迅速歸零。"
+        }
+      };
+      const MODE_ORDER = Object.keys(MODES);
+
+      const frame = document.getElementById("game-frame");
+      const bgCanvas = document.getElementById("bg-canvas");
+      const vfxCanvas = document.getElementById("vfx-canvas");
+      const bgCtx = bgCanvas.getContext("2d");
+      const ctx = vfxCanvas.getContext("2d");
+
+      const modeBtns = [...document.querySelectorAll(".mode-btn")];
+      const speedBtns = [...document.querySelectorAll("[data-speed]")];
+      const playBtn = document.getElementById("play-btn");
+      const tourBtn = document.getElementById("tour-btn");
+      const confirmAtkBtn = document.getElementById("confirm-atk-btn");
+      const boardCells = [...document.querySelectorAll("[data-bcell]")];
+      const boardCards = [...document.querySelectorAll("[data-board-card]")];
+      const handCards = [...document.querySelectorAll("[data-hand-card]")];
+      const deckEl = document.getElementById("deck-pile");
+      const deckNEl = document.getElementById("deck-n");
+      const deckMEl = document.getElementById("deck-m");
+      const boardEl = document.getElementById("board");
+      const TOTAL_DECK = 15;
+      const FIELD_TOTAL = boardCards.length + handCards.length; // 棋盤 3 + 手牌 9 = 12 在場
+      const monsterWrap = document.getElementById("monster-wrap");
+      const enemyPawn = document.getElementById("enemy-pawn");
+      const hpFill = document.getElementById("hp-fill");
+      const hpGhost = document.getElementById("hp-ghost");
+      const hpText = document.getElementById("hp-text");
+      const dmgFloat = document.getElementById("dmg-float");
+      const multChips = document.getElementById("mult-chips");
+      const turnLabel = document.getElementById("turn-label");
+      const phaseLabel = document.getElementById("phase-label");
+      const roundBanner = document.getElementById("round-banner");
+      const roundTitle = document.getElementById("round-title");
+      const modeNote = document.getElementById("mode-note");
+      const modeSpec = document.getElementById("mode-spec");
+
+      let mode = "fold-in";
+      let speedMul = 1;
+      let busy = false;
+      let touring = false;
+      let turnNum = 1;
+      let W = 0, H = 0, dpr = 1;
+
+      const resize = () => {
+        const r = frame.getBoundingClientRect();
+        W = r.width; H = r.height;
+        dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        [bgCanvas, vfxCanvas].forEach(c => {
+          c.width = Math.max(1, Math.round(W * dpr));
+          c.height = Math.max(1, Math.round(H * dpr));
+        });
+        bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      resize();
+      window.addEventListener("resize", resize);
+
+      const getCenter = el => {
+        const fr = frame.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return { x: r.left - fr.left + r.width / 2, y: r.top - fr.top + r.height / 2, w: r.width, h: r.height };
+      };
+
+      /* ===== 3. 實機「電梯鐘樓」像素動態背景繪製 ===== */
+      const drawClockworkBg = t => {
+        bgCtx.clearRect(0, 0, W, H);
+        // 深藍地城井道漸層
+        const g = bgCtx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, "#091b38");
+        g.addColorStop(0.55, "#112c56");
+        g.addColorStop(0.74, "#243b61");
+        g.addColorStop(1, "#16294b");
+        bgCtx.fillStyle = g;
+        bgCtx.fillRect(0, 0, W, H);
+
+        // 背景水平發光霓虹／工業暖色光帶（重現截圖下半部的橙黃＋紅橫帶）
+        const bandY = H * 0.63;
+        bgCtx.fillStyle = "rgba(218, 128, 42, .45)";
+        bgCtx.fillRect(0, bandY, W, 24);
+        bgCtx.fillStyle = "rgba(214, 58, 72, .38)";
+        bgCtx.fillRect(0, bandY + 26, W, 16);
+        bgCtx.fillStyle = "rgba(245, 185, 66, .28)";
+        bgCtx.fillRect(0, bandY + 46, W, 12);
+
+        // 像素齒輪（左、右兩側緩慢旋轉）
+        const drawPixelGear = (cx, cy, r, teeth, rot, color) => {
+          bgCtx.save();
+          bgCtx.translate(cx, cy);
+          bgCtx.rotate(rot);
+          bgCtx.fillStyle = color;
+          for (let i = 0; i < teeth; i++) {
+            const a = (i / teeth) * Math.PI * 2;
+            bgCtx.save();
+            bgCtx.rotate(a);
+            bgCtx.fillRect(-6, -r - 10, 12, 14);
+            bgCtx.restore();
+          }
+          bgCtx.beginPath();
+          bgCtx.arc(0, 0, r, 0, Math.PI * 2);
+          bgCtx.lineWidth = 14;
+          bgCtx.strokeStyle = color;
+          bgCtx.stroke();
+          bgCtx.beginPath();
+          bgCtx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+          bgCtx.lineWidth = 6;
+          bgCtx.strokeStyle = "rgba(255, 224, 138, .42)";
+          bgCtx.stroke();
+          bgCtx.restore();
+        };
+        drawPixelGear(W * 0.11, H * 0.68, 66, 12, t * 0.18, "rgba(212, 152, 48, .55)");
+        drawPixelGear(W * 0.96, H * 0.67, 72, 12, -t * 0.15, "rgba(212, 152, 48, .5)");
+        drawPixelGear(W * 0.25, H * 0.85, 36, 8, -t * 0.24, "rgba(100, 148, 200, .42)");
+
+        // 垂直鋼樑與窗框（還原截圖藍色井道結構）
+        const cols = [0.04, 0.175, 0.36, 0.64, 0.825, 0.96];
+        cols.forEach((frac, idx) => {
+          const x = Math.round(W * frac);
+          const w = idx === 1 ? 16 : 9;
+          bgCtx.fillStyle = idx === 1 ? "rgba(116, 178, 232, .52)" : "rgba(14, 52, 96, .72)";
+          bgCtx.fillRect(x, 0, w, H);
+          bgCtx.fillStyle = "rgba(160, 212, 255, .22)";
+          bgCtx.fillRect(x + 1, 0, 2, H);
+        });
+
+        // 斜向玻璃反光條
+        bgCtx.save();
+        bgCtx.fillStyle = "rgba(180, 220, 255, .045)";
+        for (let k = 0; k < 4; k++) {
+          const sx = (k * 0.28 + 0.05) * W;
+          bgCtx.beginPath();
+          bgCtx.moveTo(sx, 0);
+          bgCtx.lineTo(sx + 56, 0);
+          bgCtx.lineTo(sx - 120, H);
+          bgCtx.lineTo(sx - 176, H);
+          bgCtx.closePath();
+          bgCtx.fill();
+        }
+        bgCtx.restore();
+
+        // 細微像素掃描星點
+        bgCtx.fillStyle = "rgba(255, 224, 138, .35)";
+        for (let i = 0; i < 18; i++) {
+          const px = ((i * 197 + 40) % Math.max(100, W));
+          const py = (((i * 97 - t * 28) % H) + H) % H;
+          bgCtx.fillRect(Math.round(px), Math.round(py), 3, 3);
+        }
+      };
+
+      /* ===== 4. 高畫質前景 Canvas VFX 引擎 ===== */
+      const particles = [], rings = [], beams = [], arcs = [], flights = [], shards = [], pillars = [];
+      const hexRgb = h => {
+        const s = h.replace("#", "");
+        return { r: parseInt(s.slice(0,2),16), g: parseInt(s.slice(2,4),16), b: parseInt(s.slice(4,6),16) };
+      };
+      const rgba = (h, a) => { const c = hexRgb(h); return `rgba(${c.r},${c.g},${c.b},${a})`; };
+
+      const spawnBurst = (x, y, color, count = 18, spd = 150, sq = true) => {
+        for (let i = 0; i < count; i++) {
+          const a = (Math.PI * 2 * i) / count + (Math.random() - .5) * .5;
+          const v = spd * (.35 + Math.random() * .9);
+          particles.push({
+            x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+            size: sq ? 3 + Math.random() * 3.2 : 1.6 + Math.random() * 2.6,
+            life: 0, maxLife: (.36 + Math.random() * .38) * speedMul,
+            color: i % 3 === 0 ? "#fff7df" : color, drag: .94, g: 35, sq
+          });
+        }
+      };
+      const spawnRing = (x, y, color, maxR = 46, lw = 2.5) => {
+        rings.push({ x, y, color, maxR, lw, life: 0, maxLife: .44 * speedMul });
+      };
+      const spawnBeam = (x1, y1, x2, y2, color, w = 3.2, dur = .32) => {
+        beams.push({ x1, y1, x2, y2, color, w, life: 0, maxLife: dur * speedMul });
+      };
+      const spawnPillar = (x, y, w, h, color) => {
+        pillars.push({ x, y, w, h, color, life: 0, maxLife: .68 * speedMul });
+        for (let i = 0; i < 18; i++) {
+          particles.push({
+            x: x + (Math.random() - .5) * w * 1.1,
+            y: y + (Math.random() - .5) * h * .5,
+            vx: (Math.random() - .5) * 24,
+            vy: -95 - Math.random() * 145,
+            size: 2 + Math.random() * 2.5,
+            life: 0, maxLife: (.44 + Math.random() * .36) * speedMul,
+            color: i % 2 === 0 ? "#fff7df" : color, drag: .985, g: -20, sq: true
+          });
+        }
+      };
+      const spawnArc = (x1, y1, x2, y2, color, dur = .32) => {
+        arcs.push({ x1, y1, x2, y2, color, life: 0, maxLife: dur * speedMul });
+      };
+      const spawnPixelDissolve = (cardEl, _target, onArrive) => {
+        const src = getCenter(cardEl);
+        const col = cardEl.dataset.color || "#4ba3e3";
+        const N = 8, pw = src.w / N, ph = src.h / N;
+        const pal = [col, "#ffffff", "#f5b942", col];
+        let done = false;
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            const sx = src.x - src.w / 2 + (c + .5) * pw;
+            const sy = src.y - src.h / 2 + (r + .5) * ph;
+            const ang = Math.atan2(sy - src.y, sx - src.x) + (Math.random() - .5) * .8;
+            const burst = 36 + Math.random() * 88;
+            shards.push({
+              x: sx, y: sy, px: sx, py: sy,
+              vx: Math.cos(ang) * burst, vy: Math.sin(ang) * burst - 55,
+              tx: sx + (Math.random() - .5) * 44,
+              ty: sy - 75 - Math.random() * 65,
+              size: Math.max(3, Math.round(pw * .72)),
+              color: pal[(r + c) % pal.length],
+              t: 0,
+              expDur: (.14 + Math.random() * .11) * speedMul,
+              homeDur: (.38 + Math.random() * .22) * speedMul,
+              swirl: (Math.random() < .5 ? -1 : 1) * (18 + Math.random() * 35),
+              onDone: (!done && r === 4 && c === 4) ? () => { done = true; onArrive(); } : null
+            });
+          }
+        }
+      };
+      const launchFlight = (cardEl, opts) => new Promise(resolve => {
+        const src = getCenter(cardEl);
+        const color = cardEl.dataset.color || "#4ba3e3";
+        const dx = opts.target.x - src.x, dy = opts.target.y - src.y;
+        cardEl.classList.add("returning");
+        flights.push({
+          cardEl, src, color, dur: opts.duration * speedMul, t: 0,
+          cx1: src.x + dx * opts.c1x + opts.arcX1,
+          cy1: src.y + dy * opts.c1y + opts.arcY1,
+          cx2: src.x + dx * opts.c2x + opts.arcX2,
+          cy2: src.y + dy * opts.c2y + opts.arcY2,
+          tx: opts.target.x, ty: opts.target.y,
+          spinZ: opts.spinZ || 0, spinY: opts.spinY || 0,
+          ease: opts.ease || (u => u < .5 ? 4*u*u*u : 1 - Math.pow(-2*u+2, 3)/2),
+          trail: [],
+          onArrive: () => { opts.onArrive?.(); resolve(); }
+        });
+      });
+      const cubic = (a,b,c,d,t) => { const m = 1-t; return m*m*m*a + 3*m*m*t*b + 3*m*t*t*c + t*t*t*d; };
+
+      let last = performance.now();
+      const render = now => {
+        const dt = Math.min(.05, (now - last) / 1000);
+        last = now;
+        drawClockworkBg(now / 1000);
+
+        ctx.clearRect(0, 0, W, H);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+
+        for (let i = pillars.length - 1; i >= 0; i--) {
+          const p = pillars[i]; p.life += dt;
+          const u = Math.min(1, p.life / p.maxLife);
+          const a = Math.sin(u * Math.PI);
+          const h = p.h * (1.4 + u * 2.5), w = p.w * (1.12 - u * .55);
+          const gr = ctx.createLinearGradient(p.x, p.y + p.h * .4, p.x, p.y - h);
+          gr.addColorStop(0, rgba("#fff9e6", a * .78));
+          gr.addColorStop(.38, rgba(p.color, a * .5));
+          gr.addColorStop(1, rgba(p.color, 0));
+          ctx.fillStyle = gr;
+          ctx.fillRect(p.x - w/2, p.y - h, w, h + p.h * .35);
+          if (u < .42) {
+            const fa = (1 - u / .42) * .9, rl = 38 * (.6 + u);
+            ctx.strokeStyle = rgba("#fff6db", fa); ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(p.x - rl, p.y); ctx.lineTo(p.x + rl, p.y);
+            ctx.moveTo(p.x, p.y - rl * 1.1); ctx.lineTo(p.x, p.y + rl * .7);
+            ctx.stroke();
+          }
+          if (u >= 1) pillars.splice(i, 1);
+        }
+
+        for (let i = flights.length - 1; i >= 0; i--) {
+          const f = flights[i]; f.t += dt / f.dur;
+          const raw = Math.min(1, f.t), u = f.ease(raw);
+          const x = cubic(f.src.x, f.cx1, f.cx2, f.tx, u);
+          const y = cubic(f.src.y, f.cy1, f.cy2, f.ty, u);
+          const sc = raw < .16 ? 1 + (raw/.16)*.12 : Math.max(.14, 1.12 - ((raw-.16)/.84)*.98);
+          const op = raw < .78 ? 1 : Math.max(0, 1 - (raw-.78)/.22);
+          f.cardEl.style.transform = `translate3d(${x - f.src.x}px,${y - f.src.y}px,24px) rotateY(${f.spinY*u}deg) rotate(${f.spinZ*u}deg) scale(${sc})`;
+          f.cardEl.style.opacity = String(op);
+          f.cardEl.style.filter = `brightness(${1 + raw * 1.1})`;
+          f.trail.push({ x, y });
+          if (f.trail.length > 20) f.trail.shift();
+          if (Math.random() < .7) {
+            particles.push({
+              x: x + (Math.random()-.5)*10, y: y + (Math.random()-.5)*10,
+              vx: (Math.random()-.5)*24, vy: (Math.random()-.5)*24,
+              size: 1.8 + Math.random()*2, life: 0, maxLife: .3*speedMul,
+              color: Math.random() < .45 ? "#fff6dc" : f.color, drag: .95, g: 8, sq: true
+            });
+          }
+          for (let k = 1; k < f.trail.length; k++) {
+            const p0 = f.trail[k-1], p1 = f.trail[k], fr = k / f.trail.length;
+            ctx.lineCap = "round";
+            ctx.strokeStyle = rgba(f.color, fr * .65);
+            ctx.lineWidth = fr * 10 * sc + 1.5;
+            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+            ctx.strokeStyle = rgba("#fff8e6", fr * .55);
+            ctx.lineWidth = fr * 3.6 * sc + .6;
+            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+          }
+          if (raw >= 1) {
+            f.cardEl.style.opacity = "0";
+            flights.splice(i, 1);
+            f.onArrive();
+          }
+        }
+
+        for (let i = shards.length - 1; i >= 0; i--) {
+          const s = shards[i]; s.px = s.x; s.py = s.y; s.t += dt;
+          if (s.t < s.expDur) {
+            s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= .94; s.vy *= .94;
+          } else {
+            const u = Math.min(1, (s.t - s.expDur) / s.homeDur);
+            const ez = u * u * (3 - 2 * u);
+            const dx = s.tx - s.x, dy = s.ty - s.y, dist = Math.hypot(dx, dy) || 1;
+            const sw = (1 - ez) * s.swirl * dt;
+            s.x += dx * (.15 + ez * .25) + (-dy / dist) * sw;
+            s.y += dy * (.15 + ez * .25) + (dx / dist) * sw;
+            if (u >= 1 || dist < 9) { s.onDone?.(); shards.splice(i, 1); continue; }
+          }
+          ctx.strokeStyle = rgba(s.color, .55);
+          ctx.lineWidth = Math.max(1.5, s.size * .55);
+          ctx.beginPath(); ctx.moveTo(s.px, s.py); ctx.lineTo(s.x, s.y); ctx.stroke();
+          ctx.fillStyle = s.color;
+          ctx.fillRect(Math.round(s.x - s.size/2), Math.round(s.y - s.size/2), s.size, s.size);
+        }
+
+        for (let i = beams.length - 1; i >= 0; i--) {
+          const b = beams[i]; b.life += dt;
+          const u = Math.min(1, b.life / b.maxLife), a = 1 - u;
+          const hu = Math.min(1, u * 2.1), tu = Math.max(0, (u - .22) * 1.35);
+          const hx = b.x1 + (b.x2 - b.x1) * hu, hy = b.y1 + (b.y2 - b.y1) * hu;
+          const tx = b.x1 + (b.x2 - b.x1) * tu, ty = b.y1 + (b.y2 - b.y1) * tu;
+          ctx.lineCap = "round";
+          ctx.strokeStyle = rgba(b.color, a * .48); ctx.lineWidth = b.w * 3.4;
+          ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+          ctx.strokeStyle = rgba("#fff8e6", a * .95); ctx.lineWidth = b.w;
+          ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+          if (u >= 1) beams.splice(i, 1);
+        }
+
+        for (let i = arcs.length - 1; i >= 0; i--) {
+          const a = arcs[i]; a.life += dt;
+          const u = Math.min(1, a.life / a.maxLife), al = (1 - u) * .92;
+          const segs = 10, pts = [], dx = a.x2 - a.x1, dy = a.y2 - a.y1, len = Math.hypot(dx, dy) || 1;
+          for (let s = 0; s <= segs; s++) {
+            const fr = s / segs, jt = (Math.random() - .5) * 18 * Math.sin(fr * Math.PI);
+            pts.push({ x: a.x1 + dx * fr + (-dy/len) * jt, y: a.y1 + dy * fr + (dx/len) * jt });
+          }
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = rgba(a.color, al * .45); ctx.lineWidth = 6;
+          ctx.beginPath(); pts.forEach((p, idx) => idx ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+          ctx.strokeStyle = rgba("#eaffff", al); ctx.lineWidth = 1.8;
+          ctx.beginPath(); pts.forEach((p, idx) => idx ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+          if (u >= 1) arcs.splice(i, 1);
+        }
+
+        for (let i = rings.length - 1; i >= 0; i--) {
+          const r = rings[i]; r.life += dt;
+          const u = Math.min(1, r.life / r.maxLife), ez = 1 - Math.pow(1 - u, 3);
+          ctx.strokeStyle = rgba(r.color, (1 - u) * .88);
+          ctx.lineWidth = r.lw * (1 - u * .6);
+          ctx.beginPath(); ctx.arc(r.x, r.y, 5 + ez * r.maxR, 0, Math.PI * 2); ctx.stroke();
+          if (u >= 1) rings.splice(i, 1);
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i]; p.life += dt;
+          const u = Math.min(1, p.life / p.maxLife);
+          p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= p.drag; p.vy = p.vy * p.drag + p.g * dt;
+          ctx.fillStyle = rgba(p.color, 1 - u);
+          if (p.sq) { const sz = p.size * (1 - u * .45); ctx.fillRect(p.x - sz/2, p.y - sz/2, sz, sz); }
+          else { ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(.5, p.size*(1-u*.4)), 0, Math.PI*2); ctx.fill(); }
+          if (u >= 1) particles.splice(i, 1);
+        }
+
+        ctx.restore();
+        requestAnimationFrame(render);
+      };
+      requestAnimationFrame(render);
+
+      /* ===== 5. 控制與互動編舞 ===== */
+      const selectMode = next => {
+        mode = next;
+        modeBtns.forEach(b => {
+          const on = b.dataset.mode === mode;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-pressed", String(on));
+        });
+        modeNote.innerHTML = `<b>${MODES[mode].label}</b>　${MODES[mode].note}`;
+        modeSpec.textContent = MODES[mode].spec;
+      };
+      modeBtns.forEach(b => b.addEventListener("click", () => { if (!busy) selectMode(b.dataset.mode); }));
+      speedBtns.forEach(b => b.addEventListener("click", () => {
+        speedMul = Number(b.dataset.speed);
+        frame.style.setProperty("--spd", String(speedMul));
+        speedBtns.forEach(x => x.classList.toggle("active", x === b));
+      }));
+
+      const wait = ms => new Promise(r => setTimeout(r, Math.round(ms * speedMul)));
+      const setFieldCount = (n, doPulse = false) => {
+        deckNEl.textContent = String(n);
+        deckMEl.textContent = String(TOTAL_DECK);
+        deckEl.classList.toggle("empty", n === 0);
+        if (doPulse) {
+          deckEl.classList.remove("pulse");
+          void deckEl.offsetWidth;
+          deckEl.classList.add("pulse");
+        }
+      };
+
+      const resetBattle = (animateDeal = false) => {
+        flights.length = shards.length = beams.length = arcs.length = pillars.length = 0;
+        roundBanner.classList.remove("show");
+        deckEl.classList.remove("pulse", "empty");
+        monsterWrap.classList.remove("hit", "defeated");
+        enemyPawn.classList.remove("hit", "defeated");
+        dmgFloat.classList.remove("show");
+        frame.classList.remove("shake");
+        hpFill.style.width = "100%";
+        hpGhost.style.width = "100%";
+        hpText.textContent = "66 / 66";
+        setFieldCount(animateDeal ? 0 : FIELD_TOTAL, false);
+        multChips.innerHTML = `<span class="g-chip">無乘區</span>`;
+
+        boardCells.forEach(c => c.classList.remove("strike", "cleared"));
+        boardCards.forEach((c, idx) => {
+          c.classList.remove("attack", "powered", "returning", "anim-fold-in", "anim-wipe-up", "anim-pixel-dissolve", "anim-magnetic-charge", "anim-deal-in");
+          c.style.transform = c.style.opacity = c.style.filter = "";
+          if (c.dataset.base) c.querySelector(".val").textContent = c.dataset.base;
+          if (animateDeal) {
+            c.style.animationDelay = `${idx * 45}ms`;
+            c.classList.add("anim-deal-in");
+          }
+        });
+        handCards.forEach((c, idx) => {
+          c.classList.remove("returning", "anim-fold-in", "anim-wipe-up", "anim-pixel-dissolve", "anim-magnetic-charge", "anim-deal-in");
+          c.style.transform = c.style.opacity = c.style.filter = "";
+          if (animateDeal) {
+            c.style.animationDelay = `${idx * 35}ms`;
+            c.classList.add("anim-deal-in");
+          }
+        });
+        if (animateDeal) {
+          let dealt = 0;
+          for (let i = 0; i < FIELD_TOTAL; i++) {
+            setTimeout(() => { dealt++; setFieldCount(dealt, dealt === FIELD_TOTAL); }, i * 32 + 40);
+          }
+        }
+      };
+
+      const recallCard = async (card, idx, vortexPos, isBoard, onClear) => {
+        const src = getCenter(card);
+        const color = card.dataset.color || "#4ba3e3";
+        if (isBoard) card.closest(".g-cell")?.classList.add("cleared");
+
+        if (mode === "fly-deck") {
+          spawnRing(src.x, src.y, color, 26, 2);
+          spawnBurst(src.x, src.y, color, 7, 75, true);
+          await launchFlight(card, {
+            target: vortexPos, duration: .56,
+            c1x: .16, c1y: .14,
+            arcX1: (idx % 2 === 0 ? -42 : 42),
+            arcY1: isBoard ? -34 : -68,
+            c2x: .78, c2y: .55,
+            arcX2: 0, arcY2: -14,
+            spinZ: isBoard ? -18 : 20,
+            ease: u => u < .25 ? 2*u*u : 1 - Math.pow(1-u, 3),
+            onArrive: () => {
+              spawnRing(vortexPos.x, vortexPos.y, color, 34, 2);
+              spawnBurst(vortexPos.x, vortexPos.y, "#ffe58f", 8, 95, true);
+              onClear();
+            }
+          });
+          return;
+        }
+        if (mode === "fold-in") {
+          card.classList.add("returning", "anim-fold-in");
+          spawnRing(src.x, src.y, "#f5b942", 30, 2);
+          await wait(340);
+          spawnBeam(src.x - 36, src.y, src.x + 36, src.y, "#ffe58f", 2.8, .26);
+          spawnBurst(src.x, src.y, color, 10, 90, true);
+          await wait(140);
+          onClear();
+          return;
+        }
+        if (mode === "wipe-up") {
+          card.classList.add("returning", "anim-wipe-up");
+          spawnPillar(src.x, src.y, src.w, src.h, color);
+          await wait(380);
+          onClear();
+          return;
+        }
+        if (mode === "arc-return") {
+          spawnRing(src.x, src.y, "#f5b942", 28, 2);
+          const side = idx % 2 === 0 ? -1 : 1;
+          await launchFlight(card, {
+            target: vortexPos, duration: .76,
+            c1x: .25, c1y: .22,
+            arcX1: side * (isBoard ? 115 : 155),
+            arcY1: isBoard ? -75 : -110,
+            c2x: .78, c2y: .4,
+            arcX2: side * 52, arcY2: -40,
+            spinZ: side * 520, spinY: 360,
+            onArrive: () => {
+              spawnRing(vortexPos.x, vortexPos.y, "#5ce6d8", 38, 2.2);
+              spawnBurst(vortexPos.x, vortexPos.y, color, 10, 110, true);
+              onClear();
+            }
+          });
+          return;
+        }
+        if (mode === "pixel-dissolve") {
+          card.classList.add("returning", "anim-pixel-dissolve");
+          spawnRing(src.x, src.y, color, 30, 2);
+          await new Promise(res => spawnPixelDissolve(card, vortexPos, () => { onClear(); res(); }));
+          return;
+        }
+        if (mode === "magnetic") {
+          card.classList.add("returning", "anim-magnetic-charge");
+          spawnArc(vortexPos.x, vortexPos.y, src.x, src.y, "#5ce6d8", .28);
+          spawnRing(src.x, src.y, "#5ce6d8", 28, 1.8);
+          await wait(165);
+          card.classList.remove("anim-magnetic-charge");
+          spawnArc(vortexPos.x, vortexPos.y, src.x, src.y, "#ffe58f", .22);
+          await launchFlight(card, {
+            target: vortexPos, duration: .4,
+            c1x: .15, c1y: .25, arcX1: 0, arcY1: -12,
+            c2x: .85, c2y: .85, arcX2: 0, arcY2: 0,
+            ease: u => u*u*u,
+            onArrive: () => {
+              spawnRing(vortexPos.x, vortexPos.y, "#5ce6d8", 38, 2.2);
+              spawnBurst(vortexPos.x, vortexPos.y, "#5ce6d8", 10, 110, true);
+              onClear();
+            }
+          });
+        }
+      };
+
+      const playSequence = async () => {
+        if (busy) return;
+        busy = true;
+        playBtn.disabled = true;
+        confirmAtkBtn.disabled = true;
+        resetBattle(false);
+
+        const nextTurn = turnNum + 1;
+        roundTitle.textContent = `TURN ${nextTurn}`;
+
+        // 1) 棋盤增幅與攻擊結算
+        phaseLabel.textContent = "① 棋盤狂暴 ×2 增幅並攻擊石像鬼";
+        await wait(110);
+
+        const buff = boardCards[1], d1 = boardCards[0], d2 = boardCards[2];
+        const bp = getCenter(buff), ep = getCenter(monsterWrap), pawnP = getCenter(enemyPawn);
+
+        buff.classList.add("powered");
+        multChips.innerHTML = `<span class="g-chip lit">狂暴 ×2</span>`;
+        spawnRing(bp.x, bp.y, "#ff5e78", 40, 2.4);
+        [d1, d2].forEach(c => {
+          const p = getCenter(c);
+          spawnBeam(bp.x, bp.y, p.x, p.y, "#ff5e78", 3, .3);
+        });
+        await wait(170);
+
+        [d1, d2].forEach(c => {
+          const p = getCenter(c);
+          c.querySelector(".val").textContent = c.dataset.boosted;
+          c.classList.add("powered");
+          spawnRing(p.x, p.y, "#f5b942", 34, 2.2);
+          spawnBurst(p.x, p.y, "#f5b942", 10, 90, true);
+        });
+        await wait(170);
+
+        boardCards.forEach((c, i) => {
+          c.style.setProperty("--delay", `${Math.round(i * 90 * speedMul)}ms`);
+          c.classList.add("attack");
+          boardCells[i].style.setProperty("--delay", `${Math.round((i * 90 + 60) * speedMul)}ms`);
+          boardCells[i].classList.add("strike");
+          setTimeout(() => {
+            const p = getCenter(c);
+            spawnBeam(p.x, p.y, ep.x + (i - 1) * 26, ep.y, c.dataset.color, 3.8, .3);
+            if (i === 1) spawnBeam(p.x, p.y, pawnP.x, pawnP.y, "#ffe58f", 2.8, .28);
+          }, Math.round((i * 90 + 80) * speedMul));
+        });
+
+        await wait(320);
+        frame.classList.add("shake");
+        monsterWrap.classList.add("hit");
+        enemyPawn.classList.add("hit");
+        dmgFloat.classList.add("show");
+        hpFill.style.width = "57%";
+        hpGhost.style.width = "57%";
+        hpText.textContent = "38 / 66";
+        spawnRing(ep.x, ep.y, "#ff5e78", 66, 2.8);
+        spawnBurst(ep.x, ep.y, "#ff6b57", 26, 180, true);
+        spawnBurst(pawnP.x, pawnP.y, "#c084fc", 16, 130, true);
+
+        await wait(410);
+        frame.classList.remove("shake");
+        monsterWrap.classList.remove("hit");
+        enemyPawn.classList.remove("hit");
+        enemyPawn.classList.add("defeated");
+
+        // 2) 方案 D：棋盤 3 張 ＋ 手牌 9 張離場，HUD 在場數 n/m 從 12/15 遞減至 0/15（不飛往頂部總牌組）
+        phaseLabel.textContent = `② 【${MODES[mode].label}】棋盤 3 張＋手牌 9 張離場（HUD 在場數 12/15 → 0/15）`;
+        const bRect = getCenter(boardEl);
+        const vortexPos = { x: bRect.x, y: mode === "fly-deck" ? bRect.y + bRect.h / 2 + 12 : bRect.y };
+        if (mode === "magnetic" || mode === "fly-deck" || mode === "arc-return") {
+          spawnRing(vortexPos.x, vortexPos.y, mode === "magnetic" ? "#5ce6d8" : "#f5b942", 62, 2.5);
+        }
+
+        let inField = FIELD_TOTAL;
+        const jobs = [];
+        for (let i = 0; i < boardCards.length; i++) {
+          const c = boardCards[i];
+          jobs.push(recallCard(c, i, vortexPos, true, () => {
+            inField = Math.max(0, inField - 1);
+            setFieldCount(inField, true);
+          }));
+          await wait(80);
+        }
+        await wait(90);
+        for (let i = 0; i < handCards.length; i++) {
+          const c = handCards[i];
+          jobs.push(recallCard(c, boardCards.length + i, vortexPos, false, () => {
+            inField = Math.max(0, inField - 1);
+            setFieldCount(inField, true);
+          }));
+          await wait(55);
+        }
+        await Promise.all(jobs);
+
+        // 3) 回合 N 彈窗
+        phaseLabel.textContent = `③ 收回完畢，彈出 TURN ${nextTurn} 進入新回合`;
+        await wait(180);
+        roundBanner.classList.add("show");
+        spawnRing(W / 2, H / 2, "#f5b942", 140, 2.5);
+        spawnBurst(W / 2, H / 2, "#f5b942", 24, 170, true);
+        await wait(1220);
+        roundBanner.classList.remove("show");
+        await wait(260);
+
+        turnNum = nextTurn;
+        turnLabel.textContent = `Turn ${turnNum}`;
+        resetBattle(true);
+        phaseLabel.textContent = `Turn ${turnNum} 已發牌就緒 · 可再按「確認攻擊」試看`;
+        busy = false;
+        playBtn.disabled = false;
+        confirmAtkBtn.disabled = false;
+      };
+
+      const startSingle = () => {
+        touring = false;
+        tourBtn.classList.remove("active");
+        tourBtn.textContent = "⟳ 輪播 1→6";
+        playSequence();
+      };
+      playBtn.addEventListener("click", startSingle);
+      confirmAtkBtn.addEventListener("click", startSingle);
+
+      tourBtn.addEventListener("click", async () => {
+        if (touring) {
+          touring = false;
+          tourBtn.classList.remove("active");
+          tourBtn.textContent = "⟳ 輪播 1→6";
+          return;
+        }
+        if (busy) return;
+        touring = true;
+        tourBtn.classList.add("active");
+        tourBtn.textContent = "■ 停止輪播";
+        const s = MODE_ORDER.indexOf(mode);
+        for (let i = 0; i < MODE_ORDER.length; i++) {
+          if (!touring) break;
+          selectMode(MODE_ORDER[(s + i) % MODE_ORDER.length]);
+          await playSequence();
+          if (!touring) break;
+          await new Promise(r => setTimeout(r, 340));
+        }
+        touring = false;
+        tourBtn.classList.remove("active");
+        tourBtn.textContent = "⟳ 輪播 1→6";
+      });
+
+      window.addEventListener("keydown", e => {
+        if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+        if (e.key >= "1" && e.key <= "6" && !busy) selectMode(MODE_ORDER[Number(e.key) - 1]);
+        else if (e.code === "Space") { e.preventDefault(); if (!busy) startSingle(); }
+      });
+    })();
+  </script>
+</body>
+</html>

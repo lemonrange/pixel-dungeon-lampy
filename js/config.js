@@ -208,7 +208,7 @@ const MECHANISMS = {
   },
   fullhouse: {
     icon: "fullhouse", name: "滿員戰鼓",
-    desc: "同一橫列數字卡 +3（每級 +1）；該列補滿 4 格時整列再 ×1.5（每級 +0.25）",
+    desc: "同一橫列數字卡 +3（每級 +1）；該列補滿 5 格時整列再 ×1.5（每級 +0.25）",
   },
   diagonal: {
     icon: "diagonal", name: "斜光稜鏡",

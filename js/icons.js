@@ -1204,6 +1204,42 @@ const PX_GRIDS = {
     "................",
     "................"
   ],
+  ui_hud_deck: [
+    "................",
+    "..oooooooooooo..",
+    "..owwwwwwwwwwo..",
+    "..owoooooooooo..",
+    "..owowwwwwwwwo..",
+    "..owowccccccwo..",
+    "..owowcbbbbwwo..",
+    "..owowcbbbcwwo..",
+    "..owowcbbbbwwo..",
+    "..owowccccccwo..",
+    "..owowwwwwwwwo..",
+    "..owoooooooooo..",
+    "..owwwwwwwwwwo..",
+    "..oooooooooooo..",
+    "................",
+    "................"
+  ],
+  ui_hud_stairs: [
+    "................",
+    "................",
+    "...........ooo..",
+    "..........ocbo..",
+    "........ooocbo..",
+    ".......occbbbo..",
+    ".....oooccbbbo..",
+    "....occbbbbbbo..",
+    "..oooccbbbbbbo..",
+    ".occbbbbbbbbbo..",
+    ".ocbbbbbbbbbbo..",
+    ".ocbbbbbbbbbbo..",
+    ".ooooooooooooo..",
+    "................",
+    "................",
+    "................"
+  ],
   ui_ice_crystal: [
     ".......oo.......",
     "......owwo......",
@@ -2464,6 +2500,20 @@ function pxInlineIcon(key) {
 function pxPrice(value, key = "coin") {
   const unit = key === "shard" ? "餘燼碎晶" : "金幣";
   return `<span class="px-price">${pxInlineIcon(key)}<span>${Number(value)}</span><span class="px-price-unit">${unit}</span></span>`;
+}
+
+// 方案 2：卡牌微角標與狀態用「極簡 1px 單色幾何向量」（非 Pixel Art、非 Emoji，8px 依然銳利）
+const VEC_BADGE_GLYPHS = {
+  shield: `<svg class="vec-glyph" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 1.5h6v3.6C8 7.3 5 8.8 5 8.8S2 7.3 2 5.1V1.5z"/></svg>`,
+  heal:   `<svg class="vec-glyph" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 1.5v7M1.5 5h7"/></svg>`,
+  charge: `<svg class="vec-glyph" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="miter" aria-hidden="true"><path d="M6 1L2.5 5.4H5.3L4 9L7.5 4.6H4.7z"/></svg>`,
+  frost:  `<svg class="vec-glyph" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M5 1l3.5 4L5 9 1.5 5z"/></svg>`,
+  flame:  `<svg class="vec-glyph" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5 1.2L8.2 8.2H1.8z"/></svg>`,
+  warn:   `<svg class="vec-glyph" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5 1.3L8.7 8.4H1.3zM5 4v2.1M5 7.1v.4"/></svg>`,
+  plus:   `<svg class="vec-glyph" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 2v6M2 5h6"/></svg>`,
+};
+function vecBadgeGlyph(kind) {
+  return VEC_BADGE_GLYPHS[kind] || "";
 }
 
 if (typeof document !== "undefined" && document.querySelectorAll) {

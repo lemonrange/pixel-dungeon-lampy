@@ -51,7 +51,7 @@ const ENEMY_MECHS = {
     desc: "相鄰的敵方數字卡攻擊 ×1.5（無條件進位）。",
   },
   frost: {
-    name: "冰霜凍結", icon: "block", badge: "❄+2",
+    name: "冰霜凍結", icon: "block", badge: "+2", badgeVec: "frost",
     kind: "add", amount: 2,
     desc: "凍結周圍的空氣：相鄰的敵方數字卡攻擊 +2，反擊時一起打回來。",
   },
@@ -116,47 +116,58 @@ function enemyPieceInnerHtml(piece, opts) {
   const toNum = Number(shown);
   const comparable = previewFrom != null && Number.isFinite(fromNum) && Number.isFinite(toNum);
   const cls = comparable ? (toNum > fromNum ? " up" : (toNum < fromNum ? " down" : "")) : "";
-  const stackInner = previewFrom != null
-    ? `<span class="ep-atk-main${cls}">${shown}</span>` +
-      `<span class="ep-atk-base">${previewFrom}</span>`
-    : shown;
-  const figureInner = `<span class="ep-atk-main${cls}">${shown}</span>` +
-    (previewFrom != null ? `<span class="ep-atk-base">${previewFrom}</span>` : "");
+  const fmt = (v) => (typeof formatBoardNumber === "function" ? formatBoardNumber(v) : String(v));
+  const shownText = fmt(shown);
+  const fromText = previewFrom != null ? fmt(previewFrom) : null;
+  const fitAttackSize = (text, base) => typeof fitNumberFontSize === "function"
+    ? fitNumberFontSize(text, base)
+    : Math.max(8, Math.round(base * Math.min(1, 4 / Math.max(4, Array.from(String(text)).length))));
+  const mainSize = fitAttackSize(shownText, 22);
+  const baseSize = fromText != null ? fitAttackSize(fromText, 9) : 9;
+  const stackInner = fromText != null
+    ? `<span class="ep-atk-main${cls}" style="font-size:${mainSize}px">${shownText}</span>` +
+      `<span class="ep-atk-base" style="font-size:${baseSize}px">${fromText}</span>`
+    : shownText;
+  const figureInner = `<span class="ep-atk-main${cls}" style="font-size:${mainSize}px">${shownText}</span>` +
+    (fromText != null ? `<span class="ep-atk-base" style="font-size:${baseSize}px">${fromText}</span>` : "");
   const warnCls = warnText != null ? " warn" : "";
   const svg = (key) => (typeof pxSvg === "function" ? pxSvg(key) : "");
-  const buffBadges = (typeof enemyMechBuffs === "function")
-    ? enemyMechBuffs(piece).map(b => b.def.badge)
-    : [];
-  const statusHtml = buffBadges.length
-    ? `<span class="ep-status">${buffBadges.slice(0, 2).join("·")}` +
-      `${buffBadges.length > 2 ? " +" + (buffBadges.length - 2) : ""}</span>`
+  const T = (text) => typeof I18N !== "undefined" && I18N ? I18N.t(text) : text;
+  const effects = enemyMechBuffs(piece);
+  const statusTypes = [...new Set(effects.map(b => b.piece.mech))];
+  const vec = (key) => (typeof vecBadgeGlyph === "function" ? vecBadgeGlyph(key) : "");
+  const statusNames = { boost: "增幅", berserk: "狂暴", frost: "冰霜" };
+  const statusIcons = { boost: vec("plus") || "+", berserk: vec("flame"), frost: vec("frost") };
+  const statusTags = statusTypes.slice(0, 2).map(kind => {
+    const sources = effects.filter(b => b.piece.mech === kind);
+    const count = sources.length > 1 ? ` ×${sources.length}` : "";
+    return `<span class="ep-status-tag ep-status-${kind}" title="${T(statusNames[kind] || kind)}${count}：${T(sources[0].def.desc)}"><span class="ep-status-icon">${statusIcons[kind] || "+"}</span><span class="ep-status-text">${T(statusNames[kind] || kind)}${count}</span></span>`;
+  }).join("");
+  const overflowTag = statusTypes.length > 2
+    ? `<span class="ep-status-more" title="${effects.map(b => T(b.def.name) + " " + b.def.badge).join(" / ")}">+${statusTypes.length - 2}</span>` : "";
+  const cardStatusHtml = statusTypes.length
+    ? `<span class="ep-status-stack">${statusTags}</span>${overflowTag}` : "";
+  const statusHtml = statusTypes.length
+    ? `<span class="ep-status">${statusTags}${overflowTag}</span>`
     : "";
   const figureHtml = `<span class="ep-fig">${statusHtml}${svg(piece.icon || "monster")}` +
     `<span class="enemy-atk${warnCls}">${figureInner}</span><span class="ep-shadow"></span></span>`;
-  // v1.7.26：敵棋個別血條（硬邊像素軌）＋真傷預扣斜紋；沒有真傷時只有實心血量
-  const hpMax = Math.max(1, Number(piece.maxHp) || Number(piece.hp) || 1);
-  const hpNow = Math.max(0, Math.min(hpMax, Number(piece.hp) || 0));
-  const trueCut = Math.max(0, Math.min(hpNow, Number(o.trueCut) || 0));
-  const cutPct = Math.round((trueCut / hpMax) * 1000) / 10;
-  const remainPct = Math.round((100 - cutPct) * 10) / 10;
-  const hpBar = `<span class="ep-hp">` +
-    `<span class="ep-hp-fill" style="width:${remainPct}%"></span>` +
-    (trueCut > 0 ? `<span class="ep-hp-true" style="left:${remainPct}%;width:${cutPct}%"></span>` : "") +
-    `</span>`;
-
   if (def) {
     // 敵方紫色機制卡：圖示＋角標＋名稱（角標＝增益內容，滑過可看說明）
+    const badgeInner = def.badgeVec ? `${vec(def.badgeVec)}${def.badge}` : def.badge;
+    const badgeCls = def.badgeVec ? ` ep-vec-${def.badgeVec}` : "";
     return `<span class="ep-card ep-card-mech" data-kind="mech">` +
       `<span class="ep-mech-icon">${svg(def.icon)}</span>` +
-      `<span class="ep-mech-badge">${def.badge}</span>` +
+      `<span class="ep-mech-badge${badgeCls}">${badgeInner}</span>` +
       `<span class="ep-mech-name">${def.name}</span>` +
-      `<span class="ep-card-corner"></span>` + hpBar +
+      `<span class="ep-card-corner"></span>` +
       `</span>` +
       figureHtml;
   }
-  return `<span class="ep-card ep-card-num" data-kind="number">` +
-    `<span class="ep-num-value">${stackInner}</span>` +
-    `<span class="ep-card-corner"></span>` + hpBar +
+  return `<span class="ep-card ep-card-num${statusTypes.length ? " has-status" : ""}" data-kind="number">` +
+    cardStatusHtml +
+    `<span class="ep-num-value" style="font-size:${mainSize}px">${stackInner}</span>` +
+    `<span class="ep-card-corner"></span>` +
     `</span>` +
     figureHtml;
 }
@@ -318,7 +329,7 @@ function killEnemyPiece(piece) {
  * 【開戰生成】取代舊 buildMonsterFormation：
  *   總攻擊沿用舊陣型的擲骰分布（cardsMin～cardsMax 張、每張 1～diceMax × powerMul），
  *   再平均拆到每顆棋子——反擊總和與舊制同水位，只是改由存活棋子逐顆出手。
- *   血量：monsterMaxHp ÷ 棋子數（無條件進位），全滅才算勝利。
+ *   血量：平均分配 monsterMaxHp，餘數逐顆補上，保持總血量不變；全滅才算勝利。
  * ------------------------------------------------------------ */
 /* 首領基準血量：L1/L3/L5 校準為 150/340/820，其餘輪次幾何內插縮放 */
 const BOSS_BASE_HP = Object.freeze({ 1: 150, 3: 340, 5: 820 });
@@ -329,9 +340,9 @@ function bossBaseHpFor(cycle) {
   if (c <= 5) return Math.round(BOSS_BASE_HP[3] * Math.pow(BOSS_BASE_HP[5] / BOSS_BASE_HP[3], (c - 3) / 2));
   return Math.round(BOSS_BASE_HP[5] * Math.pow(1.6, c - 5));
 }
-// 高深度壓力改走對數：RDI 160 倍只換來約 +37% 血量，避免無限血牛
+// 高深度壓力改走對數：33 階滿戒律（RDI 964）對數項約 +82%（×1.82），避免無限血牛
 function abyssRdiHpFactor(rdi) {
-  return 1 + 0.28 * Math.log(Math.max(100, Number(rdi) || 100) / 100);
+  return 1 + 0.36 * Math.log(Math.max(100, Number(rdi) || 100) / 100);
 }
 function abyssBossHp(cycle, rdi) {
   return Math.max(1, Math.round(bossBaseHpFor(cycle) * abyssRdiHpFactor(rdi)));
@@ -357,15 +368,18 @@ function spawnEnemyPieces(cfg, nodeType) {
   // 若 ceil 拆分超出總攻擊，不回收（寬鬆上界）——只處理「不足」的補貼
   for (let i = 0; i < count && remainder > 0; i++) { perPiece[i] += 1; remainder -= 1; }
 
-  const maxHp = Math.max(1, Math.ceil((battle.monsterMaxHp || cfg.hp || 12) / count));
+  const totalHp = Math.max(count, Math.round(battle.monsterMaxHp || cfg.hp || 12));
+  const baseHp = Math.floor(totalHp / count);
+  let extraHp = totalHp - baseHp * count;
+  const pieceMaxHp = Array.from({ length: count }, () => baseHp + (extraHp-- > 0 ? 1 : 0));
   battle.enemyPieces = pattern.map(([r, c], i) => ({
     id: "ep" + i,
     owner: "enemy",       // 陣營屬性：player 卡／enemy 棋（空格兩邊都沒有）
     r, c,
     kind: "number",       // v1.6.0：預設紫色點數卡；下面再依層數改派機制卡
     attack: perPiece[i],
-    hp: maxHp,
-    maxHp,
+    hp: pieceMaxHp[i],
+    maxHp: pieceMaxHp[i],
     icon,
     alive: true,
     cleared: false,   // v1.5.1：擊殺時才轉 true（佔位釋放的狀態標記）
@@ -393,7 +407,7 @@ function spawnEnemyPieces(cfg, nodeType) {
   battle.monsterIntent = { icon: "🗡️", name: "攻擊", value: battle.monsterDmg };
   syncMonsterHpFromPieces();
   const midCount = battle.enemyPieces.filter(p => p.r >= 1).length;
-  log(`👾 ${formation.name}：敵方棋子 ${count} 顆（中腹 ${midCount} 顆）進駐，每顆血量 ${maxHp}／反擊逐顆出手`);
+  log(`👾 ${formation.name}：敵方棋子 ${count} 顆（中腹 ${midCount} 顆）進駐，總血量 ${battle.monsterMaxHp}／反擊逐顆出手`);
 }
 
 /* ------------------------------------------------------------
@@ -473,7 +487,12 @@ function enemyEffectiveAttack(piece, extra) {
   let val = piece.attack;
   for (const m of enemyAuraList(piece, extra)) {
     const params = m.params;
-    if (params.add) {
+    if (m.card.mech === "fullhouse") {
+      // 滿員戰鼓：同列 +N；該列補滿 5 格時整列再 ×1.5（與玩家側 filled >= N 一致）
+      val += params.add;
+      const rowFilled = (battle.board[m.r] || []).filter(Boolean).length;
+      if (rowFilled >= CONFIG.gridSize) val = Math.round(val * params.rowFillMult);
+    } else if (params.add) {
       val += params.add;
       if (params.crossAdd && Math.abs(m.r - piece.r) + Math.abs(m.c - piece.c) === 1) val += params.crossAdd;
     } else if (m.card.mech === "chain" || m.card.mech === "clover" || m.card.mech === "perpetual_core") {
@@ -492,11 +511,6 @@ function enemyEffectiveAttack(piece, extra) {
       // 絕對秩序：先調整為全偶數（奇數 +1）再乘
       if (val % 2 !== 0) val += 1;
       val = Math.round(val * params.mult);
-    } else if (m.card.mech === "fullhouse") {
-      // 滿員戰鼓：同列 +N；該列補滿 4 張數字卡再 ×1.5
-      val += params.add;
-      const rowNums = (battle.board[m.r] || []).filter(cd => cd && cd.owner !== "enemy" && cd.type === "number").length;
-      if (rowNums >= 4) val = Math.round(val * params.rowFillMult);
     } else if (m.card.mech === "parity") {
       val = Math.round(val * 1.5);   // 敵棋無奇偶群組 → 混雜倍率
     } else if (params.mult) {

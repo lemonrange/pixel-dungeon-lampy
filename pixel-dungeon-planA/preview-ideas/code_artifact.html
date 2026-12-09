@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PIXEL DUNGEON — 真傷預扣血條 ＋ 純乘區階梯條整合預覽</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  /* ===== 全域嚴守零圓角、像素硬邊與指定色票 ===== */
+  * {
+    box-sizing: border-box;
+    border-radius: 0 !important;
+    image-rendering: pixelated;
+    -webkit-font-smoothing: none;
+  }
+
+  :root {
+    --ink: #0b4375;
+    --ink-dark: #062542;
+    --red: #d6253d;
+    --blue: #2f88c4;
+    --ice: #a5d8ff;
+    --gold: #f59f00;
+    --gold-bright: #ffd43b;
+    --panel: #ffffff;
+    --cell-bg: #eef5fc;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 14px;
+    color: var(--ink);
+    font-family: 'DotGothic16', 'MS Gothic', monospace;
+    background: #141f2d;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 16px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  /* ===== 16:9 模擬戰鬥視窗 ===== */
+  .battle-viewport {
+    width: min(1060px, 96vw);
+    background: linear-gradient(180deg, #ffd8a8 0%, #ffc078 52%, #ffa94d 100%);
+    border: 4px solid var(--ink);
+    box-shadow: 8px 8px 0 #051626;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: relative;
+  }
+
+  /* 頂部狀態列 */
+  .top-hud {
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+    padding: 7px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: bold;
+  }
+
+  .hud-right-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* ===== 敵棋區：方案四「血條真傷預扣 ＋ 斬殺角標」 ===== */
+  .enemies-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  @media (max-width: 780px) {
+    .enemies-row {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .enemy-card {
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+    padding: 8px 10px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    transition: background 120ms steps(2), border-color 120ms steps(2);
+  }
+
+  .enemy-card.is-lethal {
+    border-color: var(--red);
+    background: #fff5f5;
+  }
+
+  .lethal-badge {
+    position: absolute;
+    top: -10px;
+    right: -6px;
+    background: var(--red);
+    color: #ffffff;
+    border: 2px solid var(--ink);
+    box-shadow: 2px 2px 0 var(--ink);
+    padding: 1px 6px;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    z-index: 4;
+  }
+
+  .enemy-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+    font-weight: bold;
+  }
+
+  .enemy-tag {
+    font-size: 11px;
+    padding: 1px 5px;
+    background: var(--cell-bg);
+    border: 1px solid var(--ink);
+  }
+
+  .enemy-hp-text {
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .splash-cut-label {
+    color: var(--red);
+    font-weight: bold;
+  }
+
+  .hp-track {
+    height: 14px;
+    background: #dee2e6;
+    border: 2px solid var(--ink);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hp-solid {
+    height: 100%;
+    background: var(--ink);
+    transition: width 160ms steps(4);
+  }
+
+  /* 硬邊斜紋真傷預扣區段 */
+  .hp-true-preview {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: repeating-linear-gradient(
+      45deg,
+      var(--red),
+      var(--red) 4px,
+      var(--gold-bright) 4px,
+      var(--gold-bright) 8px
+    );
+    border-left: 2px solid var(--ink-dark);
+    transition: left 160ms steps(4), width 160ms steps(4);
+  }
+
+  /* ===== 方案四：真傷拆解總覽條（無熔合時自動隱藏） ===== */
+  .splash-summary-bar {
+    background: var(--ink-dark);
+    color: #ffffff;
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+    padding: 6px 12px;
+    font-size: 13px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .splash-summary-bar.hidden {
+    display: none;
+  }
+
+  .splash-summary-bar strong {
+    color: var(--gold-bright);
+  }
+
+  /* ===== 中央棋盤與側欄 ===== */
+  .arena-middle {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .side-box {
+    width: 220px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+    padding: 9px 11px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .board-5x5 {
+    display: grid;
+    grid-template-columns: repeat(5, 48px);
+    gap: 5px;
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 5px 5px 0 var(--ink);
+    padding: 7px;
+  }
+
+  .b-cell {
+    width: 48px;
+    height: 48px;
+    background: var(--cell-bg);
+    border: 2px solid var(--ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    position: relative;
+  }
+
+  .b-cell.card {
+    background: var(--ink);
+    color: #ffffff;
+  }
+
+  .b-cell.merge-pair {
+    outline: 3px solid var(--red);
+    outline-offset: -3px;
+  }
+
+  .b-cell.buff {
+    background: var(--red);
+    color: #ffffff;
+  }
+
+  .b-sub {
+    font-size: 10px;
+    color: var(--ice);
+  }
+
+  /* ===== 範例二改良版：純乘區狀態階梯條（無最終總傷計算，可開關） ===== */
+  .mult-ladder-bar {
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+    padding: 7px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .mult-ladder-bar.hidden {
+    display: none;
+  }
+
+  .mult-steps-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .mult-chip {
+    padding: 3px 8px;
+    border: 2px solid #adb5bd;
+    background: #f1f3f5;
+    color: #6c757d;
+    font-weight: bold;
+  }
+
+  .mult-chip.active {
+    background: var(--ink);
+    color: #ffffff;
+    border-color: var(--red);
+    box-shadow: 2px 2px 0 var(--red);
+  }
+
+  .mult-chip.active span {
+    color: var(--gold-bright);
+  }
+
+  .mult-arrow {
+    color: var(--ink);
+    font-weight: bold;
+  }
+
+  /* 底部手牌與確認攻擊區 */
+  .bottom-deck-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .hand-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .h-card {
+    width: 72px;
+    height: 54px;
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: bold;
+  }
+
+  .h-card.red {
+    background: var(--red);
+    color: #ffffff;
+  }
+
+  button.px-btn {
+    cursor: pointer;
+    font-family: 'DotGothic16', monospace;
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--ink);
+    background: #ffffff;
+    border: 3px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    padding: 5px 11px;
+  }
+
+  button.px-btn:hover {
+    background: var(--ice);
+    transform: translate(-1px, -1px);
+  }
+
+  button.px-btn.is-on {
+    background: var(--ink);
+    color: var(--gold-bright);
+  }
+
+  button.px-btn.atk-btn {
+    background: var(--red);
+    color: #ffffff;
+    font-size: 15px;
+    padding: 8px 18px;
+  }
+
+  /* 外部模擬控制台 */
+  .sim-controls {
+    width: min(1060px, 96vw);
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 5px 5px 0 var(--ink);
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .sim-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+</style>
+</head>
+<body>
+
+  <div class="battle-viewport">
+    <!-- 頂部狀態與開關 -->
+    <div class="top-hud">
+      <span>FLOOR 輪 2 層 4 ｜ 第 4 回合 ｜ 行動值 76 / 100</span>
+      <div class="hud-right-tools">
+        <button class="px-btn is-on" id="btn-toggle-mult" onclick="toggleMultBar()">乘區條：開</button>
+      </div>
+    </div>
+
+    <!-- 方案四：敵棋血條真傷預扣 ＋ 斬殺角標 -->
+    <div class="enemies-row" id="enemies-row"></div>
+
+    <!-- 方案四：戰報／預覽真傷拆解總覽條（真傷為 0 時自動隱藏） -->
+    <div class="splash-summary-bar" id="splash-summary"></div>
+
+    <!-- 中央 5x5 棋盤與側欄 -->
+    <div class="arena-middle">
+      <div class="side-box">
+        <strong>規則對齊確認</strong><br/>
+        • 真傷預扣無視石像鬼減傷<br/>
+        • 無可熔合時總覽條自動隱藏<br/>
+        • 乘區條只亮燈，不顯示總傷算式
+      </div>
+
+      <div class="board-5x5" id="board-grid"></div>
+
+      <div class="side-box" id="side-status-box"></div>
+    </div>
+
+    <!-- 範例二改良版：純乘區狀態階梯條（無最終總傷計算提示） -->
+    <div class="mult-ladder-bar" id="mult-ladder-bar">
+      <div class="mult-steps-wrap" id="mult-steps-wrap"></div>
+      <span style="font-size:12px; color:var(--ink); font-weight:bold;">[僅顯示已啟動乘區]</span>
+    </div>
+
+    <!-- 底部手牌與確認攻擊 -->
+    <div class="bottom-deck-row">
+      <div class="hand-cards">
+        <div class="h-card">幸運草 +6</div>
+        <div class="h-card red">狂暴 ×2</div>
+        <div class="h-card">連鎖 +4</div>
+        <div class="h-card">格擋</div>
+      </div>
+      <button class="px-btn atk-btn" onclick="flashAttackPreview()">確認攻擊</button>
+    </div>
+  </div>
+
+  <!-- 外部互動測試列：模擬不同盤面與乘區開關 -->
+  <div class="sim-controls">
+    <div class="sim-group">
+      <strong>熔合盤面模擬：</strong>
+      <button class="px-btn" onclick="setMergeScenario(0)">無熔合 (隱藏預扣)</button>
+      <button class="px-btn" onclick="setMergeScenario(1)">單組熔合 (真傷 11)</button>
+      <button class="px-btn is-on" onclick="setMergeScenario(2)">雙組連熔 + 聖泉 (真傷 24)</button>
+    </div>
+    <div class="sim-group">
+      <strong>乘區亮燈測試：</strong>
+      <button class="px-btn" onclick="toggleMultFlag('sniper')">狙擊 ×1.5</button>
+      <button class="px-btn" onclick="toggleMultFlag('armorBreak')">破防 +30%</button>
+      <button class="px-btn" onclick="toggleMultFlag('unyielding')">不屈 ×1.5</button>
+    </div>
+  </div>
+
+<script>
+  const enemies = [
+    { name: "石像鬼哨兵", trait: "每卡減傷 -3", hp: 20, maxHp: 24 },
+    { name: "詛咒巫師", trait: "塞入詛咒卡", hp: 38, maxHp: 57 },
+    { name: "時鐘重裝兵", trait: "限放 3 張", hp: 64, maxHp: 80 }
+  ];
+
+  const state = {
+    mergeScenario: 2, // 0: 無熔合, 1: 單組, 2: 雙組連熔+聖泉
+    multBarVisible: true,
+    mults: {
+      resonance: 1.4,
+      sniper: false,
+      armorBreak: true,
+      unyielding: false
+    }
+  };
+
+  function getSplashCalc() {
+    if (state.mergeScenario === 0) {
+      return { groups: 0, base: 0, bonus: 0, totalSplash: 0, detail: "" };
+    }
+    if (state.mergeScenario === 1) {
+      // 基礎 4+5=9，成長(輪次/層數) +2 = 11
+      return {
+        groups: 1,
+        base: 9,
+        bonus: 2,
+        totalSplash: 11,
+        detail: "基礎 9 ＋ 成長/連動 +2"
+      };
+    }
+    // 雙組連熔：第1組(4+4=8, +2=10) + 第2組(5+5=10, 連熔+2 + 聖泉+2 = 14) => 總真傷 24
+    return {
+      groups: 2,
+      base: 18,
+      bonus: 6,
+      totalSplash: 24,
+      detail: "基礎 18 ＋ 成長/連熔/聖泉 +6"
+    };
+  }
+
+  function renderEnemies() {
+    const calc = getSplashCalc();
+    const row = document.getElementById("enemies-row");
+
+    row.innerHTML = enemies.map((e) => {
+      const cut = Math.min(e.hp, calc.totalSplash);
+      const remain = Math.max(0, e.hp - cut);
+      const isLethal = calc.totalSplash > 0 && calc.totalSplash >= e.hp;
+
+      const remainPct = (remain / e.maxHp) * 100;
+      const cutPct = (cut / e.maxHp) * 100;
+
+      return `
+        <div class="enemy-card ${isLethal ? "is-lethal" : ""}">
+          ${isLethal ? `<span class="lethal-badge">真傷斬殺</span>` : ""}
+          <div class="enemy-head">
+            <span>${e.name}</span>
+            <span class="enemy-tag">${e.trait}</span>
+          </div>
+          <div class="enemy-hp-text">
+            <span>HP ${e.hp} / ${e.maxHp}</span>
+            ${
+              cut > 0
+                ? `<span class="splash-cut-label">-${cut} 真傷 → 剩 ${remain}</span>`
+                : `<span style="color:#6c757d;">無真傷預扣</span>`
+            }
+          </div>
+          <div class="hp-track">
+            <div class="hp-solid" style="width:${remainPct}%;"></div>
+            ${
+              cut > 0
+                ? `<div class="hp-true-preview" style="left:${remainPct}%; width:${cutPct}%;"></div>`
+                : ""
+            }
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderSplashSummary() {
+    const calc = getSplashCalc();
+    const bar = document.getElementById("splash-summary");
+    if (calc.totalSplash <= 0) {
+      bar.classList.add("hidden");
+      return;
+    }
+    bar.classList.remove("hidden");
+    bar.innerHTML = `
+      <span>預計熔合 <strong>${calc.groups} 組</strong> · 戰地真傷濺射：<strong>${calc.totalSplash} / 每存活敵棋</strong>（無視減傷與格擋）</span>
+      <span>（${calc.detail}）</span>
+    `;
+  }
+
+  function renderBoard() {
+    const grid = document.getElementById("board-grid");
+    const cells = Array.from({ length: 25 }, () => ({ type: "empty" }));
+
+    if (state.mergeScenario >= 1) {
+      cells[6] = { type: "card", val: "4", min: "min 4", pair: true };
+      cells[7] = { type: "card", val: "5", min: "min 5", pair: true };
+    }
+    if (state.mergeScenario === 2) {
+      cells[16] = { type: "card", val: "5", min: "min 5", pair: true };
+      cells[17] = { type: "card", val: "5", min: "min 5", pair: true };
+    }
+    if (state.mergeScenario === 0) {
+      cells[7] = { type: "card", val: "6", min: "min 4", pair: false };
+    }
+    cells[12] = { type: "buff", val: "×2", min: "狂暴" };
+
+    grid.innerHTML = cells.map((c) => {
+      if (c.type === "empty") return `<div class="b-cell"></div>`;
+      if (c.type === "buff") {
+        return `<div class="b-cell buff"><span>${c.val}</span><span class="b-sub" style="color:#fff;">${c.min}</span></div>`;
+      }
+      return `
+        <div class="b-cell card ${c.pair ? "merge-pair" : ""}">
+          <span>${c.val}</span>
+          <span class="b-sub">${c.min}</span>
+        </div>
+      `;
+    }).join("");
+
+    // 同步側欄說明
+    const side = document.getElementById("side-status-box");
+    const calc = getSplashCalc();
+    side.innerHTML = `
+      <strong>當前盤面狀態</strong><br/>
+      • 可熔合組數：${calc.groups} 組<br/>
+      • 聖泉祝福：${state.mergeScenario === 2 ? "已啟動 (+2)" : "未觸發"}<br/>
+      • 石像鬼斬殺：${calc.totalSplash >= 20 ? "真傷可直接收頭" : "尚未達斬殺線"}
+    `;
+  }
+
+  function renderMultBar() {
+    const bar = document.getElementById("mult-ladder-bar");
+    const btn = document.getElementById("btn-toggle-mult");
+    bar.classList.toggle("hidden", !state.multBarVisible);
+    btn.classList.toggle("is-on", state.multBarVisible);
+    btn.textContent = state.multBarVisible ? "乘區條：開" : "乘區條：關";
+
+    const resActive = state.mults.resonance > 1;
+    const steps = [
+      {
+        label: resActive ? `共鳴 <span>×${state.mults.resonance.toFixed(1)}</span>` : "共鳴 ×1.0",
+        active: resActive
+      },
+      {
+        label: state.mults.sniper ? "狙擊 <span>×1.5</span>" : "狙擊 ×1.5",
+        active: state.mults.sniper
+      },
+      {
+        label: state.mults.armorBreak ? "破防 <span>+30%</span>" : "破防 +30%",
+        active: state.mults.armorBreak
+      },
+      {
+        label: state.mults.unyielding ? "不屈 <span>×1.5</span>" : "不屈 ×1.5",
+        active: state.mults.unyielding
+      }
+    ];
+
+    document.getElementById("mult-steps-wrap").innerHTML = steps
+      .map((s) => `<span class="mult-chip ${s.active ? "active" : ""}">${s.label}</span>`)
+      .join(`<span class="mult-arrow">＋</span>`);
+  }
+
+  function setMergeScenario(idx) {
+    state.mergeScenario = idx;
+    state.mults.resonance = idx === 0 ? 1.0 : idx === 1 ? 1.2 : 1.4;
+    renderAll();
+  }
+
+  function toggleMultFlag(key) {
+    state.mults[key] = !state.mults[key];
+    renderMultBar();
+  }
+
+  function toggleMultBar() {
+    state.multBarVisible = !state.multBarVisible;
+    renderMultBar();
+  }
+
+  function flashAttackPreview() {
+    const vp = document.querySelector(".battle-viewport");
+    vp.style.filter = "brightness(1.2)";
+    setTimeout(() => { vp.style.filter = ""; }, 130);
+  }
+
+  function renderAll() {
+    renderEnemies();
+    renderSplashSummary();
+    renderBoard();
+    renderMultBar();
+  }
+
+  renderAll();
+</script>
+</body>
+</html>

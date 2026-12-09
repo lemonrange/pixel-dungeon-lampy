@@ -1,5 +1,20 @@
 "use strict";
 
+/* ============================================================
+ * 【局外進度與深淵戒律（meta-progression.js）】
+ *   1. 常數、流派與科技樹定義
+ *   2. 雙語文字與 RDI／戒律數學
+ *   3. 永久存檔讀寫與資料正規化
+ *   4. 局外彈窗、整備介面與 RDI／戒律面板
+ *   5. 餘燼工坊與科技樹
+ *   6. 深淵圖鑑（Codex）與標題 HUD 更新
+ *   7. 局內收據、通關／無盡／陣亡結算
+ *   8. 出征轉場、主畫面頁籤與初始化
+ * ============================================================ */
+
+/* ============================================================
+ * 1. 常數、流派與科技樹定義
+ * ============================================================ */
 const META_PROGRESS_KEY = "pd_meta_progression_v1";
 const META_LANE_LOADOUTS = [
   ["01", "標準冒險者"], ["02", "熔爐工匠"], ["03", "狙擊賭徒"], ["04", "極簡苦行者"],
@@ -36,6 +51,9 @@ const META_TECH_NODES = [
   id, branch, tier, reqDepth, cost, prereqs,
   name: { zh, en }, desc: { zh: descZh, en: descEn }, effect: { zh: effectZh, en: effectEn },
 }));
+/* ============================================================
+ * 2. 雙語文字與 RDI／戒律數學
+ * ============================================================ */
 function metaIsEnglish() {
   return typeof OPTIONS !== "undefined" && OPTIONS.lang === "en";
 }
@@ -64,7 +82,15 @@ const META_EDICT_DESCRIPTIONS = [
 ];
 
 function metaEdictAmount(index, level) {
-  return META_EDICT_STEPS[index] * level;
+  const lv = Math.max(0, Number(level) || 0);
+  const raw = META_EDICT_STEPS[index] * lv;
+  if (index === 3) return Math.min(4, Math.round(raw));
+  if (index === 5) return Math.min(3, Math.round(raw));
+  if (index === 6 || index === 8 || index === 9) {
+    if (raw <= 36) return raw;
+    return Math.round((36 + 14 * (1 - Math.exp(-(raw - 36) / 40))) * 10) / 10;
+  }
+  return raw;
 }
 
 /* 經濟／回復剝奪類：第 2 條起邊際衰減 0.75×，避免經濟鎖死 */
@@ -103,19 +129,21 @@ function metaEdictCost(index, level) {
   switch (index) {
     case 0: case 1: case 7: return 1 + pct;
     case 2: return (1 + pct) ** 0.25;
-    case 3: return 25 / (25 - amount);
-    case 4: return 8 / (8 - amount);
-    case 5: return 20 / (20 - amount);
-    case 6: case 8: case 9: return 1 / (1 - pct);
+    case 3: return 25 / Math.max(1, 25 - Math.min(24, amount));
+    case 4: return 8 / Math.max(1, 8 - Math.min(7, amount));
+    case 5: return 20 / Math.max(1, 20 - Math.min(19, amount));
+    case 6: case 8: case 9: return 1 / Math.max(0.5, 1 - Math.min(0.5, pct));
     case 10: return 1 + amount / 24;
     default: return 1;
   }
 }
 
 function metaDepthTarget(depth) {
-  const early = Math.min(depth, 10);
-  const late = Math.max(0, depth - 10);
-  return Math.exp(0.085 * depth + 0.0021 * early * early + 0.0012 * late * late);
+  const d = Math.max(0, Number(depth) || 0);
+  const d1 = Math.min(d, 33);
+  const d2 = Math.min(33, Math.max(0, d - 33));
+  const d3 = Math.max(0, d - 66);
+  return Math.exp(0.052 * d1 + 0.024 * d2 + 0.014 * d3);
 }
 
 // 條件幾何平均：固定一組階級，計算其他十組能達成該深度的組合數。
@@ -150,8 +178,11 @@ function metaEdictLevel(selection, index) {
 function metaEdictProfile(selection) {
   const levels = META_EDICT_GROUPS.map((_, index) => metaEdictLevel(selection, index));
   const depth = levels.reduce((sum, level) => sum + level, 0);
-  const resonance = META_DEPTH_RESONANCE[depth];
-  return { depth, levels, resonance, hp: resonance ** 0.65, attack: resonance ** 0.20, armor: resonance ** 0.15 };
+  const resonance = depth < META_DEPTH_RESONANCE.length
+    ? META_DEPTH_RESONANCE[depth]
+    : metaDepthTarget(depth) / Math.exp(META_EDICT_STEPS.reduce((sum, _, index) =>
+      sum + Math.log(metaEdictCost(index, levels[index] || 0)), 0) || 1);
+  return { depth, levels, resonance, hp: 1 + 0.02 * depth, attack: resonance ** 0.20, armor: resonance ** 0.15 };
 }
 
 function metaBattleEdictAmount(index) {
@@ -222,6 +253,9 @@ const META_EDICT_GROUPS = [
   ] },
 ];
 
+/* ============================================================
+ * 3. 永久存檔讀寫與資料正規化
+ * ============================================================ */
 const META_PACK_IDS = ["overload", "glass", "vampire"];
 let metaSaveWarning = "";
 let metaSaveNeedsRewrite = false;
@@ -367,6 +401,9 @@ function saveMetaProgression() {
   return saved;
 }
 
+/* ============================================================
+ * 4. 局外彈窗、整備介面與 RDI／戒律面板
+ * ============================================================ */
 function metaDepth() {
   return META_EDICT_GROUPS.reduce((sum, group) => {
     const tag = group.tags.find(t => t.id === metaProgression.selectedByGroup[group.id]);
@@ -381,6 +418,7 @@ function metaHas(groupId, minimumLevel) {
 }
 
 function metaIsUnlocked(tag) {
+  if (typeof isDevUnlimitedDifficulty === "function" && isDevUnlimitedDifficulty()) return true;
   return metaProgression.bestDepth >= tag.reqBest || metaProgression.unlockedEdicts.includes(tag.id);
 }
 
@@ -433,12 +471,13 @@ function openMetaModal(modal) {
 
 function closeMetaModal(modal, instant) {
   if (!modal) return;
+  if (!instant && typeof sfx !== "undefined" && sfx.play) sfx.play("close");
   const cleanup = () => {
     const hostId = META_MODAL_CONTENT[modal.id];
     const host = hostId && document.getElementById(hostId);
     if (host) host.innerHTML = "";
     if (modal.id === "meta-prep-modal") {
-      document.getElementById("meta-stage-bg")?.remove();
+      modal.querySelector("#meta-stage-bg")?.remove();
       const embers = document.getElementById("meta-abyss-embers");
       if (embers) embers.innerHTML = "";
     }
@@ -493,24 +532,56 @@ function renderRdiPanel() {
   const label = english
     ? { steady: "Steady", high: "High", extreme: "Extreme" }[tier]
     : { steady: "穩健", high: "偏高", extreme: "極度高壓" }[tier];
-  const bossPct = Math.max(0, Math.round(0.28 * Math.log(Math.max(100, rdi) / 100) * 100));
+  const bossPct = Math.max(0, Math.round(
+    (typeof abyssRdiHpFactor === "function" ? abyssRdiHpFactor(rdi) - 1 : 0.36 * Math.log(Math.max(100, rdi) / 100)) * 100
+  ));
   const raw = rawRunRdi(metaProgression.selectedByGroup);
   const buffer = raw > 100 ? Math.max(0, Math.round((1 - (rdi - 100) / (raw - 100)) * 100)) : 0;
   const starPct = rdiHighStarChance(rdi);
-  host.innerHTML = '<div class="rdi-lite">' +
-    '<span class="rdi-badge ' + tier + '">' + label + '</span>' +
-    '<span class="rdi-depth">' + (english ? "Trial Depth " : "試煉深度 ") + '<b>' + depth + ' / 33</b></span>' +
-    '<button type="button" class="rdi-toggle" id="meta-rdi-toggle" aria-expanded="' + metaRdiDetailOpen + '">' +
-    (english ? "Details " : "詳細 ") + (metaRdiDetailOpen ? "▲" : "▼") + '</button></div>' +
-    '<ul class="rdi-detail" id="meta-rdi-detail"' + (metaRdiDetailOpen ? "" : " hidden") + '>' +
-    '<li>' + (english ? "Boss HP scaling " : "首領體魄強化 ") + '<b>+' + bossPct + '%</b> ' + (english ? "HP" : "生命值") + '</li>' +
-    '<li>' + (english ? "Stacking price buffer: " : "物價疊加緩衝：已減免 ") + '<b>' + buffer + '%</b> ' + (english ? "extra inflation" : "額外漲價") + '</li>' +
-    '<li>' + (english ? "High-star upgrade chance " : "高星強化卡出現率 ") + '<b>+' + starPct + '%</b></li></ul>';
-  const toggle = document.getElementById("meta-rdi-toggle");
-  if (toggle) toggle.addEventListener("click", () => {
-    metaRdiDetailOpen = !metaRdiDetailOpen;
-    renderRdiPanel();
-  });
+  let rdiRoot = host.querySelector ? host.querySelector(".rdi-lite") : null;
+  const rowsHtml =
+    '<li class="drop-tile" style="--tile-idx:0">' + (english ? "Boss HP scaling " : "首領體魄強化 ") + '<b>+' + bossPct + '%</b> ' + (english ? "HP" : "生命值") + '</li>' +
+    '<li class="drop-tile" style="--tile-idx:1">' + (english ? "Stacking price buffer: " : "物價疊加緩衝：已減免 ") + '<b>' + buffer + '%</b> ' + (english ? "extra inflation" : "額外漲價") + '</li>' +
+    '<li class="drop-tile" style="--tile-idx:2">' + (english ? "High-star upgrade chance " : "高星強化卡出現率 ") + '<b>+' + starPct + '%</b></li>';
+  if (!rdiRoot || !host.querySelector("#meta-rdi-detail")) {
+    host.innerHTML = '<div class="rdi-lite">' +
+      '<span class="rdi-badge ' + tier + '">' + label + '</span>' +
+      '<span class="rdi-depth">' + (english ? "Trial Depth " : "試煉深度 ") + '<b>' + depth + ' / 33</b></span>' +
+      '<button type="button" class="rdi-toggle" id="meta-rdi-toggle" aria-expanded="' + metaRdiDetailOpen + '">' +
+      (english ? "Details " : "詳細 ") + (metaRdiDetailOpen ? "▲" : "▼") + '</button></div>' +
+      '<ul class="rdi-detail accordion-drawer ' + (metaRdiDetailOpen ? "expanded" : "collapsed") + '" id="meta-rdi-detail">' +
+      rowsHtml + '</ul>';
+    const toggle = document.getElementById("meta-rdi-toggle");
+    if (toggle) toggle.addEventListener("click", () => {
+      metaRdiDetailOpen = !metaRdiDetailOpen;
+      const btn = document.getElementById("meta-rdi-toggle");
+      const detail = document.getElementById("meta-rdi-detail");
+      if (btn) {
+        btn.setAttribute("aria-expanded", String(metaRdiDetailOpen));
+        btn.textContent = (metaIsEnglish() ? "Details " : "詳細 ") + (metaRdiDetailOpen ? "▲" : "▼");
+      }
+      if (detail && detail.classList) {
+        detail.classList.toggle("expanded", metaRdiDetailOpen);
+        detail.classList.toggle("collapsed", !metaRdiDetailOpen);
+      }
+    });
+  } else {
+    const badge = host.querySelector(".rdi-badge");
+    if (badge) { badge.className = "rdi-badge " + tier; badge.textContent = label; }
+    const depthEl = host.querySelector(".rdi-depth");
+    if (depthEl) depthEl.innerHTML = (english ? "Trial Depth " : "試煉深度 ") + '<b>' + depth + ' / 33</b>';
+    const toggle = document.getElementById("meta-rdi-toggle");
+    if (toggle) {
+      toggle.setAttribute("aria-expanded", String(metaRdiDetailOpen));
+      toggle.textContent = (english ? "Details " : "詳細 ") + (metaRdiDetailOpen ? "▲" : "▼");
+    }
+    const detail = document.getElementById("meta-rdi-detail");
+    if (detail) {
+      detail.innerHTML = rowsHtml;
+      detail.classList.toggle("expanded", metaRdiDetailOpen);
+      detail.classList.toggle("collapsed", !metaRdiDetailOpen);
+    }
+  }
 }
 function renderMetaTierRuler(tier) {
   const ruler = document.getElementById("meta-tier-ruler");
@@ -708,6 +779,9 @@ function setMetaPreset(level, count) {
   renderMetaProgression();
 }
 
+/* ============================================================
+ * 5. 餘燼工坊與科技樹
+ * ============================================================ */
 const META_COSMETIC_SKINS = [
   { id: "board-classic", type: "board", name: "標準深藍石盤", note: "經典深藍棋盤與電光藍硬邊。", theme: "board-classic" },
   { id: "board-obsidian", type: "board", name: "黑曜熔岩棋盤", note: "深海夜藍底色搭配猩紅熔岩格。", theme: "board-obsidian" },
@@ -839,6 +913,7 @@ function renderMetaTechTree(slideDetail = true) {
       `<b>${branch.rail[lang]}</b><span>${litCount}/${branchNodes.length}</span></button>`;
   }).join("");
   rail.querySelectorAll("[data-tech-branch]").forEach(button => button.addEventListener("click", () => {
+    if (typeof sfx !== "undefined" && sfx.play) sfx.play("ui");
     metaTechBranch = button.dataset.techBranch;
     metaTechSelected = META_TECH_NODES.find(node => node.branch === metaTechBranch).id;
     renderMetaTechTree(true);
@@ -877,6 +952,7 @@ function renderMetaTechTree(slideDetail = true) {
     ) : "");
 
   tree.querySelectorAll("[data-tech-node]").forEach(button => button.addEventListener("click", () => {
+    if (typeof sfx !== "undefined" && sfx.play) sfx.play("ui");
     metaTechSelected = button.dataset.techNode;
     renderMetaTechTree(true);
   }));
@@ -922,6 +998,7 @@ function renderMetaTechTree(slideDetail = true) {
 
   const unlock = document.getElementById("meta-tech-unlock");
   if (unlock && canUnlock) unlock.addEventListener("click", () => {
+    if (typeof sfx !== "undefined" && sfx.play) sfx.play("tech");
     metaProgression.shards -= node.cost;
     metaProgression.techNodes.push(node.id);
     saveMetaProgression();
@@ -963,6 +1040,9 @@ function buyMetaWorkshopItem(id) {
   return true;
 }
 
+/* ============================================================
+ * 6. 深淵圖鑑（Codex）與標題 HUD 更新
+ * ============================================================ */
 const META_CODEX_ENTRIES = [
   { id: "STAMP-07", category: "stamp", name: "重裝堡壘騎士", tier: "終焉烙印", threshold: 25, lore: "以塔盾與聖光構築防線，於高壓戰局中守住每一回合。", note: "燈燈筆記：「站在這傢伙後面最安心啦！」" },
   { id: "STAMP-06", category: "stamp", name: "鍊金複製師", tier: "深淵烙印", threshold: 18, lore: "以複製與連鎖熔合擴張棋盤優勢，將每次抽牌化為新的組合。", note: "燈燈筆記：「一變二、二變四，棋盤都快放不下啦！」" },
@@ -1141,6 +1221,9 @@ function renderMetaProgression() {
   }
 }
 
+/* ============================================================
+ * 7. 局內收據、通關／無盡／陣亡結算
+ * ============================================================ */
 function metaRunReceipt(create = false) {
   if (!validRunSaveId(run.runId)) return null;
   if (metaProgression.runReceipt?.runId === run.runId) return metaProgression.runReceipt;
@@ -1243,6 +1326,9 @@ function metaMarkRunEnded() {
   saveMetaProgression();
 }
 
+/* ============================================================
+ * 8. 出征轉場、主畫面頁籤與初始化
+ * ============================================================ */
 let metaDepartureInProgress = false;
 
 function playMetaDepartureTransition(depth, onComplete, onReady) {
@@ -1335,6 +1421,7 @@ function confirmMetaDeparture() {
   const prep = document.getElementById("meta-prep-modal");
   if (!prep || prep.classList.contains("hidden") || metaDepartureInProgress) return;
   metaDepartureInProgress = true;
+  if (typeof sfx !== "undefined" && sfx.play) sfx.play("depart");
   if (typeof materializeGameUI === "function") materializeGameUI();
   const depth = metaDepth();
   run.metaDepth = depth;
@@ -1389,11 +1476,17 @@ function initTitleCommandTabs() {
   if (!command || tabs.some(tab => !tab) || panels.some(panel => !panel)) return;
   const desktop = typeof window.matchMedia === "function" ? window.matchMedia("(min-width: 980px)") : null;
   function select(index, moveFocus = false) {
+    const prev = command.dataset.panel;
     command.dataset.panel = ids[index];
     tabs.forEach((tab, n) => {
       tab.setAttribute("aria-selected", String(n === index));
       tab.tabIndex = n === index ? 0 : -1;
     });
+    if (prev !== ids[index] && panels[index] && panels[index].classList) {
+      panels[index].classList.remove("meta-folder-slide");
+      void panels[index].offsetWidth;
+      panels[index].classList.add("meta-folder-slide");
+    }
     if (moveFocus) tabs[index].focus();
   }
   function syncPanelRoles() {

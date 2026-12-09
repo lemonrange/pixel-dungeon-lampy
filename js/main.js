@@ -1,8 +1,10 @@
 "use strict";
 
-
 /* ============================================================
- * 【啟動】
+ * 【應用程式進入點與全域事件綁定（main.js）】
+ *   1. 背景電梯動畫節流與防連點按鈕綁定
+ *   2. 全域音效、選項與戰鬥操作按鈕
+ *   3. 延遲遊戲畫面掛載與啟動流程
  * ============================================================ */
 document.addEventListener("dragstart", (e) => e.preventDefault());
 /* ===== 分頁切到背景：暫停 #bg-lift 的長駐 CSS 動畫（不讓合成器空轉） ===== */
@@ -85,6 +87,7 @@ function bindGuardedClick(id, handler, cooldownMs = 350) {
     // v1.5.3：結算動畫播放期間鎖定「拿起／放下」切換鈕（防連點亂切鏡頭；
     //   確認攻擊的自動放下走 main.js 上一行的程式呼叫，不經此守衛）
     if (battle.animating || battle.phase === "SETTLING") return;
+    if (typeof sfx !== "undefined" && sfx.play) sfx.play("lift");
     setBoardLift(isBoardDown());
   });
 }
@@ -190,7 +193,7 @@ loadOptions();
 const DEFERRED_GAME_SCREEN_IDS = [
   "screen-map", "screen-battle", "screen-reward", "screen-shop",
   "screen-rest", "screen-deck", "screen-cycle", "screen-end",
-  "guide", "guide-arrow",
+  "guide", "guide-arrow", "guide-spotlight",
 ];
 const DEFERRED_GAME_OVERLAY_IDS = [
   "card-popup", "relic-popup",
@@ -271,7 +274,8 @@ function setPixelAvatar(host, type) {
 (function bindGuide() {
   const okBtn = document.getElementById("guide-btn");
   if (okBtn) okBtn.addEventListener("click", () => {
-    if (tutorial.active && tutorial.done) tutorialNext();   // 勝利後：翻總結頁／最後一頁結束教學
+    if (typeof triggerGuideTapAdvance === "function") triggerGuideTapAdvance();
+    else if (tutorial.active && tutorial.done) tutorialNext();   // 勝利後：翻總結頁／最後一頁結束教學
   });
   const skipBtn = document.getElementById("guide-skip");
   // v1.5.5：跳過＝立即收掉引導並寫入 localStorage（下次不再自動彈出，選項可重看）
@@ -293,7 +297,7 @@ document.getElementById("title-start-btn").addEventListener("click", () => {
     showConfirm("確認新冒險的起手配置後，會取代目前的續玩斷點。", openAdventurePrep, "前往整備");
     return;
   }
-  // 第一次啟動先教學；完成／跳過後回主畫面，再由玩家選擇標準或深淵出征。
+  // 首次遊玩先教學；完成／跳過後，之後直接進入冒險整備。
   if (tutorialShouldAutoStart()) {
     materializeGameUI();
     try {

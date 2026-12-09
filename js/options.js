@@ -47,6 +47,14 @@ const OPTION_GROUPS = [
     ],
   },
   {
+    key: "mechFlip",
+    label: "紅卡生效翻轉",
+    items: [
+      { value: "on", name: "開啟（預設）", desc: "輪到機制卡生效時 3D 翻轉顯示數值，直到下回合才翻回正面" },
+      { value: "off", name: "關閉（不翻轉）", desc: "保持正面圖示不翻轉，僅以角標顯示數值" },
+    ],
+  },
+  {
     key: "lang",
     label: "語言 / Language",
     items: [
@@ -56,7 +64,7 @@ const OPTION_GROUPS = [
   },
 ];
 
-const OPTION_DEFAULTS = { fontScale: "md", numeral: "classic", display: "buffed", settlement: "perCard", lang: "zh" };
+const OPTION_DEFAULTS = { fontScale: "md", numeral: "classic", display: "buffed", settlement: "perCard", mechFlip: "on", lang: "zh" };
 const OPTIONS = { ...OPTION_DEFAULTS };
 
 /* 字體大小偏好：小 1 / 中 1.25 / 大 1.5。
@@ -84,6 +92,12 @@ function applyNumeralFont() {
   if (root) root.setAttribute("data-numeral", key);
 }
 
+function applyMechFlip() {
+  const key = optionValid("mechFlip", OPTIONS.mechFlip) ? OPTIONS.mechFlip : "on";
+  const root = (typeof document !== "undefined" && document.documentElement) || null;
+  if (root) root.setAttribute("data-mech-flip", key);
+}
+
 function optionValid(key, value) {
   const group = OPTION_GROUPS.find(g => g.key === key);
   return !!group && group.items.some(it => it.value === value);
@@ -104,6 +118,7 @@ function loadOptions() {
   } catch (e) { /* 壞資料就沿用預設 */ }
   applyFontScale();
   applyNumeralFont();
+  applyMechFlip();
   renderOptions();
 }
 
@@ -121,13 +136,14 @@ function setOption(key, value) {
   saveOptions();
   if (key === "fontScale") applyFontScale();   // 立刻套用縮放
   if (key === "numeral") applyNumeralFont();   // 純 CSS 切換，不重繪戰鬥
+  if (key === "mechFlip") applyMechFlip();     // 純 CSS 切換，不重繪戰鬥
   renderOptions();
   if (key === "lang") {
     // 語言切換交給 i18n，即時更新資料與 DOM，不重新載入頁面
     if (typeof I18N !== "undefined") I18N.setLang(value);
     return;
   }
-  if (battle.active && key !== "numeral") renderBattle();   // 立刻套用到現在這一局
+  if (battle.active && key !== "numeral" && key !== "mechFlip") renderBattle();   // 立刻套用到現在這一局
 }
 
 function optionLabel(key) {
@@ -181,6 +197,7 @@ function openOptions() {
   const modal = document.getElementById("options-modal");
   if (!modal) return;
   if (modal.style) modal.style.display = "";
+  if (typeof sfx !== "undefined" && sfx.play) sfx.play("ui");
   renderOptions();
   setSaveStatus("");
   openDeckDrawerPopup(modal, modal.querySelector(".options-box"));
@@ -188,7 +205,10 @@ function openOptions() {
 
 function closeOptions() {
   const modal = document.getElementById("options-modal");
-  if (modal) closeDeckDrawerPopup(modal, modal.querySelector(".options-box"));
+  if (modal) {
+    if (typeof sfx !== "undefined" && sfx.play) sfx.play("close");
+    closeDeckDrawerPopup(modal, modal.querySelector(".options-box"));
+  }
 }
 
 /* ============================================================
@@ -405,9 +425,13 @@ function bindSaveBackupControls() {
     });
   }
   if (pasteToggleBtn && pasteArea) {
+    pasteToggleBtn.setAttribute("aria-expanded", "false");
     pasteToggleBtn.addEventListener("click", () => {
-      const opening = pasteArea.classList.contains("hidden");
-      pasteArea.classList.toggle("hidden", !opening);
+      const opening = pasteArea.classList.contains("collapsed") || pasteArea.classList.contains("hidden");
+      pasteArea.classList.remove("hidden");
+      pasteArea.classList.toggle("collapsed", !opening);
+      pasteArea.classList.toggle("expanded", opening);
+      pasteToggleBtn.setAttribute("aria-expanded", String(opening));
       if (opening && textInput) {
         textInput.classList.remove("hidden");
         textInput.focus();

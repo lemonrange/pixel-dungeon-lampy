@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="css/style.css">
 <!-- v1.6.0 敵方紫色卡牌皮膚（AI 3）：只負責敵棋格子內部，舞台佈局仍在 style.css，兩檔互不覆蓋 -->
 <link rel="stylesheet" href="css/enemy-cards.css">
+<!-- 方案 A：深海鐘樓・黃銅釉面（戰鬥 UI 與地圖 UI 視覺升級層，不覆寫 style.css 結構） -->
+<link rel="stylesheet" href="css/theme-brass.css">
 </head>
 <body>
 <!-- 巨塔電梯窗景：窗外＝巨塔內部豎井視差，窗內＝車廂門框／窗框隔柵／玻璃斜光；
@@ -31,17 +33,32 @@
   <div class="lift-car"></div>
 </div>
 <div id="app">
-<h1>◆ PIXEL DUNGEON ◆</h1>
 
 <div id="hud">
-  <span>GOLD <span class="val" id="hud-gold"></span></span>
-  <button class="hud-btn" id="hud-deck-btn" title="查看目前牌組">DECK <span class="val" id="hud-deck"></span></button>
-  <span>FLOOR <span class="val" id="hud-layer"></span></span>
-  <span>HP <span class="val" id="hud-vitals"></span></span>
-  <button class="hud-btn" id="hud-loadout-btn" title="流派與聖物詳情"><span id="hud-loadout"></span></button>
-  <button id="sfx-btn" title="音效開關" aria-label="音效開關" aria-pressed="false"><span class="px-inline-icon" aria-hidden="true" data-px-icon="speaker"></span></button>
-  <button id="options-btn" data-open-options title="選項" aria-label="選項"><span class="px-inline-icon" aria-hidden="true" data-px-icon="gear"></span></button>
-  <button type="button" id="hud-language-toggle" class="language-toggle" data-language-toggle aria-label="切換為英文">EN</button>
+  <button type="button" class="hud-diff-btn" id="hud-diff-btn" aria-expanded="false" aria-controls="hud-diff-dropdown" title="查看本局深淵難度與生效戒律">
+    <span class="hud-diff-label">難度</span>
+    <span class="hud-diff-val" id="hud-diff-val">0</span>
+    <span class="hud-diff-pips" id="hud-diff-pips" aria-hidden="true"><i class="hud-pip"></i><i class="hud-pip"></i><i class="hud-pip"></i><i class="hud-pip"></i></span>
+    <span class="hud-diff-caret" id="hud-diff-caret" aria-hidden="true">▼</span>
+  </button>
+  <span class="hud-cell hud-stat" title="金幣"><span class="px-inline-icon hud-icon" aria-hidden="true" data-px-icon="coin"></span><span class="val" id="hud-gold"></span></span>
+  <button type="button" class="hud-cell hud-btn" id="hud-deck-btn" title="查看目前牌組"><span class="px-inline-icon hud-icon" aria-hidden="true" data-px-icon="ui_hud_deck"></span><span class="val" id="hud-deck"></span></button>
+  <span class="hud-cell hud-stat" title="行動值／生命"><span class="px-inline-icon hud-icon" aria-hidden="true" data-px-icon="ui_growth_heart"></span><span class="val" id="hud-vitals"></span></span>
+  <span class="hud-cell hud-stat" title="輪次與樓層"><span class="px-inline-icon hud-icon" aria-hidden="true" data-px-icon="ui_hud_stairs"></span><span class="val" id="hud-layer"></span></span>
+  <button type="button" class="hud-cell hud-btn hud-loadout-cell" id="hud-loadout-btn" title="流派與聖物詳情"><span class="px-inline-icon hud-icon" aria-hidden="true" data-px-icon="ui_relic_gem"></span><span id="hud-loadout"></span></button>
+  <div class="hud-tools">
+    <button type="button" id="sfx-btn" title="音效開關" aria-label="音效開關" aria-pressed="false"><span class="px-inline-icon" aria-hidden="true" data-px-icon="speaker"></span></button>
+    <button type="button" id="options-btn" data-open-options title="選項" aria-label="選項"><span class="px-inline-icon" aria-hidden="true" data-px-icon="gear"></span></button>
+    <button type="button" id="hud-language-toggle" class="language-toggle" data-language-toggle aria-label="切換為英文">EN</button>
+  </div>
+  <div class="hud-diff-dropdown hidden" id="hud-diff-dropdown" role="region" aria-label="本局深淵難度詞條">
+    <div class="hud-diff-dd-head">
+      <span id="hud-diff-dd-title">深淵戒律 · 深度 0 / 33</span>
+      <span class="hud-diff-dd-tier" id="hud-diff-dd-tier">標準</span>
+    </div>
+    <div class="hud-diff-dd-stats" id="hud-diff-dd-stats"></div>
+    <div class="hud-diff-dd-list" id="hud-diff-dd-list"></div>
+  </div>
 </div>
 
 <!-- ===== 主畫面（標題） ===== -->
@@ -230,15 +247,12 @@
 </div>
 <template id="deferred-game-screens"></template>
 
-<!-- ===== 地圖 ===== -->
+<!-- ===== 地圖（置中無外框＋由底層往上＋90° 折線＋兩段式點擊） ===== -->
 <div class="screen" id="screen-map">
-  <h2>選擇路線</h2>
   <div id="map"></div>
-  <p class="hint">戰鬥　精英　商店　鍛造爐　聖泉　競技場　休息　BOSS</p>
   <div class="lamp-map-dock" id="lamp-map-dock">
-    <div class="lamp-speech-bubble" id="lamp-map-message" role="status" aria-live="polite"></div>
     <button class="lamp-sprite-button" id="lamp-map-sprite" type="button" aria-label="點擊燈燈切換陪伴台詞"></button>
-    <button class="lamp-map-toggle" id="lamp-map-toggle" type="button" aria-expanded="true">收起</button>
+    <div class="lamp-speech-bubble" id="lamp-map-message" role="status" aria-live="polite"></div>
   </div>
 </div>
 
@@ -246,11 +260,15 @@
 <div class="screen" id="screen-battle">
   <div class="battle-view view-stage" id="battle-view">
 
-    <!-- 玩家行動值：貼戰鬥畫面左緣的長直條（水位＝行動值），見 CSS #player-hp-wrap -->
-    <div class="hp-bar-wrap" id="player-hp-wrap">
-      <div class="hp-bar-ghost" id="player-hp-ghost"></div>
-      <div class="hp-bar" id="player-hp"></div>
-      <div class="hp-text" id="player-hp-label"></div>
+    <!-- 玩家生命值與護盾：回合 N 框左方的雙直條 -->
+    <div class="player-vitals-rails" id="player-vitals-rails">
+      <div class="hp-bar-wrap" id="player-hp-wrap" title="生命值">
+        <div class="hp-bar-ghost" id="player-hp-ghost"></div>
+        <div class="hp-bar" id="player-hp"></div>
+      </div>
+      <div class="hp-bar-wrap" id="player-shield-wrap" title="護盾">
+        <div class="shield-bar" id="player-shield-bar"></div>
+      </div>
     </div>
 
     <!-- 頂部：玩家（左）與怪物血量（中） -->
@@ -259,6 +277,10 @@
         <div class="label player-turn-banner">
           <span class="avatar player-avatar-anchor" id="player-avatar" aria-hidden="true"></span>
           <span id="player-hp-text"></span>
+          <div class="player-vital-stack" id="player-vital-stack">
+            <span class="vital-pill vital-hp" id="player-hp-label"></span>
+            <span class="vital-pill vital-shield hidden" id="player-shield-label"></span>
+          </div>
         </div>
         <!-- 左側可熔合提示面板（v1.4.6）：與玩家資訊條同一個垂直 flex 容器（gap 10px），
              所以一定落在白色資訊條「下方」，大字模式也不會往上壓到頭像或行動值數字。
@@ -299,7 +321,7 @@
           <span class="mult-zone-title">乘區</span>
           <button id="mult-zone-toggle" type="button">乘區：開</button>
         </div>
-        <div class="mult-chips" id="mult-zone-chips"></div>
+        <div class="mult-chips accordion-drawer collapsed" id="mult-zone-chips"></div>
       </div>
       <button id="log-btn" title="戰鬥日誌" aria-controls="log-wrap" aria-expanded="false">戰報</button>
       <div id="log-wrap" class="collapsed" aria-hidden="true" inert>
@@ -383,10 +405,16 @@
 <div class="screen" id="screen-shop">
   <h2>商店</h2>
   <p class="hint">購買卡牌／服務／永久強化；錢太多就重新進貨或 ★+2 直升</p>
+  <div class="shop-shelf-heads" aria-hidden="true">
+    <span class="shop-head-supply">補給與戰鬥卡牌</span>
+    <span class="shop-head-service">卡組強化與改造服務</span>
+  </div>
   <div class="card-row" id="shop-items"></div>
   <div class="passive-row" id="shop-passives"></div>
-  <button id="shop-refresh-btn"><span>重新進貨</span> <span class="px-price"><span class="px-inline-icon" aria-hidden="true" data-px-icon="coin"></span><span>15</span><span class="px-price-unit">金幣</span></span></button>
-  <button id="shop-leave-btn">離開商店</button>
+  <div class="shop-actions" id="shop-actions">
+    <button id="shop-refresh-btn"><span>重新進貨</span> <span class="px-price"><span class="px-inline-icon" aria-hidden="true" data-px-icon="coin"></span><span>15</span><span class="px-price-unit">金幣</span></span></button>
+    <button id="shop-leave-btn">離開商店</button>
+  </div>
 </div>
 
 <!-- ===== 休息 ===== -->
@@ -491,6 +519,21 @@
 <!-- 教學箭頭：燈燈講到哪個元素，箭頭就指向哪個（位置由 tutorial.js 依目標換算） -->
 <div id="guide-arrow" class="hidden"></div>
 
+<!-- 新手教學聚光燈（01 四片式幕簾探照框，掛在 #app 內跟隨 fitScale 縮放） -->
+<div id="guide-spotlight" class="hidden" aria-hidden="true">
+  <div class="spot-curtain" data-curtain="top"></div>
+  <div class="spot-curtain" data-curtain="bottom"></div>
+  <div class="spot-curtain" data-curtain="left"></div>
+  <div class="spot-curtain" data-curtain="right"></div>
+  <div class="spot-edge h" data-spot-edge="t"></div>
+  <div class="spot-edge h" data-spot-edge="b"></div>
+  <div class="spot-edge v" data-spot-edge="l"></div>
+  <div class="spot-edge v" data-spot-edge="r"></div>
+  <div class="spot-pulse" id="guide-spotlight-pulse">
+    <div class="spot-pulse-ring"></div>
+  </div>
+</div>
+
 </div><!-- /#app -->
 
 <template id="deferred-game-overlays"></template>
@@ -509,7 +552,7 @@
         <button id="options-paste-toggle" class="opt-btn" type="button">貼上存檔碼</button>
       </div>
       <input id="options-save-file-input" class="hidden" type="file" accept=".json,application/json">
-      <div id="opt-save-paste-wrap" class="opt-save-paste-wrap hidden">
+      <div id="opt-save-paste-wrap" class="opt-save-paste-wrap accordion-drawer collapsed">
         <textarea id="opt-save-input" class="opt-save-input" rows="3" placeholder="在此貼上匯出的 JSON 存檔內容…"></textarea>
         <div class="opt-save-paste-actions">
           <button id="options-import-apply" class="opt-btn opt-btn-accent" type="button">套用匯入</button>
@@ -540,7 +583,10 @@
     <p class="card-popup-title" id="relic-popup-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_relic_gem"></span> 聖物三選一</p>
     <p class="relic-popup-sub" id="relic-popup-sub"></p>
     <div class="relic-choices" id="relic-popup-cards"></div>
-    <button id="relic-popup-skip">跳過（不領取）</button>
+    <div class="relic-popup-actions">
+      <button id="relic-popup-confirm" disabled>確認領取</button>
+      <button id="relic-popup-skip">跳過（不領取）</button>
+    </div>
   </div>
 </div>
 
@@ -597,5 +643,6 @@
 <script src="js/meta-progression.js"></script>
 <script src="js/lamp-companion.js"></script>
 <script src="js/main.js"></script>
+<script src="js/dev-tools.js"></script>
 </body>
 </html>

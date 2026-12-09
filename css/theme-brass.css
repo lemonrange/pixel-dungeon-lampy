@@ -1,0 +1,999 @@
+@charset "UTF-8";
+
+/* ============================================================
+ * css/theme-brass.css — 方案 A：深海鐘樓・黃銅釉面（Abyssal Brass）
+ * ------------------------------------------------------------
+ * 獨立外觀覆寫層（載於 style.css 與 enemy-cards.css 之後）：
+ *   1. 完整保留原像素字體（DotGothic16 / Press Start 2P / Lamp Carved）與 0px 方角
+ *   2. 針對「頂部 HUD」、「戰鬥 UI」、「地圖 UI」與通用提示框做深海黃銅系統重構
+ *   3. 刻意不碰血條本體／斜紋（.hp-bar / .hp-bar-ghost / .hp-true-preview）規則
+ * ============================================================ */
+
+:root {
+  --brass-bg: rgba(11, 23, 44, .92);
+  --brass-bg-strong: rgba(8, 18, 36, .95);
+  --brass-bg-deep: #071225;
+  --brass-bg-hi: #142a4d;
+  --brass-border: #3a608a;
+  --brass-gold: #d9a036;
+  --brass-gold-hi: #ffe08a;
+  --brass-ink: #eef6ff;
+  --brass-ink-dim: #9ab5d4;
+  --brass-cyan: #5ce6d8;
+  --brass-red: #d6253d;
+}
+
+/* ============================================================
+ * 一、頂部 HUD：深海黃銅頂軌（去刺眼純白、融入電梯車廂）
+ * ============================================================ */
+#hud {
+  background: var(--brass-bg-strong);
+  border: 3px solid var(--brass-gold);
+  color: var(--brass-ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .10),
+    inset 0 -2px 0 rgba(0, 0, 0, .42),
+    0 4px 0 rgba(0, 0, 0, .55);
+}
+#hud .val {
+  color: var(--brass-ink);
+}
+
+.hud-diff-btn {
+  border-right: 2px solid #8a621a;
+}
+.hud-diff-btn[data-tier="0"] {
+  background: var(--brass-gold);
+  color: #121008;
+}
+.hud-diff-btn[data-tier="0"]:hover {
+  background: #f5b942;
+  color: #121008;
+}
+.hud-diff-btn[data-tier="0"] .hud-pip {
+  background: rgba(18, 16, 8, .22);
+  border-color: rgba(18, 16, 8, .55);
+}
+
+.hud-cell,
+.hud-cell.hud-btn {
+  color: var(--brass-ink);
+  border-right: 1px dashed rgba(217, 160, 54, .34);
+  background: transparent;
+}
+.hud-cell.hud-btn:hover {
+  background: rgba(245, 185, 66, .16);
+  color: var(--brass-gold-hi);
+  border-right-color: rgba(245, 185, 66, .6);
+}
+#hud-vitals {
+  color: #ff6b81;
+}
+#hud-deck .deck-n {
+  color: #38bdf8;
+}
+#hud-deck .deck-sep {
+  color: #7c98b6;
+}
+#hud-deck .deck-m {
+  color: var(--brass-ink);
+}
+#hud-deck-btn.is-empty #hud-deck .deck-n {
+  color: #64748b;
+}
+#hud-deck-btn.deck-pulse {
+  background: rgba(56, 189, 248, .22);
+}
+
+.hud-tools {
+  border-left: 2px solid rgba(58, 96, 138, .75);
+}
+.hud-tools #sfx-btn,
+.hud-tools #options-btn {
+  background: var(--brass-bg-hi);
+  border: 2px solid var(--brass-border);
+  color: var(--brass-ink);
+}
+.hud-tools #sfx-btn:hover,
+.hud-tools #options-btn:hover {
+  background: #1c3a69;
+  border-color: var(--brass-gold);
+  color: var(--brass-gold-hi);
+}
+.hud-tools #hud-language-toggle {
+  background: var(--brass-gold);
+  color: #121008;
+  border-color: var(--brass-gold-hi);
+}
+.hud-tools #hud-language-toggle:hover {
+  background: var(--brass-gold-hi);
+}
+
+/* 深淵難度下拉清單同步深海黃銅質感 */
+.hud-diff-dropdown {
+  background: rgba(8, 18, 36, .97);
+  border-color: var(--brass-gold);
+  color: var(--brass-ink);
+  box-shadow: 0 8px 0 rgba(0, 0, 0, .58);
+}
+.hud-diff-dd-head {
+  border-bottom-color: rgba(217, 160, 54, .35);
+  color: var(--brass-gold-hi);
+}
+
+/* ============================================================
+ * 二、戰鬥 UI：深海黃銅戰場重構
+ * ============================================================ */
+
+/* 1. 回合 N 框左方的雙直條（生命值紅條 ＋ 護盾藍條，底部與手牌框底緣對齊） */
+#player-vitals-rails {
+  position: absolute;
+  left: 6px;
+  top: 0;
+  bottom: 16px;
+  height: auto;
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  z-index: 4;
+}
+#player-hp-wrap,
+#player-shield-wrap {
+  display: block;
+  position: relative;
+  left: auto;
+  top: auto;
+  bottom: auto;
+  width: 14px;
+  height: 100%;
+  margin: 0;
+  background: var(--brass-bg-deep);
+  border: 2px solid var(--brass-border);
+  box-shadow:
+    inset 0 2px 0 rgba(0, 0, 0, .45),
+    0 3px 0 rgba(0, 0, 0, .48);
+  overflow: hidden;
+}
+#player-hp-wrap {
+  border-color: #b83349;
+}
+#player-hp-wrap.last-stand {
+  border-color: #ff6b81;
+  box-shadow: 0 0 0 2px rgba(214, 37, 61, .35), 0 3px 0 rgba(0, 0, 0, .48);
+}
+#player-hp-wrap .hp-bar,
+#player-hp-wrap .hp-bar-ghost,
+#player-shield-wrap .shield-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: auto;
+  width: 100%;
+  transition: height .25s ease-in-out;
+}
+#player-hp-wrap .hp-bar {
+  z-index: 2;
+  background-color: #d6253d;
+  background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, .20) 0 3px, transparent 3px 6px);
+  box-shadow: inset 2px 0 0 rgba(255, 255, 255, .22);
+}
+#player-hp-wrap .hp-bar-ghost {
+  z-index: 1;
+  background: #ffe08a;
+  transition: height .5s ease .25s;
+}
+#player-shield-wrap {
+  border-color: #2c527a;
+}
+#player-shield-wrap.is-active {
+  border-color: #38bdf8;
+}
+#player-shield-wrap .shield-bar {
+  z-index: 2;
+  height: 0;
+  background-color: #2f88c4;
+  background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, .24) 0 3px, transparent 3px 6px);
+  box-shadow: inset 2px 0 0 rgba(127, 212, 255, .38);
+}
+#player-shield-wrap .shield-bar.is-active {
+  border-top: 2px solid #bae6fd;
+  border-bottom: 0;
+}
+.bv-player {
+  left: 44px;
+  width: 248px;
+}
+.bv-player .label {
+  margin-left: 0;
+  background: var(--brass-bg);
+  border: 2px solid var(--brass-gold);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .08),
+    inset 0 -2px 0 rgba(0, 0, 0, .38),
+    0 4px 0 rgba(0, 0, 0, .50);
+  color: var(--brass-ink);
+}
+#player-hp-text {
+  color: var(--brass-gold-hi);
+}
+.vital-pill {
+  border-width: 2px;
+  box-shadow: none;
+}
+.vital-pill.vital-hp {
+  background: #2b1220;
+  color: #ffd0d8;
+  border-color: #d6253d;
+}
+.vital-pill.vital-hp.low {
+  background: #6b1024;
+  color: #ffffff;
+  border-color: #ff6b81;
+}
+.vital-pill.vital-shield {
+  background: #0c2c4d;
+  color: #7fd4ff;
+  border-color: #38bdf8;
+}
+
+/* 2. 左側「本回合可熔合」面板：對齊左緣＋加寬晶片避免截字 */
+#battle-fusion-hints {
+  margin-left: 0;
+  padding: 7px 8px 8px;
+  background: var(--brass-bg);
+  border: 2px solid var(--brass-border);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .06),
+    inset 0 -2px 0 rgba(0, 0, 0, .35),
+    0 4px 0 rgba(0, 0, 0, .48);
+  color: var(--brass-ink);
+}
+.fh-title {
+  color: var(--brass-gold-hi);
+  border-bottom: 1px dashed rgba(58, 96, 138, .65);
+  padding-bottom: 3px;
+  margin-bottom: 3px;
+}
+.fh-row {
+  padding: 3px 5px;
+  background: rgba(7, 18, 37, .76);
+  border-color: rgba(58, 96, 138, .55);
+}
+.fh-row:hover,
+.fh-row.active {
+  border-color: var(--brass-gold);
+  background: rgba(245, 185, 66, .16);
+}
+.fh-chip {
+  max-width: 108px;
+}
+.fh-out {
+  color: var(--brass-gold-hi);
+}
+
+/* 3. 中央怪物橫幅（外框深海黃銅；血條內部斜紋與進度條完全不動） */
+.bv-monster .label {
+  background: var(--brass-bg);
+  border: 2px solid var(--brass-gold);
+  color: var(--brass-ink);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .08),
+    inset 0 -2px 0 rgba(0, 0, 0, .38),
+    0 3px 0 rgba(0, 0, 0, .48);
+}
+#monster-hp-text {
+  padding: 2px 7px;
+  background: rgba(214, 37, 61, .22);
+  border: 1.5px solid #e0364f;
+  color: #ffd0d8;
+  font-size: 11px;
+}
+#monster-hp-wrap {
+  background: #160a14;
+  border: 2px solid var(--brass-border);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .48);
+}
+#monster-hp-wrap .hp-text {
+  background: rgba(8, 18, 36, .88);
+  border: 1.5px solid var(--brass-gold);
+  color: var(--brass-gold-hi);
+}
+
+/* 4. 5×5 凹陷式深色戰術棋盤：讓所有彩色卡牌成為絕對主角 */
+#board {
+  background: #102444;
+  border: 3px solid var(--brass-gold);
+  box-shadow:
+    inset 0 0 0 2px rgba(0, 0, 0, .48),
+    0 6px 0 rgba(0, 0, 0, .58);
+}
+.cell:not(.filled):not(.enemy-pawn) {
+  background: #0d1f3c;
+  border-color: #254773;
+  color: var(--brass-ink);
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, .36),
+    inset -1px -1px 0 rgba(255, 255, 255, .05);
+}
+.cell:not(.filled):not(.enemy-pawn):nth-child(even) {
+  background: #12284b;
+}
+.cell:hover {
+  border-color: var(--brass-gold);
+}
+.cell.targetable {
+  border-color: var(--brass-cyan);
+  box-shadow: inset 0 0 0 1px rgba(92, 230, 216, .55);
+}
+.cell.filled:not(.mech):not(.func):not(.enemy-pawn):not(.curse-cell):not(.fuse-ready) {
+  background: #0b4375;
+  border-color: #5ea8e6;
+  color: #ffffff;
+}
+.cell.curse-cell {
+  background: #3b1329;
+  border-color: #e0364f;
+  color: #ffb3c0;
+}
+.cell.buffed:not(.fuse-ready) {
+  border-color: #f5b942;
+}
+.cell .val-eff {
+  color: var(--brass-gold-hi);
+  text-shadow: none;
+}
+.cell .val-raw {
+  color: #93c5fd;
+}
+.cell.func {
+  background: #f4f8fd;
+  border-color: #7eb8e8;
+  color: #0b4375;
+}
+.cell.frozen {
+  background: #0e2e4f;
+  border-color: var(--brass-cyan);
+  color: #7fd4ff;
+  box-shadow: inset 0 0 12px rgba(92, 230, 216, .32);
+}
+.cell.multi.multi-body {
+  background: #143259;
+  border-color: #5ea8e6;
+}
+.cell.mech.multi-body {
+  background: #8f1428;
+  border-color: #ff8a9b;
+}
+.cell.mech.green.multi-body {
+  background: #1f6e30;
+  border-color: #7ee38f;
+}
+.cell.mech .mech-front {
+  border-color: #ff8a9b;
+}
+.cell.mech.green .mech-front {
+  border-color: #7ee38f;
+}
+
+/* 5. 下方手牌貼合底座（收緊最小寬度、深海黃銅托盤） */
+#hand {
+  min-width: 248px;
+  background: rgba(8, 18, 36, .92);
+  border: 2px solid var(--brass-border);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .06),
+    inset 0 -2px 0 rgba(0, 0, 0, .42),
+    0 5px 0 rgba(0, 0, 0, .54);
+}
+#hand .card.number {
+  border-color: #5ea8e6;
+}
+#hand .card.func {
+  background: #f4f8fd;
+  border-color: #7eb8e8;
+}
+#hand .card.mech .mech-front {
+  border-color: #ff8a9b;
+}
+#hand .card.mech.green .mech-front {
+  border-color: #7ee38f;
+}
+#hand .card.selected {
+  outline: 3px solid var(--brass-gold-hi);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(245, 185, 66, .32);
+}
+
+/* 6. 右側戰情欄：統一深海面板、消除黑白跳色 */
+#mult-zone-bar {
+  background: var(--brass-bg);
+  border: 2px solid var(--brass-gold);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .07),
+    0 4px 0 rgba(0, 0, 0, .48);
+  padding: 6px 8px;
+  color: var(--brass-ink);
+}
+.mult-zone-title {
+  color: var(--brass-gold-hi);
+}
+#mult-zone-toggle {
+  background: var(--brass-bg-hi);
+  border: 2px solid var(--brass-border);
+  box-shadow: none;
+  color: var(--brass-ink);
+}
+#mult-zone-toggle:hover {
+  background: #1d3c6e;
+  border-color: var(--brass-gold);
+  color: var(--brass-gold-hi);
+}
+#mult-zone-toggle:active,
+#log-btn:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+.mult-chip {
+  background: var(--brass-bg-deep);
+  border-color: #254773;
+  color: var(--brass-ink-dim);
+}
+.mult-chip.is-on {
+  background: var(--brass-red);
+  border-color: var(--brass-gold-hi);
+  box-shadow: none;
+  color: #ffffff;
+}
+
+#log-btn {
+  background: var(--brass-bg);
+  border: 2px solid var(--brass-border);
+  color: var(--brass-ink);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .06),
+    0 3px 0 rgba(0, 0, 0, .46);
+}
+#log-btn:hover {
+  border-color: var(--brass-gold);
+  color: var(--brass-gold-hi);
+}
+#log {
+  background: rgba(7, 16, 34, .95);
+  border: 2px solid var(--brass-border);
+  color: #cfe0f5;
+}
+#log::-webkit-scrollbar-track {
+  background: var(--brass-bg-deep);
+  border-left-color: var(--brass-border);
+}
+#log::-webkit-scrollbar-thumb {
+  background: var(--brass-gold);
+  border-color: var(--brass-bg-deep);
+}
+.log-title {
+  color: var(--brass-gold-hi);
+}
+
+.side-card {
+  background: var(--brass-bg);
+  border: 2px solid var(--brass-border);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .06),
+    inset 0 -2px 0 rgba(0, 0, 0, .35),
+    0 4px 0 rgba(0, 0, 0, .48);
+  padding: 6px 9px 7px;
+  color: var(--brass-ink);
+}
+.side-title {
+  color: var(--brass-gold-hi);
+  border-bottom: 1px dashed rgba(58, 96, 138, .65);
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+.monster-trait {
+  color: #d6e6f7;
+}
+.relic-row {
+  color: #cfe0f5;
+  border-bottom-color: rgba(58, 96, 138, .45);
+}
+.relic-row.relic-none {
+  color: #6b84a3;
+}
+.relic-name-wrap {
+  color: var(--brass-ink);
+}
+.state-pill {
+  background: var(--brass-bg-deep);
+  border-color: var(--brass-border);
+  color: var(--brass-ink-dim);
+}
+.state-pill.active {
+  background: #2f9e44;
+  border-color: #7ee38f;
+  color: #ffffff;
+}
+.side-relic-toggle {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--brass-bg-hi);
+  border: 2px solid var(--brass-border);
+  color: var(--brass-gold-hi);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10);
+}
+.side-relic-toggle:hover,
+.side-relic-toggle:focus-visible {
+  background: var(--brass-gold);
+  border-color: var(--brass-gold-hi);
+  color: #121008;
+  box-shadow: none;
+}
+.side-relic-toggle:active {
+  transform: none;
+  filter: brightness(.94);
+  box-shadow: none;
+}
+.sub-formula {
+  color: #b4cbe3;
+}
+#side-relic-body::-webkit-scrollbar { width: 6px; }
+#side-relic-body::-webkit-scrollbar-track { background: var(--brass-bg-deep); }
+#side-relic-body::-webkit-scrollbar-thumb { background: var(--brass-gold); }
+
+#battle-side .damage-panel {
+  background: rgba(11, 23, 44, .95);
+  border: 3px solid var(--brass-gold);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .08),
+    0 4px 0 rgba(0, 0, 0, .55);
+}
+.dmg-label,
+.dmg-note {
+  color: var(--brass-ink-dim);
+}
+.dmg-value {
+  color: var(--brass-gold-hi);
+  text-shadow: 3px 3px 0 #071225;
+}
+
+/* 7. 右下雙主鍵：次要鋼藍＋唯一高彩度英雄紅 */
+#lift-btn {
+  background: #15345c;
+  border: 3px solid #6098cf;
+  color: var(--brass-ink);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .16),
+    inset 0 -2px 0 rgba(0, 0, 0, .35),
+    0 4px 0 rgba(0, 0, 0, .52);
+}
+#lift-btn:hover {
+  background: #1e467a;
+  border-color: #93c5fd;
+  color: #ffffff;
+}
+.play-side #confirm-btn {
+  background: #d6253d;
+  border: 3px solid var(--brass-gold-hi);
+  color: #ffffff;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .24),
+    inset 0 -2px 0 rgba(0, 0, 0, .35),
+    0 4px 0 rgba(0, 0, 0, .56);
+}
+.play-side #confirm-btn:hover {
+  background: #e63950;
+  filter: brightness(1.06);
+}
+
+/* ============================================================
+ * 三、地圖 UI：巨塔電梯井道藍圖視窗 ＋ 樓層刻度尺 ＋ 4 態節點
+ * ============================================================ */
+
+/* 1. 半透明井道藍圖視窗（左右對稱留白 66px，確保節點幾何置中、濾掉背景橘粉雜訊） */
+#map {
+  width: 580px;
+  padding: 14px 66px;
+  background: rgba(7, 16, 34, .78);
+  border: 3px solid var(--brass-gold);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, .05),
+    0 8px 0 rgba(0, 0, 0, .58);
+}
+
+/* 補償 #map 3px 外框，讓動態 SVG 連線座標與 getBoundingClientRect() 逐像素對齊 */
+#map .map-wires {
+  left: -3px;
+  top: -3px;
+  right: auto;
+  bottom: auto;
+  width: calc(100% + 6px);
+  height: calc(100% + 6px);
+}
+
+/* 左側垂直虛線導軌（電梯樓層刻度分隔線） */
+#map::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 58px;
+  border-right: 2px dashed rgba(245, 185, 66, .34);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 每層左側樓層刻度（純 CSS 讀取既有 data-layer / .is-boss-row / .is-next-floor） */
+.map-floor-row::before {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: -60px;
+  width: 48px;
+  text-align: right;
+  font-size: 11px;
+  letter-spacing: .5px;
+  color: #7f9bb8;
+  pointer-events: none;
+}
+.map-floor-row[data-layer="0"]::before { content: "1F"; }
+.map-floor-row[data-layer="1"]::before { content: "2F"; }
+.map-floor-row[data-layer="2"]::before { content: "3F"; }
+.map-floor-row[data-layer="3"]::before { content: "4F"; }
+.map-floor-row[data-layer="4"]::before { content: "5F"; }
+.map-floor-row[data-layer="5"]::before { content: "6F"; }
+.map-floor-row[data-layer="6"]::before { content: "7F"; }
+.map-floor-row.is-current-floor::before {
+  color: #a9c6e2;
+  font-weight: bold;
+}
+.map-floor-row.is-next-floor::before {
+  color: var(--brass-gold-hi);
+  font-weight: bold;
+}
+.map-floor-row.is-boss-row::before {
+  content: "BOSS";
+  color: #ff6b81;
+  font-weight: bold;
+}
+
+/* 每層淡色水平標線，強化電梯樓層空間感 */
+.map-floor-row::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1px dashed rgba(148, 197, 255, .12);
+  pointer-events: none;
+  z-index: 0;
+}
+.map-floor-row.is-next-floor::after {
+  border-top-color: rgba(245, 185, 66, .26);
+}
+.map-floor-nodes {
+  position: relative;
+  z-index: 2;
+}
+
+/* 2. 連線層級：未走退後、可走金色流動 */
+.wire-path {
+  stroke: rgba(148, 180, 214, .28);
+  stroke-width: 2.5;
+  opacity: .92;
+}
+.wire-path.passed,
+.wire-path-visited {
+  stroke: rgba(245, 185, 66, .68);
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+.wire-path.active.flow {
+  stroke: #f5b942;
+  stroke-width: 3.5;
+  stroke-dasharray: 7 5;
+  opacity: 1;
+  animation: brassWireMarch 1.1s linear infinite;
+}
+@keyframes brassWireMarch {
+  to { stroke-dashoffset: -24; }
+}
+
+/* 3. 4 態節點對比拉開（未解鎖節點用不透明暗底，避免背後連線穿透圖示） */
+.node {
+  background: #0e1c34;
+  border: 2px solid #2b4466;
+  box-shadow: none;
+}
+.node:not(.reachable):not(.done):not(.current):not(.is-boss):not(.preview-reach) {
+  opacity: 1;
+  filter: none;
+}
+.node:not(.reachable):not(.done):not(.current):not(.is-boss):not(.preview-reach) .px-icon {
+  opacity: .46;
+  filter: saturate(.45);
+}
+.node:not(.reachable):not(.done):not(.current):not(.is-boss):not(.preview-reach) .nlabel {
+  color: #6b84a3;
+}
+.node.done {
+  background: #1c283d;
+  border: 2px solid #8c7036;
+  opacity: .92;
+  filter: none;
+  box-shadow: inset 0 0 0 1px rgba(245, 185, 66, .24);
+}
+.node.done .nlabel {
+  color: #d4b672;
+}
+.node.done::after {
+  background: #f5b942;
+  color: #121008;
+  border: 2px solid #071225;
+}
+.node.current {
+  background: #2c2414;
+  border: 3px solid var(--brass-gold-hi);
+  opacity: 1;
+  filter: none;
+  box-shadow: 0 0 0 3px rgba(245, 185, 66, .32);
+}
+.node.current .nlabel {
+  color: #fff6d6;
+}
+.node.reachable {
+  background: #12335e;
+  border: 3px solid #f5b942;
+  opacity: 1;
+  filter: none;
+  box-shadow:
+    0 0 0 2px rgba(245, 185, 66, .28),
+    0 4px 0 rgba(0, 0, 0, .55);
+  transition: transform .12s ease, filter .12s ease;
+}
+.node.reachable:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.12);
+}
+.node.armed {
+  background: #1d4a82;
+  border-color: var(--brass-gold-hi);
+  box-shadow:
+    0 0 0 3px #f5b942,
+    0 5px 0 rgba(0, 0, 0, .60);
+}
+.node.preview-reach {
+  opacity: 1;
+  filter: none;
+  background: rgba(18, 51, 94, .90);
+  border-color: var(--brass-cyan);
+  box-shadow: 0 0 0 2px rgba(92, 230, 216, .45);
+}
+.node.preview-reach .nlabel {
+  color: #e2f2ff;
+}
+.node.is-boss {
+  background: linear-gradient(180deg, #9c1428, #630a18);
+  border: 3px solid #ff8a9b;
+  opacity: .94;
+  filter: none;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, .58);
+}
+.node-back {
+  background: #d6253d;
+  border: 3px solid var(--brass-gold-hi);
+}
+
+/* 4. 底部「燈燈戰術通訊框」RPG 對話欄化（與上方 #map 580px 等寬對齊） */
+.lamp-map-dock {
+  width: min(100%, 580px);
+  min-height: 58px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  background: rgba(9, 20, 40, .94);
+  border: 2px solid var(--brass-gold);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .07),
+    0 4px 0 rgba(0, 0, 0, .52);
+}
+.lamp-sprite-button {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  background: var(--brass-bg-deep);
+  border: 2px solid var(--brass-gold);
+  filter: none;
+}
+.lamp-sprite-button:hover {
+  background: var(--brass-bg-hi);
+  border-color: var(--brass-gold-hi);
+}
+.lamp-speech-bubble {
+  flex: 1 1 auto;
+  max-width: none;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--brass-ink);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+/* ============================================================
+ * 四、通用懸停提示框（#tipbox）同步深海黃銅質感
+ * ============================================================ */
+#tipbox,
+#tipbox.is-grid {
+  background: rgba(9, 20, 40, .96);
+  color: var(--brass-ink);
+  border: 2px solid var(--brass-gold);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, .62);
+}
+#tipbox.is-grid.is-enemy {
+  border-color: #a855f7;
+}
+#tipbox.is-grid.is-lethal {
+  border-color: #ff5b73;
+}
+.tip-q {
+  border-right-color: rgba(58, 96, 138, .55);
+  border-bottom-color: rgba(58, 96, 138, .55);
+}
+#tipbox.is-grid.is-enemy .tip-q {
+  border-color: rgba(168, 85, 247, .45);
+}
+#tipbox.is-grid.is-lethal .tip-q {
+  border-color: rgba(255, 91, 115, .45);
+}
+.tip-k {
+  color: var(--brass-ink-dim);
+}
+.tip-v {
+  color: var(--brass-ink);
+}
+.tip-v.red { color: #ff7a8c; }
+.tip-v.green { color: #7ee38f; }
+.tip-v.gold { color: var(--brass-gold-hi); }
+.tip-v.purple { color: #e0aaff; }
+.tip-q.hl-green { background: rgba(47, 158, 68, .16); }
+.tip-q.hl-gold { background: rgba(245, 185, 66, .16); }
+.tip-q.hl-purple { background: rgba(168, 85, 247, .18); }
+.tip-q.hl-red { background: rgba(214, 37, 61, .20); }
+
+/* 減少動態偏好同步尊重 */
+@media (prefers-reduced-motion: reduce) {
+  .wire-path.active.flow { animation: none; }
+}
+
+/* ============================================================
+ * 五、方案 2：卡牌作用角標極簡 1px 單色幾何線條（去 Pixel 小圖 / 去 Emoji）
+ * ============================================================ */
+svg.vec-glyph,
+.cell.enemy-pawn svg.vec-glyph,
+#battle-view.is-gauntlet .cell.enemy-pawn .ep-fig svg.vec-glyph {
+  width: 8px;
+  height: 8px;
+  min-width: 8px;
+  min-height: 8px;
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+  opacity: 1;
+  shape-rendering: geometricPrecision;
+  image-rendering: auto;
+}
+.ep-status-tag svg.vec-glyph,
+.cell.enemy-pawn .ep-status-tag svg.vec-glyph,
+#battle-view.is-gauntlet .cell.enemy-pawn .ep-fig .ep-status-tag svg.vec-glyph {
+  width: 7px;
+  height: 7px;
+  min-width: 7px;
+  min-height: 7px;
+}
+.tip-v svg.vec-glyph {
+  width: 11px;
+  height: 11px;
+  min-width: 11px;
+  min-height: 11px;
+  margin-right: 4px;
+}
+.tip-v {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+.tip-v > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 機制卡右下角作用徽章（護盾＝冰藍左條、治療＝翠綠左條） */
+.mech-badge.sem-shield {
+  background: #0b3960;
+  color: #d6f1ff;
+  border-color: #7fd4ff;
+  border-left: 3px solid #38bdf8;
+}
+.mech-badge.sem-heal {
+  background: #0f4424;
+  color: #d3f9d8;
+  border-color: #7ee38f;
+  border-left: 3px solid #40c057;
+}
+
+/* 蓄力骰右下進度牌（取代漂浮小像素閃電） */
+.card .charge-tag {
+  right: 1px;
+  bottom: 1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 3px;
+  font-size: 8px;
+  line-height: 1;
+  font-weight: bold;
+  background: #362407;
+  color: #ffe08a;
+  border: 1px solid #f5b942;
+  border-left: 3px solid #f5b942;
+}
+
+/* 過載蓄力標記改移右下角（避開右上 ★星數），紅金角標直接標示 ×3 */
+.card .primed-tag {
+  top: auto;
+  right: 1px;
+  bottom: 1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 3px;
+  font-size: 8px;
+  line-height: 1;
+  font-weight: bold;
+  background: #8f1428;
+  color: #fff6d6;
+  border: 1px solid #ffe08a;
+  border-left: 3px solid #ffe08a;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* 敵方紫色機制卡（冰霜凍結）與左上狀態標籤（去 🔥 / ❄ Emoji） */
+.cell.enemy-pawn .ep-card-mech .ep-mech-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.cell.enemy-pawn .ep-card-mech .ep-mech-badge.ep-vec-frost {
+  background: #143652;
+  color: #c5f6fa;
+  border-color: #66d9e8;
+  border-left: 3px solid #66d9e8;
+}
+.ep-status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(14, 10, 28, .92);
+  color: #f8f0ff;
+  border-color: #6b46a8;
+}
+.ep-status-tag .ep-status-icon {
+  display: inline-flex;
+  align-items: center;
+}
+.ep-status-tag.ep-status-berserk {
+  border-left: 3px solid #ff5b73;
+  color: #ffd0d8;
+}
+.ep-status-tag.ep-status-frost {
+  border-left: 3px solid #66d9e8;
+  color: #c5f6fa;
+}
+

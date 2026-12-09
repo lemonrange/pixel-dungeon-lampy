@@ -50,15 +50,19 @@
   text-shadow: none;
 }
 
-/* 敵方機制卡：圖示＋角標（右上）＋名稱（底部），與玩家機制卡同一組語彙 */
+/* 敵方機制卡：置中圖示＋右下角標，完整名稱留在 tooltip。 */
 .cell.enemy-pawn .ep-card-mech {
   background: #241140;                        /* 機制卡比數字卡再深一階 */
 }
-.cell.enemy-pawn .ep-card-mech .ep-mech-icon { margin-top: -5px; }
+.cell.enemy-pawn .ep-card-mech .ep-mech-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .cell.enemy-pawn .ep-card-mech .ep-mech-icon svg,
 .cell.enemy-pawn .ep-card-mech .ep-mech-icon .px-icon {
-  width: 16px;
-  height: 16px;
+  width: 32px;
+  height: 32px;
   image-rendering: pixelated;
   opacity: 1;                                 /* 蓋掉 style.css 對敵格 svg 的 .9 淡化 */
 }
@@ -75,20 +79,81 @@
   white-space: nowrap;
 }
 .cell.enemy-pawn .ep-card-mech .ep-mech-name {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 12px;
-  font-size: clamp(7px, calc(8px * var(--font-scale, 1)), 9px);
-  letter-spacing: .3px;
-  text-align: center;
-  color: #e9d5ff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: none;
 }
 
 /* ---------- 二、雙態：拿起＝卡面，放下＝立繪 ---------- */
+.ep-status-stack {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  display: grid;
+  gap: 1px;
+  z-index: 2;
+  max-width: calc(100% - 4px);
+}
+.ep-status-tag {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  padding: 1px 2px;
+  border: 1px solid #241140;
+  border-radius: 0;
+  background: #d8b4fe;
+  color: #241140;
+  font: bold 7px/1.1 system-ui, sans-serif;
+  white-space: nowrap;
+}
+.ep-status-berserk { background: #ff8068; color: #31120f; }
+.ep-status-frost { background: #73d4ff; color: #102534; }
+.ep-status-more {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  padding: 1px 2px;
+  background: #d8b4fe;
+  color: #241140;
+  font: bold 7px/1.1 system-ui, sans-serif;
+}
+.cell.enemy-pawn .ep-card-num .ep-status-stack {
+  display: flex;
+  gap: 1px;
+}
+.cell.enemy-pawn .ep-card-num .ep-status-tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  font-size: 9px;
+}
+.cell.enemy-pawn .ep-card-num .ep-status-text { display: none; }
+.cell.enemy-pawn .ep-card-num .ep-num-value {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.cell.enemy-pawn .ep-card-num .ep-atk-base {
+  position: absolute;
+  top: calc(50% + 12px);
+}
+#battle-view.is-gauntlet .ep-status {
+  display: grid;
+  gap: 2px;
+  top: -68px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+#battle-view.is-gauntlet .ep-status-tag { font-size: 9px; }
+#battle-view.is-gauntlet .ep-status-more { position: static; }
+
 /* 拿起（預設）：立繪收起來，只在格子裡顯示紫色卡面 */
 .cell.enemy-pawn .ep-fig { display: none; }
 

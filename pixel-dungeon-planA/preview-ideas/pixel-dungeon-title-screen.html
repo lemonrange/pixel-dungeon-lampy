@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PIXEL DUNGEON — 遊戲主畫面與開始動畫原型</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       PIXEL DUNGEON 核心視覺規範（零圓角、硬邊陰影、#0b4375 / #d6253d）
+       ========================================================================== */
+    :root {
+      --navy: #0b4375;
+      --navy-dark: #072948;
+      --navy-deep: #0b192c;
+      --crimson: #d6253d;
+      --crimson-dark: #8f1425;
+      --gold: #f5b942;
+      --cyan: #38bdf8;
+      --paper: #f7f9fc;
+      --ink: #0a192f;
+      --shadow-hard: 4px 4px 0px #072948;
+      --shadow-lg: 6px 6px 0px #072948;
+      --shadow-sm: 2px 2px 0px #072948;
+    }
+
+    * {
+      box-sizing: border-box;
+      border-radius: 0 !important;
+      font-family: 'DotGothic16', monospace;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: #091320;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+
+    /* ==========================================================================
+       主遊戲視窗容器（16:10 比例，自適應手機與桌面）
+       ========================================================================== */
+    .game-viewport {
+      position: relative;
+      width: 100%;
+      max-width: 980px;
+      min-height: 600px;
+      background: linear-gradient(180deg, #102036 0%, #1b314b 55%, #2b2638 82%, #4a2c33 100%);
+      border: 4px solid var(--navy);
+      box-shadow: 0 0 0 3px var(--navy-dark), 10px 10px 0 rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* 背景像素網格與視差齒輪層（純 GPU transform 動畫） */
+    .bg-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+      background-size: 24px 24px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .bg-gear {
+      position: absolute;
+      opacity: 0.14;
+      pointer-events: none;
+      z-index: 1;
+      animation: gearSpin 36s linear infinite;
+      will-change: transform;
+    }
+
+    .bg-gear.gear-left {
+      top: 48px;
+      left: -40px;
+      width: 220px;
+      height: 220px;
+    }
+
+    .bg-gear.gear-right {
+      bottom: 60px;
+      right: -30px;
+      width: 180px;
+      height: 180px;
+      animation-direction: reverse;
+      animation-duration: 28s;
+    }
+
+    @keyframes gearSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* 飄浮靈火粒子 */
+    .embers-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      overflow: hidden;
+    }
+
+    .ember-dot {
+      position: absolute;
+      bottom: -10px;
+      width: 4px;
+      height: 4px;
+      background: var(--gold);
+      box-shadow: 0 0 6px var(--gold);
+      animation: emberRise linear infinite;
+      will-change: transform, opacity;
+    }
+
+    .ember-dot.cyan {
+      background: var(--cyan);
+      box-shadow: 0 0 6px var(--cyan);
+    }
+
+    @keyframes emberRise {
+      0% { transform: translateY(0) scale(1); opacity: 0; }
+      20% { opacity: 0.9; }
+      80% { opacity: 0.7; }
+      100% { transform: translateY(-620px) scale(0.5); opacity: 0; }
+    }
+
+    /* ==========================================================================
+       頂部常駐資訊列（餘燼碎晶 + 最高深淵紀錄 + 音效開關）
+       ========================================================================== */
+    .top-hud {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 18px;
+      background: rgba(11, 25, 44, 0.85);
+      border-bottom: 3px solid var(--navy);
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-chip {
+      background: var(--paper);
+      color: var(--ink);
+      border: 2px solid var(--navy);
+      box-shadow: var(--shadow-sm);
+      padding: 4px 10px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-chip.dark {
+      background: var(--navy-deep);
+      color: #ffffff;
+    }
+
+    .hud-chip strong {
+      color: var(--crimson);
+      font-size: 15px;
+    }
+
+    .hud-chip.dark strong {
+      color: var(--cyan);
+    }
+
+    .sound-btn {
+      cursor: pointer;
+      background: var(--paper);
+      color: var(--navy);
+      border: 2px solid var(--navy);
+      box-shadow: var(--shadow-sm);
+      padding: 4px 10px;
+      font-size: 13px;
+    }
+
+    .sound-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: none;
+    }
+
+    /* ==========================================================================
+       主畫面中央舞台（標題招牌 + 角色與燈燈 + 互動選單）
+       ========================================================================== */
+    .title-stage {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 20px 26px;
+      gap: 18px;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s;
+    }
+
+    /* 遊戲標題招牌 */
+    .logo-banner {
+      position: relative;
+      background: var(--paper);
+      color: var(--ink);
+      border: 4px solid var(--navy);
+      box-shadow: var(--shadow-lg);
+      padding: 14px 32px 16px;
+      text-align: center;
+      animation: logoFloat 3.2s ease-in-out infinite;
+    }
+
+    @keyframes logoFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .logo-sub-top {
+      display: inline-block;
+      background: var(--navy);
+      color: var(--gold);
+      font-size: 12px;
+      padding: 2px 10px;
+      margin-bottom: 6px;
+      letter-spacing: 2px;
+    }
+
+    .logo-main {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 46px);
+      line-height: 1.05;
+      color: var(--crimson);
+      text-shadow: 3px 3px 0px var(--navy-dark);
+      letter-spacing: 3px;
+    }
+
+    .logo-main span {
+      color: var(--navy);
+      text-shadow: 3px 3px 0px #cbd5e1;
+    }
+
+    .logo-tagline {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: #334155;
+      letter-spacing: 1px;
+    }
+
+    /* 角色與燈燈展示區（去背投影風格） */
+    .heroes-showcase {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 28px;
+      margin: 4px 0;
+      min-height: 112px;
+    }
+
+    .hero-actor {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .mage-sprite {
+      animation: idleBob 1.6s steps(2) infinite;
+      filter: drop-shadow(0 6px 0 rgba(7, 24, 42, 0.75));
+      transition: transform 0.15s steps(2);
+    }
+
+    .lamp-sprite {
+      animation: lampHover 1.4s ease-in-out infinite;
+      filter: drop-shadow(0 6px 0 rgba(7, 24, 42, 0.75));
+      transition: transform 0.15s steps(2);
+    }
+
+    @keyframes idleBob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+
+    @keyframes lampHover {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-7px) rotate(2deg); }
+    }
+
+    /* 啟動開始遊戲時的蓄力特效 */
+    .is-launching .mage-sprite {
+      transform: translateY(-8px) scale(1.08);
+    }
+    .is-launching .lamp-sprite {
+      transform: translateY(-14px) scale(1.18);
+    }
+
+    /* 燈燈對話氣泡 */
+    .lamp-bubble {
+      position: relative;
+      background: #ffffff;
+      color: var(--ink);
+      border: 2px solid var(--navy);
+      box-shadow: var(--shadow-hard);
+      padding: 8px 14px;
+      font-size: 13px;
+      max-width: 320px;
+      line-height: 1.45;
+      margin-bottom: 10px;
+    }
+
+    .lamp-bubble::after {
+      content: "";
+      position: absolute;
+      left: -8px;
+      bottom: 12px;
+      width: 0;
+      height: 0;
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+      border-right: 8px solid var(--navy);
+    }
+
+    .lamp-name {
+      color: var(--crimson);
+      font-weight: bold;
+      margin-right: 4px;
+    }
+
+    /* ==========================================================================
+       主選單按鈕群（開始冒險 + 深淵戒律 + 餘燼工坊 + 圖鑑）
+       ========================================================================== */
+    .menu-stack {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 核心大按鈕：開始冒險 */
+    .btn-start-game {
+      position: relative;
+      cursor: pointer;
+      width: 100%;
+      background: var(--crimson);
+      color: #ffffff;
+      border: 3px solid var(--navy-dark);
+      box-shadow: 0 0 0 2px #ffffff, 6px 6px 0 var(--navy-dark);
+      padding: 15px 20px;
+      font-size: 22px;
+      font-weight: bold;
+      letter-spacing: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      transition: transform 0.08s steps(2), background-color 0.12s, box-shadow 0.08s;
+      overflow: hidden;
+    }
+
+    .btn-start-game:hover {
+      background: #e11d48;
+      transform: translate(-2px, -2px);
+      box-shadow: 0 0 0 2px var(--gold), 8px 8px 0 var(--navy-dark);
+    }
+
+    .btn-start-game:active {
+      transform: translate(4px, 4px);
+      box-shadow: 0 0 0 2px var(--gold), 1px 1px 0 var(--navy-dark);
+    }
+
+    .btn-start-sub {
+      font-size: 12px;
+      background: var(--navy-dark);
+      color: var(--gold);
+      padding: 2px 8px;
+      letter-spacing: 1px;
+      border: 1px solid var(--gold);
+    }
+
+    /* 掃光動畫條 */
+    .btn-start-game::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+      transform: skewX(-20deg);
+      animation: shineSweep 3.4s infinite;
+    }
+
+    @keyframes shineSweep {
+      0%, 65% { left: -120%; }
+      100% { left: 160%; }
+    }
+
+    /* 次要功能雙按鈕並排（主畫面更純粹，難度移至點擊開始冒險後） */
+    .sub-menu-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 520px) {
+      .sub-menu-row { grid-template-columns: 1fr; }
+    }
+
+    .btn-secondary {
+      cursor: pointer;
+      background: var(--paper);
+      color: var(--navy);
+      border: 3px solid var(--navy);
+      box-shadow: var(--shadow-hard);
+      padding: 10px 8px;
+      font-size: 14px;
+      font-weight: bold;
+      text-align: center;
+      transition: transform 0.08s steps(2), background-color 0.12s;
+    }
+
+    .btn-secondary:hover {
+      background: #e0f2fe;
+      transform: translate(-1px, -1px);
+    }
+
+    .btn-secondary:active {
+      transform: translate(3px, 3px);
+      box-shadow: 1px 1px 0 var(--navy-dark);
+    }
+
+    .btn-secondary.edict-active {
+      background: #fff1f2;
+      border-color: var(--crimson);
+      color: var(--crimson-dark);
+    }
+
+    /* ==========================================================================
+       點擊「開始遊戲」後的視覺反饋層（閃光 + 飛牌陣列 + 雙扇像素鐵門轉場）
+       ========================================================================== */
+    .flash-overlay {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    .flash-overlay.trigger {
+      animation: screenFlash 0.42s ease-out forwards;
+    }
+
+    @keyframes screenFlash {
+      0% { opacity: 0.85; }
+      100% { opacity: 0; }
+    }
+
+    /* 飛舞的開局牌組特效 */
+    .flying-cards-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 35;
+    }
+
+    .fly-card {
+      position: absolute;
+      width: 54px;
+      height: 74px;
+      background: var(--paper);
+      border: 3px solid var(--navy);
+      box-shadow: 4px 4px 0 var(--navy-dark);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--navy);
+      font-weight: bold;
+      font-size: 20px;
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+
+    .fly-card span {
+      font-size: 10px;
+      color: var(--crimson);
+    }
+
+    .fly-card.anim-c1 {
+      left: 15%;
+      bottom: 10%;
+      animation: cardConverge1 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .fly-card.anim-c2 {
+      left: 47%;
+      bottom: 5%;
+      animation: cardConverge2 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.06s forwards;
+    }
+
+    .fly-card.anim-c3 {
+      right: 15%;
+      bottom: 10%;
+      animation: cardConverge3 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+    }
+
+    @keyframes cardConverge1 {
+      0% { opacity: 1; transform: translate(0, 0) rotate(-18deg) scale(0.8); }
+      70% { opacity: 1; transform: translate(220px, -210px) rotate(8deg) scale(1.1); }
+      100% { opacity: 0; transform: translate(260px, -230px) rotate(0deg) scale(0.3); }
+    }
+
+    @keyframes cardConverge2 {
+      0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(0.8); }
+      70% { opacity: 1; transform: translate(0, -230px) rotate(-4deg) scale(1.15); }
+      100% { opacity: 0; transform: translate(0, -250px) rotate(0deg) scale(0.3); }
+    }
+
+    @keyframes cardConverge3 {
+      0% { opacity: 1; transform: translate(0, 0) rotate(18deg) scale(0.8); }
+      70% { opacity: 1; transform: translate(-220px, -210px) rotate(-8deg) scale(1.1); }
+      100% { opacity: 0; transform: translate(-260px, -230px) rotate(0deg) scale(0.3); }
+    }
+
+    /* 雙扇地城鐵門轉場 */
+    .gate-left, .gate-right {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 50%;
+      background: var(--navy-deep);
+      border-top: 4px solid var(--navy);
+      border-bottom: 4px solid var(--navy);
+      z-index: 30;
+      transition: transform 0.38s cubic-bezier(0.7, 0, 0.3, 1);
+      will-change: transform;
+      display: flex;
+      align-items: center;
+    }
+
+    .gate-left {
+      left: 0;
+      border-right: 4px solid var(--gold);
+      transform: translateX(-102%);
+      justify-content: flex-end;
+      padding-right: 16px;
+    }
+
+    .gate-right {
+      right: 0;
+      border-left: 4px solid var(--gold);
+      transform: translateX(102%);
+      justify-content: flex-start;
+      padding-left: 16px;
+    }
+
+    .gate-left.closed, .gate-right.closed {
+      transform: translateX(0%);
+    }
+
+    .gate-emblem {
+      background: var(--crimson);
+      color: #ffffff;
+      border: 3px solid var(--gold);
+      padding: 10px 14px;
+      font-size: 16px;
+      font-weight: bold;
+      box-shadow: 4px 4px 0 #000000;
+    }
+
+    /* ==========================================================================
+       次級彈窗（深淵戒律快速調整 / 餘燼工坊 / 圖鑑）— 底抽式滑升動畫
+       ========================================================================== */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 19, 34, 0.82);
+      z-index: 25;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 560px;
+      background: var(--paper);
+      color: var(--ink);
+      border: 4px solid var(--navy);
+      box-shadow: 8px 8px 0 var(--navy-dark);
+      padding: 18px;
+      animation: deckDrawerRiseIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes deckDrawerRiseIn {
+      from { opacity: 0; transform: translateY(28px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid var(--navy);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 18px;
+      color: var(--navy);
+    }
+
+    .close-btn {
+      cursor: pointer;
+      background: var(--crimson);
+      color: #ffffff;
+      border: 2px solid var(--navy-dark);
+      padding: 4px 10px;
+      font-size: 13px;
+    }
+
+    .edict-quick-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      max-height: 330px;
+      overflow-y: auto;
+      padding-right: 4px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .edict-quick-list { grid-template-columns: 1fr; }
+    }
+
+    .edict-group-card {
+      background: #0d1c2e;
+      border: 2px solid var(--navy);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .edict-group-head {
+      background: var(--navy);
+      color: #ffffff;
+      font-size: 12px;
+      padding: 5px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--navy-dark);
+    }
+
+    .edict-group-tags {
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .edict-row {
+      cursor: pointer;
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      padding: 5px 7px;
+      background: #ffffff;
+      color: var(--ink);
+      border: 2px solid var(--navy);
+      box-shadow: 2px 2px 0 var(--navy-dark);
+      transition: transform 0.06s steps(2), background-color 0.1s;
+    }
+
+    .edict-row:hover {
+      background: #eef4fb;
+    }
+
+    .edict-row.selected {
+      background: #fff1f2;
+      border-color: var(--crimson);
+      box-shadow: 2px 2px 0 var(--crimson-dark);
+      transform: translate(-1px, -1px);
+    }
+
+    .edict-row.locked {
+      opacity: 0.58;
+      cursor: not-allowed;
+      background: #cbd5e1;
+    }
+
+    .edict-lv-box {
+      min-width: 34px;
+      background: var(--navy);
+      color: #ffffff;
+      border: 1px solid var(--navy-dark);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 13px;
+      line-height: 1.05;
+      padding: 2px;
+    }
+
+    .edict-row.selected .edict-lv-box {
+      background: var(--crimson);
+    }
+
+    .edict-lv-box small {
+      font-size: 9px;
+      font-weight: normal;
+    }
+
+    .edict-row-info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .edict-row-title {
+      font-size: 12px;
+      font-weight: bold;
+      color: var(--navy);
+    }
+
+    .edict-row.selected .edict-row-title {
+      color: var(--crimson-dark);
+    }
+
+    .edict-row-desc {
+      font-size: 11px;
+      color: #334155;
+      line-height: 1.3;
+    }
+
+    .edict-row {
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: #ffffff;
+      border: 2px solid var(--navy);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .edict-row.selected {
+      background: #fff1f2;
+      border-color: var(--crimson);
+    }
+
+    /* ==========================================================================
+       轉場完成後的「地城第 1 層開局畫面」（驗證反饋用）
+       ========================================================================== */
+    .dungeon-scene {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: linear-gradient(180deg, #16283d 0%, #243b55 65%, #3f2e3e 100%);
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px;
+    }
+
+    .dungeon-scene.active {
+      display: flex;
+    }
+
+    .floor-banner {
+      background: var(--paper);
+      color: var(--ink);
+      border: 3px solid var(--navy);
+      box-shadow: var(--shadow-hard);
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .battle-preview-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      text-align: center;
+    }
+
+    .relic-choice-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      width: 100%;
+      max-width: 680px;
+    }
+
+    @media (max-width: 640px) {
+      .relic-choice-grid { grid-template-columns: 1fr; }
+    }
+
+    .relic-card {
+      background: var(--paper);
+      color: var(--ink);
+      border: 3px solid var(--navy);
+      box-shadow: var(--shadow-hard);
+      padding: 14px;
+      animation: deckDrawerRiseIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    .relic-card:nth-child(2) { animation-delay: 0.08s; }
+    .relic-card:nth-child(3) { animation-delay: 0.16s; }
+
+    .footer-note {
+      position: relative;
+      z-index: 10;
+      text-align: center;
+      font-size: 12px;
+      color: #94a3b8;
+      padding: 8px 12px;
+      background: rgba(7, 19, 34, 0.75);
+      border-top: 2px solid var(--navy-dark);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="game-viewport" id="gameViewport">
+    <!-- 背景網格與齒輪 -->
+    <div class="bg-grid"></div>
+    <svg class="bg-gear gear-left" viewBox="0 0 24 24" fill="#38bdf8" shape-rendering="crispEdges">
+      <path d="M10 2h4v3h2l2-2 3 3-2 2v2h3v4h-3v2l2 2-3 3-2-2h-2v3h-4v-3H8l-2 2-3-3 2-2v-2H2v-4h3V8L3 6l3-3 2 2h2V2zm2 7a3 3 0 100 6 3 3 0 000-6z"/>
+    </svg>
+    <svg class="bg-gear gear-right" viewBox="0 0 24 24" fill="#f5b942" shape-rendering="crispEdges">
+      <path d="M10 2h4v3h2l2-2 3 3-2 2v2h3v4h-3v2l2 2-3 3-2-2h-2v3h-4v-3H8l-2 2-3-3 2-2v-2H2v-4h3V8L3 6l3-3 2 2h2V2zm2 7a3 3 0 100 6 3 3 0 000-6z"/>
+    </svg>
+
+    <!-- 飄浮靈火粒子容器 -->
+    <div class="embers-layer" id="embersLayer"></div>
+
+    <!-- 頂部 HUD -->
+    <header class="top-hud">
+      <div class="hud-group">
+        <div class="hud-chip dark">
+          <span>💠 餘燼碎晶</span>
+          <strong id="hudShards">260</strong>
+        </div>
+        <div class="hud-chip">
+          <span>🏆 最高深淵紀錄</span>
+          <strong>深度 6 / 33</strong>
+        </div>
+      </div>
+      <div class="hud-group">
+        <div class="hud-chip dark">
+          <span>🔥 本局試煉深度</span>
+          <strong id="hudDepth">0 階 (1.00x)</strong>
+        </div>
+        <button class="sound-btn" id="soundToggle" onclick="toggleAudio()">🔊 像素音效：開</button>
+      </div>
+    </header>
+
+    <!-- 主畫面核心舞台 -->
+    <main class="title-stage" id="titleStage">
+      <!-- 遊戲標題招牌 -->
+      <div class="logo-banner">
+        <div class="logo-sub-top">ROGUELIKE TACTICAL DECKBUILDER</div>
+        <h1 class="logo-main">PIXEL <span>DUNGEON</span></h1>
+        <p class="logo-tagline">戰地熔合 × 棋盤陣列 × 深淵戒律試煉</p>
+      </div>
+
+      <!-- 法師與燈燈去背角色互動區 -->
+      <div class="heroes-showcase">
+        <!-- 法師像素角色 -->
+        <div class="hero-actor" onclick="pokeHero('mage')" title="點擊法師">
+          <svg class="mage-sprite" width="68" height="68" viewBox="0 0 16 16" shape-rendering="crispEdges">
+            <rect x="6" y="1" width="4" height="2" fill="#1d4ed8"/>
+            <rect x="4" y="3" width="8" height="2" fill="#2563eb"/>
+            <rect x="2" y="5" width="12" height="2" fill="#1e40af"/>
+            <rect x="5" y="7" width="6" height="4" fill="#fed7aa"/>
+            <rect x="6" y="8" width="1" height="1" fill="#0f172a"/>
+            <rect x="9" y="8" width="1" height="1" fill="#0f172a"/>
+            <rect x="4" y="11" width="8" height="4" fill="#2563eb"/>
+            <rect x="6" y="11" width="4" height="4" fill="#38bdf8"/>
+            <rect x="13" y="3" width="1" height="12" fill="#b45309"/>
+            <rect x="12" y="2" width="3" height="2" fill="#facc15"/>
+          </svg>
+        </div>
+
+        <!-- 小夥伴燈燈 -->
+        <div class="hero-actor" onclick="pokeHero('lamp')" title="點擊燈燈聊天">
+          <svg class="lamp-sprite" width="52" height="52" viewBox="0 0 16 16" shape-rendering="crispEdges">
+            <rect x="6" y="1" width="4" height="2" fill="#f59e0b"/>
+            <rect x="5" y="3" width="6" height="2" fill="#38bdf8"/>
+            <rect x="4" y="5" width="8" height="7" fill="#ffffff"/>
+            <rect x="3" y="6" width="10" height="5" fill="#e0f2fe"/>
+            <rect x="5" y="7" width="2" height="2" fill="#0b192c"/>
+            <rect x="9" y="7" width="2" height="2" fill="#0b192c"/>
+            <rect x="7" y="9" width="2" height="1" fill="#d6253d"/>
+            <rect x="5" y="12" width="6" height="2" fill="#94a3b8"/>
+          </svg>
+        </div>
+
+        <!-- 燈燈對話氣泡 -->
+        <div class="lamp-bubble" id="lampBubble">
+          <span class="lamp-name">👻 燈燈：</span>
+          <span id="lampLine">「法杖擦亮、卡組洗好了嗎？點擊『開始冒險』隨時出發！」</span>
+        </div>
+      </div>
+
+      <!-- 選單按鈕群 -->
+      <div class="menu-stack">
+        <button class="btn-start-game" id="btnStart" onclick="openPrepModal()">
+          <span>⚔️ 開始冒險</span>
+          <span class="btn-start-sub" id="startSubBadge">選擇難度出發</span>
+        </button>
+
+        <div class="sub-menu-row">
+          <button class="btn-secondary" onclick="openModal('shopModal')">
+            💠 餘燼工坊
+          </button>
+          <button class="btn-secondary" onclick="pokeHero('compendium')">
+            📖 地城圖鑑
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 底部提示 -->
+    <footer class="footer-note">
+      提示：點擊「⚔️ 開始冒險」開啟出征難度整備面板（標準模式 / 深淵戒律最高 33 階），確認後觸發進場動畫！
+    </footer>
+
+    <!-- ========================================================================
+         視覺反饋層 1：全畫面受擊/啟動閃白
+         ======================================================================== -->
+    <div class="flash-overlay" id="flashOverlay"></div>
+
+    <!-- ========================================================================
+         視覺反饋層 2：飛舞的開局牌組特效
+         ======================================================================== -->
+    <div class="flying-cards-layer" id="flyingCardsLayer"></div>
+
+    <!-- ========================================================================
+         視覺反饋層 3：雙扇地城鐵門轉場
+         ======================================================================== -->
+    <div class="gate-left" id="gateLeft">
+      <div class="gate-emblem">PIXEL</div>
+    </div>
+    <div class="gate-right" id="gateRight">
+      <div class="gate-emblem" id="gateDepthLabel">FLOOR 1</div>
+    </div>
+
+    <!-- ========================================================================
+         轉場完成後的「地城第 1 層開局畫面」（驗證反饋用）
+         ======================================================================== -->
+    <section class="dungeon-scene" id="dungeonScene">
+      <div class="floor-banner">
+        <div>
+          <strong style="font-size:18px;color:var(--navy);">🏰 地城第 1 層 · 開局起始祝福</strong>
+          <div style="font-size:12px;color:#475569;" id="runSummaryText">試煉深度：0 階（碎晶 1.00x） · 初始 HP 55</div>
+        </div>
+        <button class="px-btn" style="cursor:pointer;background:var(--navy);color:#fff;border:2px solid var(--navy-dark);padding:6px 12px;" onclick="returnToTitle()">↩ 返回主畫面重播動畫</button>
+      </div>
+
+      <div class="battle-preview-center">
+        <div class="lamp-bubble" style="margin:0;">
+          <span class="lamp-name">👻 燈燈：</span>
+          <span id="floor1LampText">「我們進來啦！開局先從這三件初始祝福裡挑一件吧！」</span>
+        </div>
+
+        <div class="relic-choice-grid">
+          <div class="relic-card">
+            <div style="color:var(--crimson);font-weight:bold;margin-bottom:6px;">🩸 碎裂戰徽</div>
+            <div style="font-size:12px;color:#334155;">行動值 ≤ 50% 時，所有攻擊傷害 ×1.5 倍。</div>
+          </div>
+          <div class="relic-card">
+            <div style="color:var(--navy);font-weight:bold;margin-bottom:6px;">⌚ 吸血鬼懷錶</div>
+            <div style="font-size:12px;color:#334155;">每次造成傷害後，回復總傷害 10% 的生命值。</div>
+          </div>
+          <div class="relic-card">
+            <div style="color:#b45309;font-weight:bold;margin-bottom:6px;">⚡ 過載核心</div>
+            <div style="font-size:12px;color:#334155;">戰地熔合成功時，額外對隨機敵人造成 4 點傷害。</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align:center;font-size:12px;color:#cbd5e1;">
+        （此畫面用於驗證「開始冒險 → 難度整備 → 確認出征」的多段式轉場銜接效果）
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         彈窗 1：點擊「開始冒險」後的出征難度整備面板（標準模式 vs 33 深度深淵戒律）
+         ======================================================================== -->
+    <div class="modal-backdrop" id="edictModal" onclick="closeModalOnBg(event, 'edictModal')">
+      <div class="modal-box" style="max-width:780px;padding:14px 16px;">
+        <div class="modal-head" style="margin-bottom:10px;padding-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h3>⚔️ 出征整備：深淵戒律（上限 33 深度）</h3>
+            <span style="background:var(--navy);color:var(--gold);font-size:11px;padding:2px 7px;border:1px solid var(--navy-dark);">同組互斥 · 跨組疊加</span>
+          </div>
+          <button class="close-btn" onclick="closeModal('edictModal')">✕ 返回主畫面</button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--navy-deep);color:#ffffff;border:2px solid var(--navy);padding:7px 10px;margin-bottom:10px;font-size:12px;">
+          <span>👻 <strong style="color:var(--gold);">燈燈：</strong><span id="prepLampHint">不勾選即為「標準模式 (1.00x)」，勾選戒律可拉高餘燼碎晶倍率！</span></span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="sound-btn" style="font-size:11px;padding:3px 7px;" onclick="clearQuickEdicts()">🧹 標準 (0階)</button>
+            <button class="sound-btn" style="font-size:11px;padding:3px 7px;background:#fef3c7;" onclick="presetPrep18()">🔥 試配 18 階</button>
+            <button class="sound-btn" style="font-size:11px;padding:3px 7px;background:#ffe4e6;color:var(--crimson-dark);" onclick="presetPrep33()">💀 極限 33 階</button>
+          </div>
+        </div>
+
+        <div class="edict-quick-list" id="edictQuickList"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:10px;border-top:2px dashed #cbd5e1;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div style="background:var(--crimson);color:#ffffff;border:2px solid var(--navy-dark);box-shadow:2px 2px 0 var(--navy-dark);padding:4px 12px;text-align:center;">
+              <div style="font-size:10px;">試煉深度</div>
+              <div style="font-size:20px;font-weight:bold;line-height:1.1;" id="prepDepthBadge">0 / 33</div>
+            </div>
+            <div>
+              <div style="font-size:14px;color:var(--navy);font-weight:bold;" id="modalDepthInfo">當前難度：標準模式 (0 階)</div>
+              <div style="font-size:12px;color:#475569;" id="modalRewardInfo">通關餘燼碎晶倍率：1.00x（預估 +40 💠）</div>
+            </div>
+          </div>
+          <button class="btn-start-game" style="width:auto;padding:10px 22px;font-size:17px;" onclick="confirmDepart()">
+            <span id="confirmDepartLabel">🔥 確認出征（標準）</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================
+         彈窗 2：餘燼工坊預覽
+         ======================================================================== -->
+    <div class="modal-backdrop" id="shopModal" onclick="closeModalOnBg(event, 'shopModal')">
+      <div class="modal-box">
+        <div class="modal-head">
+          <h3>💠 餘燼碎晶工坊（永久解鎖）</h3>
+          <button class="close-btn" onclick="closeModal('shopModal')">✕ 關閉</button>
+        </div>
+        <p style="font-size:13px;color:#334155;margin-top:0;">
+          通關高階「深淵戒律」可獲得倍率加成的 <strong>餘燼碎晶</strong>，用於永久解鎖擴充卡包與微幅祝福：
+        </p>
+        <div class="edict-quick-list">
+          <div class="edict-row selected">
+            <span>⚡ 過載熔合擴充包（4 張新機制卡）</span>
+            <strong style="color:#15803d;">✔ 已解鎖</strong>
+          </div>
+          <div class="edict-row" onclick="buyQuickItem(150, '🗡️ 玻璃大砲擴充包')">
+            <span>🗡️ 玻璃大砲擴充包（高風險爆發流）</span>
+            <strong style="color:var(--crimson);">💠 150 兌換</strong>
+          </div>
+          <div class="edict-row" onclick="buyQuickItem(80, '💰 旅人錢袋 Lv.2（開局金幣 +20）')">
+            <span>💰 旅人錢袋 Lv.2（開局金幣 +20）</span>
+            <strong style="color:var(--crimson);">💠 80 兌換</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // 狀態資料（完整移植 11 大深淵戒律組 × 最高 33 深度）
+    let shards = 260;
+    let bestDepth = 6;
+    let audioEnabled = true;
+    let isTransitioning = false;
+    let unlockedPermits = [];
+    let selectedByGroup = {
+      g1: null, g2: null, g3: null, g4: null, g5: null, g6: null,
+      g7: null, g8: null, g9: null, g10: null, g11: null
+    };
+
+    const EDICT_GROUPS = [
+      {
+        id: 'g1', title: 'Ⅰ. 敵方生命強化',
+        tags: [
+          { id: 'g1_1', level: 1, name: '魔物：厚甲 I', desc: '怪物初始生命 +20%', reqBest: 0 },
+          { id: 'g1_2', level: 2, name: '魔物：厚甲 II', desc: '生命 +45%，開戰獲 2 護盾', reqBest: 0 },
+          { id: 'g1_3', level: 3, name: '魔物：不朽鋼軀 III', desc: '生命 +80%，開戰獲 4 護盾', reqBest: 8 }
+        ]
+      },
+      {
+        id: 'g2', title: 'Ⅱ. 敵方攻勢強化',
+        tags: [
+          { id: 'g2_1', level: 1, name: '敵襲：利爪 I', desc: '怪物基礎攻擊力 +15%', reqBest: 0 },
+          { id: 'g2_2', level: 2, name: '敵襲：狂暴 II', desc: '攻擊 +30%，首回合發動強攻', reqBest: 0 },
+          { id: 'g2_3', level: 3, name: '敵襲：處決律令 III', desc: '攻擊 +50%，對半血額外 +3 傷', reqBest: 10 }
+        ]
+      },
+      {
+        id: 'g3', title: 'Ⅲ. 首領與菁英異變',
+        tags: [
+          { id: 'g3_1', level: 1, name: '異變：菁英增援 I', desc: '菁英怪出現機率大幅提升', reqBest: 0 },
+          { id: 'g3_2', level: 2, name: '異變：雙重詞綴 II', desc: '菁英與首領額外帶 1 項特性', reqBest: 4 },
+          { id: 'g3_3', level: 3, name: '異變：深淵災厄 III', desc: '首領每 3 回合淨化減益並疊盾', reqBest: 12 }
+        ]
+      },
+      {
+        id: 'g4', title: 'Ⅳ. 棋盤格位封鎖',
+        tags: [
+          { id: 'g4_1', level: 1, name: '陣法：碎石阻斷 I', desc: '每場戰鬥隨機 1 格封印', reqBest: 0 },
+          { id: 'g4_2', level: 2, name: '陣法：四角封鎖 II', desc: '棋盤四個角落格位永久封印', reqBest: 0 },
+          { id: 'g4_3', level: 3, name: '陣法：十字絕域 III', desc: '四角加隨機 2 格（共 6 格）封印', reqBest: 12 }
+        ]
+      },
+      {
+        id: 'g5', title: 'Ⅴ. 戰地熔合法則',
+        tags: [
+          { id: 'g5_1', level: 1, name: '熔合：微幅損耗 I', desc: '戰地熔合後合成卡數值 -1', reqBest: 0 },
+          { id: 'g5_2', level: 2, name: '熔合：過載衰變 II', desc: '熔合數值 -2 且失去連鎖加成', reqBest: 6 },
+          { id: 'g5_3', level: 3, name: '熔合：禁斷煉成 III', desc: '每回合最多僅能觸發 1 次熔合', reqBest: 15 }
+        ]
+      },
+      {
+        id: 'g6', title: 'Ⅵ. 手牌與抽牌干擾',
+        tags: [
+          { id: 'g6_1', level: 1, name: '心智：迷霧干擾 I', desc: '開局向牌庫洗入 1 張「呆滯」廢牌', reqBest: 0 },
+          { id: 'g6_2', level: 2, name: '心智：重壓牌組 II', desc: '每回合抽牌上限 -1（首回合除外）', reqBest: 6 },
+          { id: 'g6_3', level: 3, name: '心智：遺忘詛咒 III', desc: '回合結束未打出牌有 1 張暫時放逐', reqBest: 15 }
+        ]
+      },
+      {
+        id: 'g7', title: 'Ⅶ. 戰利賞金緊縮',
+        tags: [
+          { id: 'g7_1', level: 1, name: '地城：賞金削減 I', desc: '戰鬥勝利獲得的金幣減少 25%', reqBest: 0 },
+          { id: 'g7_2', level: 2, name: '地城：貧瘠荒原 II', desc: '金幣減少 50%，普通戰不掉藥水', reqBest: 0 },
+          { id: 'g7_3', level: 3, name: '地城：無償苦旅 III', desc: '普通戰鬥不再獲得任何金幣', reqBest: 18 }
+        ]
+      },
+      {
+        id: 'g8', title: 'Ⅷ. 黑市商店通膨',
+        tags: [
+          { id: 'g8_1', level: 1, name: '黑市：稅率上調 I', desc: '商店所有卡牌與聖物價格 +25%', reqBest: 0 },
+          { id: 'g8_2', level: 2, name: '黑市：物資短缺 II', desc: '商店價格 +50%，商品欄位 -1 格', reqBest: 0 },
+          { id: 'g8_3', level: 3, name: '黑市：壟斷暴利 III', desc: '商店價格翻倍，且禁止使用刷新', reqBest: 18 }
+        ]
+      },
+      {
+        id: 'g9', title: 'Ⅸ. 生命回復抑制',
+        tags: [
+          { id: 'g9_1', level: 1, name: '代價：傷口難癒 I', desc: '戰後回血與營火休息效果減少 30%', reqBest: 0 },
+          { id: 'g9_2', level: 2, name: '代價：枯竭詛咒 II', desc: '所有治療與吸血效果減半', reqBest: 6 },
+          { id: 'g9_3', level: 3, name: '代價：背水死戰 III', desc: '過層與營火不再回復生命', reqBest: 20 }
+        ]
+      },
+      {
+        id: 'g10', title: 'Ⅹ. 聖物共鳴壓制',
+        tags: [
+          { id: 'g10_1', level: 1, name: '封印：共鳴減弱 I', desc: '聖物觸發的數值加成降低 25%', reqBest: 0 },
+          { id: 'g10_2', level: 2, name: '封印：槽位受限 II', desc: '本局最多僅能生效前 4 件聖物', reqBest: 8 },
+          { id: 'g10_3', level: 3, name: '封印：絕魔領域 III', desc: '開局不再提供三選一初始聖物', reqBest: 22 }
+        ]
+      },
+      {
+        id: 'g11', title: 'Ⅺ. 深淵回合沙漏',
+        tags: [
+          { id: 'g11_1', level: 1, name: '沙漏：緊迫節奏 I', desc: '普通戰超過 6 回合後怪物每回合攻擊 +2', reqBest: 0 },
+          { id: 'g11_2', level: 2, name: '沙漏：深淵侵蝕 II', desc: '超過 5 回合後玩家每回合失去 2 血', reqBest: 10 },
+          { id: 'g11_3', level: 3, name: '沙漏：終焉倒數 III', desc: '超過 4 回合後每回合受 5 點真實傷害', reqBest: 24 }
+        ]
+      }
+    ];
+
+    // 內建 Web Audio API 8-bit 像素音效（無外部檔案依賴）
+    let audioCtx = null;
+    function playTone(freq, duration, type = 'square', delay = 0, vol = 0.08) {
+      if (!audioEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + delay);
+        osc.stop(audioCtx.currentTime + delay + duration);
+      } catch (e) { /* 忽略瀏覽器音訊限制 */ }
+    }
+
+    function playClickSound() {
+      playTone(523.25, 0.07, 'square', 0, 0.06);
+      playTone(659.25, 0.09, 'square', 0.05, 0.06);
+    }
+
+    function playStartFanfare() {
+      // 英雄出發八位元和弦琶音
+      playTone(261.63, 0.12, 'square', 0.00, 0.08);
+      playTone(329.63, 0.12, 'square', 0.07, 0.08);
+      playTone(392.00, 0.12, 'square', 0.14, 0.08);
+      playTone(523.25, 0.28, 'square', 0.21, 0.10);
+      playTone(130.81, 0.35, 'sawtooth', 0.21, 0.07);
+    }
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      document.getElementById('soundToggle').textContent = audioEnabled ? '🔊 像素音效：開' : '🔇 像素音效：關';
+      if (audioEnabled) playClickSound();
+    }
+
+    // 生成背景飄浮靈火粒子
+    function initEmbers() {
+      const layer = document.getElementById('embersLayer');
+      for (let i = 0; i < 18; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'ember-dot' + (i % 3 === 0 ? ' cyan' : '');
+        dot.style.left = `${Math.random() * 100}%`;
+        dot.style.animationDuration = `${5 + Math.random() * 6}s`;
+        dot.style.animationDelay = `${-Math.random() * 8}s`;
+        layer.appendChild(dot);
+      }
+    }
+
+    function getDepth() {
+      let sum = 0;
+      EDICT_GROUPS.forEach(g => {
+        const selId = selectedByGroup[g.id];
+        const tag = g.tags.find(t => t.id === selId);
+        if (tag) sum += tag.level;
+      });
+      return sum;
+    }
+
+    function isEdictUnlocked(tag) {
+      return bestDepth >= tag.reqBest || unlockedPermits.includes(tag.id);
+    }
+
+    function updateDepthUI() {
+      const d = getDepth();
+      const mult = (1 + d * 0.25).toFixed(2);
+      const estShards = Math.round(40 * (1 + d * 0.25));
+      document.getElementById('hudDepth').textContent = d === 0 ? '標準 (1.00x)' : `${d} 階 (${mult}x)`;
+      document.getElementById('startSubBadge').textContent = d === 0 ? '標準 / 深淵試煉' : `上次配置：${d} 階`;
+
+      const modalInfo = document.getElementById('modalDepthInfo');
+      const rewardInfo = document.getElementById('modalRewardInfo');
+      const departLabel = document.getElementById('confirmDepartLabel');
+      const prepHint = document.getElementById('prepLampHint');
+      const depthBadge = document.getElementById('prepDepthBadge');
+
+      if (depthBadge) {
+        depthBadge.textContent = `${d} / 33`;
+        depthBadge.parentElement.style.background = d === 0 ? '#475569' : d >= 18 ? '#991b1b' : 'var(--crimson)';
+      }
+      if (modalInfo) {
+        modalInfo.textContent = d === 0 ? '當前難度：標準模式（0 階）' : `當前難度：深淵試煉 ${d} / 33 階`;
+      }
+      if (rewardInfo) {
+        rewardInfo.textContent = `通關餘燼碎晶倍率：${mult}x（預估 +${estShards} 💠）`;
+      }
+      if (departLabel) {
+        departLabel.textContent = d === 0 ? '🔥 確認出征（標準）' : `🔥 確認出征（${d} 階）`;
+      }
+      if (prepHint) {
+        prepHint.textContent = d === 0
+          ? '不勾選即為「標準模式 (1.00x)」，勾選戒律可拉高餘燼碎晶倍率！'
+          : `已開啟 ${d} 階深淵戒律！難度上升，通關碎晶直接變成 ${mult} 倍！`;
+      }
+    }
+
+    // 點擊主畫面「開始冒險」→ 先開啟出征難度整備面板
+    function openPrepModal() {
+      if (isTransitioning) return;
+      playClickSound();
+      document.getElementById('lampLine').textContent = '「要走標準路線，還是勾選『深淵戒律』賺取倍率碎晶？」';
+      openModal('edictModal');
+    }
+
+    // 在整備面板內點「確認出征」→ 關閉彈窗並觸發 4 段式進場動畫
+    // 在整備面板內點「確認出征」→ 保持整備面板覆蓋，直接讓鐵門合攏吞沒畫面（絕不閃回主畫面）
+    function confirmDepart() {
+      startGameSequence();
+    }
+
+    function clearQuickEdicts() {
+      playClickSound();
+      Object.keys(selectedByGroup).forEach(k => { selectedByGroup[k] = null; });
+      renderQuickEdicts();
+    }
+
+    function presetPrep18() {
+      playClickSound();
+      Object.keys(selectedByGroup).forEach(k => { selectedByGroup[k] = null; });
+      ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8', 'g9'].forEach(gid => {
+        selectedByGroup[gid] = `${gid}_2`;
+      });
+      renderQuickEdicts();
+    }
+
+    function presetPrep33() {
+      playClickSound();
+      EDICT_GROUPS.forEach(g => {
+        const lv3 = g.tags[2];
+        if (!isEdictUnlocked(lv3)) unlockedPermits.push(lv3.id);
+        selectedByGroup[g.id] = lv3.id;
+      });
+      renderQuickEdicts();
+    }
+
+    // 點擊角色或按鈕的互動台詞
+    function pokeHero(who) {
+      playClickSound();
+      const lineEl = document.getElementById('lampLine');
+      if (who === 'lamp') {
+        const quotes = [
+          '「我的靈火亮度 100%！今天也要在棋盤上打出漂亮連鎖！」',
+          '「點『⚔️ 開始冒險』就能自由挑選標準模式或深淵戒律喔！」',
+          '「別忘了在戰鬥裡把相鄰小卡熔合，數字越大打怪越爽快！」'
+        ];
+        lineEl.textContent = quotes[Math.floor(Math.random() * quotes.length)];
+      } else if (who === 'mage') {
+        lineEl.textContent = '「法師已準備就緒！點擊下方紅色『開始冒險』選擇難度並出發！」';
+      } else if (who === 'compendium') {
+        lineEl.textContent = '「地城圖鑑已收錄 24 種怪物與 18 件聖物，通關高難度可解鎖隱藏條目！」';
+      }
+    }
+
+    // ==========================================================================
+    // 核心：點擊「確認出征」後的無縫轉場（先閃光飛牌 → 鐵門合攏吞沒整備窗 → 門後切換第 1 層）
+    // ==========================================================================
+    function startGameSequence() {
+      if (isTransitioning) return;
+      isTransitioning = true;
+
+      const depth = getDepth();
+      const mult = (1 + depth * 0.25).toFixed(2);
+      const modal = document.getElementById('edictModal');
+      const modalBox = modal.querySelector('.modal-box');
+
+      // 1. 音效 + 全畫面瞬間閃白 + 整備面板微震下壓反饋
+      playStartFanfare();
+      const flash = document.getElementById('flashOverlay');
+      flash.classList.remove('trigger');
+      void flash.offsetWidth;
+      flash.classList.add('trigger');
+
+      if (modalBox) {
+        modalBox.style.transition = 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s';
+        modalBox.style.transform = 'scale(0.96)';
+      }
+
+      // 2. 飛出 3 張開局數字卡彙聚成傳送陣
+      const cardsLayer = document.getElementById('flyingCardsLayer');
+      cardsLayer.innerHTML = `
+        <div class="fly-card anim-c1">3<span>ATK</span></div>
+        <div class="fly-card anim-c2">5<span>FUSE</span></div>
+        <div class="fly-card anim-c3">4<span>DEF</span></div>
+      `;
+
+      // 3. 0.18 秒後雙扇地城鐵門直接合攏，將整備視窗整片吞沒（不閃回主畫面）
+      setTimeout(() => {
+        document.getElementById('gateDepthLabel').textContent = depth > 0 ? `DEPTH ${depth}` : 'FLOOR 1';
+        document.getElementById('gateLeft').classList.add('closed');
+        document.getElementById('gateRight').classList.add('closed');
+        playTone(196, 0.22, 'sawtooth', 0, 0.08);
+      }, 180);
+
+      // 4. 0.68 秒時鐵門已完全緊閉：在門後無聲卸載整備視窗與主畫面，換上 Floor 1 場景再拉開鐵門
+      setTimeout(() => {
+        modal.classList.remove('open');
+        if (modalBox) {
+          modalBox.style.transition = '';
+          modalBox.style.transform = '';
+        }
+
+        const stage = document.getElementById('titleStage');
+        stage.style.display = 'none';
+        document.getElementById('runSummaryText').textContent =
+          `試煉深度：${depth} 階（碎晶 ${mult}x） · 初始 HP 55`;
+        document.getElementById('floor1LampText').textContent =
+          depth > 0
+            ? `「深淵 ${depth} 階生效中！敵人變強了，快選一件強力初始祝福應戰！」`
+            : '「我們進來啦！開局先從這三件初始祝福裡挑一件吧！」';
+
+        document.getElementById('dungeonScene').classList.add('active');
+        document.getElementById('gateLeft').classList.remove('closed');
+        document.getElementById('gateRight').classList.remove('closed');
+        cardsLayer.innerHTML = '';
+      }, 680);
+
+      setTimeout(() => {
+        isTransitioning = false;
+      }, 1100);
+    }
+
+    // 返回主畫面（方便反覆重播開始動畫）
+    function returnToTitle() {
+      if (isTransitioning) return;
+      isTransitioning = true;
+      playClickSound();
+
+      document.getElementById('gateLeft').classList.add('closed');
+      document.getElementById('gateRight').classList.add('closed');
+
+      setTimeout(() => {
+        document.getElementById('dungeonScene').classList.remove('active');
+        const stage = document.getElementById('titleStage');
+        stage.classList.remove('is-launching');
+        stage.style.display = 'flex';
+        document.getElementById('lampLine').textContent = '「回來啦！要調整深淵戒律再挑戰一次嗎？」';
+
+        document.getElementById('gateLeft').classList.remove('closed');
+        document.getElementById('gateRight').classList.remove('closed');
+        isTransitioning = false;
+      }, 420);
+    }
+
+    // 彈窗控制
+    function openModal(id) {
+      playClickSound();
+      if (id === 'edictModal') renderQuickEdicts();
+      document.getElementById(id).classList.add('open');
+    }
+
+    function closeModal(id) {
+      playClickSound();
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function closeModalOnBg(e, id) {
+      if (e.target.id === id) closeModal(id);
+    }
+
+    function renderQuickEdicts() {
+      const list = document.getElementById('edictQuickList');
+      list.innerHTML = EDICT_GROUPS.map(group => {
+        const tagsHtml = group.tags.map(tag => {
+          const unlocked = isEdictUnlocked(tag);
+          const selected = selectedByGroup[group.id] === tag.id;
+          return `
+            <div class="edict-row ${selected ? 'selected' : ''} ${!unlocked ? 'locked' : ''}"
+                 onclick="toggleQuickEdict('${group.id}', '${tag.id}')">
+              <div class="edict-lv-box">
+                <span>+${tag.level}</span>
+                <small>深度</small>
+              </div>
+              <div class="edict-row-info">
+                <div class="edict-row-title">${tag.name} ${!unlocked ? `🔒(需深度${tag.reqBest})` : ''}</div>
+                <div class="edict-row-desc">${tag.desc}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="edict-group-card">
+            <div class="edict-group-head">
+              <span>${group.title}</span>
+              <span style="font-size:10px;color:var(--gold);">同組互斥</span>
+            </div>
+            <div class="edict-group-tags">${tagsHtml}</div>
+          </div>
+        `;
+      }).join('');
+      updateDepthUI();
+    }
+
+    function toggleQuickEdict(groupId, tagId) {
+      const group = EDICT_GROUPS.find(g => g.id === groupId);
+      const tag = group.tags.find(t => t.id === tagId);
+      if (!isEdictUnlocked(tag)) {
+        playTone(150, 0.14, 'sawtooth', 0, 0.08);
+        document.getElementById('prepLampHint').textContent =
+          `🔒 「${tag.name}」需最高通關深度 ${tag.reqBest}，或在餘燼工坊購買破戒證！（點「極限 33 階」可試用）`;
+        return;
+      }
+      playClickSound();
+      selectedByGroup[groupId] = (selectedByGroup[groupId] === tagId) ? null : tagId;
+      renderQuickEdicts();
+      const d = getDepth();
+      document.getElementById('lampLine').textContent =
+        d > 0
+          ? `「已配置試煉深度 ${d} / 33 階！點擊『確認出征』就會帶著這份難度進場！」`
+          : '「已清空深淵戒律，回到標準難度模式。」';
+    }
+
+    function buyQuickItem(cost, name) {
+      if (shards < cost) {
+        playTone(150, 0.15, 'sawtooth', 0, 0.08);
+        document.getElementById('lampLine').textContent = '「餘燼碎晶不夠啦！快去挑戰高深度深淵戒律賺取吧！」';
+        return;
+      }
+      shards -= cost;
+      document.getElementById('hudShards').textContent = shards;
+      playStartFanfare();
+      document.getElementById('lampLine').textContent = `「成功解鎖『${name}』！已經永久加入你的冒險配置了！」`;
+      closeModal('shopModal');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initEmbers();
+      updateDepthUI();
+    });
+  </script>
+</body>
+</html>

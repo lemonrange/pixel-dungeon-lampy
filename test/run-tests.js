@@ -256,7 +256,7 @@ const FILES = [
   "js/icons.js", "js/config.js", "js/state.js", "js/audio.js", "js/options.js",
   "js/lang-en.js", "js/i18n.js", "js/cards.js", "js/loadouts.js", "js/map.js",
   "js/battle.js", "js/enemy-board.js", "js/drag.js", "js/fx.js", "js/battle-ui.js",
-  "js/battle-flow.js", "js/tutorial.js", "js/screens.js", "js/lamp-companion.js", "js/main.js",
+  "js/battle-flow.js", "js/tutorial.js", "js/screens.js", "js/lamp-companion.js", "js/main.js", "js/dev-tools.js",
 ];
 for (const f of FILES) {
   const code = fs.readFileSync(path.join(ROOT, f), "utf8");
@@ -401,6 +401,20 @@ function runPersistenceRegressions() {
     check("終局收據禁止舊斷點復活", g.byId("title-continue-btn").hidden);
     g.eval('newRun({ loadoutId: STARTER_LOADOUT_DEFAULT }); showVictoryChoice(); chooseVictoryExit();');
     check("凱旋結束也清除 B 並再記一局通關", !disk.has(B) && read(A).totalClears === 4);
+    check("開發者模式難度無限制可解除深淵戒律鎖定並恢復", g.eval('(function(){' +
+      'const t = META_EDICT_GROUPS.flatMap(x => x.tags).find(x => x.id === "g11_3");' +
+      'const prevBest = metaProgression.bestDepth, prevPermits = metaProgression.permitCredits;' +
+      'metaProgression.bestDepth = 0; metaProgression.permitCredits = 0;' +
+      'const lockedBefore = !metaIsUnlocked(t);' +
+      'runDevAction("unlimitedDiff");' +
+      'const unlockedNow = isDevUnlimitedDifficulty() && metaIsUnlocked(t);' +
+      'toggleMetaEdict("g11_3");' +
+      'const selectedOk = metaProgression.selectedByGroup.g11 === "g11_3" && metaProgression.permitCredits === 0;' +
+      'runDevAction("unlimitedDiff");' +
+      'const restored = !isDevUnlimitedDifficulty() && !metaIsUnlocked(t);' +
+      'metaProgression.bestDepth = prevBest; metaProgression.permitCredits = prevPermits;' +
+      'return lockedBefore && unlockedNow && selectedOk && restored;' +
+    '})()'));
     const beforeDeath = read(A).shards;
     g.eval('newRun({ loadoutId: STARTER_LOADOUT_DEFAULT }); enterNode(0, 0); endRun(); endRun();');
     eq("同一陣亡回呼重入不重複計付", read(A).shards, beforeDeath + g.eval('Math.round(2 * (1 + run.metaDepth * 0.25))'));
@@ -451,6 +465,49 @@ function runPersistenceRegressions() {
     const importOk = g.eval('importSavePayload(' + JSON.stringify(exportedJson) + ')');
     check("匯入備份檔正確還原碎晶、選項與本地資料",
       importOk.ok && g.eval('metaProgression.shards') === 777 && g.eval('OPTIONS.fontScale') === "lg" && read(A).shards === 777);
+    check("擴展防呆：D66 與 D99 metaDepthTarget 不爆炸（< 30）",
+      g.eval('metaDepthTarget(33) < 10 && metaDepthTarget(66) < 20 && metaDepthTarget(99) < 30'));
+    check("擴展防呆：g4 封鎖上限 4 格、g6 減抽上限 3 回合、g7/g9/g10 不超過 50%",
+      g.eval('metaEdictAmount(3, 9) === 4 && metaEdictAmount(5, 9) === 3 && ' +
+        'metaEdictAmount(6, 9) <= 50 && metaEdictAmount(8, 9) <= 50 && metaEdictAmount(9, 9) <= 50 && ' +
+        'Number.isFinite(metaEdictCost(6, 9)) && metaEdictCost(6, 9) > 0'));
+    check("血量成長：Boss 同時套用深度基準、g1、g3 與 RDI",
+      g.eval(`(() => {
+        run.cycle = 5;
+        run.metaEdicts = Object.fromEntries(META_EDICT_GROUPS.map(gr => [gr.id, gr.tags[2].id]));
+        const boss33 = _buildBattleMonsterConfig("boss", {});
+        const profile = metaEdictProfile(run.metaEdicts);
+        const expected = abyssBossHp(5, currentRunRdi()) * profile.hp
+          * (1 + metaEdictAmount(0, 3) / 100) * (1 + metaEdictAmount(2, 3) / 100);
+        run.cycle = 1; run.metaEdicts = {};
+        return Math.abs(boss33.cfg.hp - expected) < 1;
+      })()`));
+    check("血量成長：深度 0~33 基準單調增加且 HUD 與三類怪物實際倍率一致",
+      g.eval(`(() => {
+        let previous = 0;
+        for (let depth = 0; depth <= 33; depth++) {
+          run.metaEdicts = {};
+          let remaining = depth;
+          for (const group of META_EDICT_GROUPS) {
+            const level = Math.min(3, remaining);
+            if (level) run.metaEdicts[group.id] = group.tags[level - 1].id;
+            remaining -= level;
+          }
+          run.metaDepth = depth;
+          const p = metaEdictProfile(run.metaEdicts);
+          if (Math.abs(p.hp - (1 + depth * 0.02)) > 1e-10 || p.hp <= previous) return false;
+          previous = p.hp;
+          const sum = computeHudAbyssSummary();
+          for (const kind of ["normal", "elite", "boss"]) {
+            const actual = _buildBattleMonsterConfig(kind, {}).cfg.hp;
+            const base = kind === "boss" ? bossBaseHpFor(run.cycle || 1) : scaledMonsterConfig(kind, run.cycle || 1).hp;
+            const tolerance = kind === "boss" ? sum.bossHpMul : 1e-8;
+            if (Math.abs(actual - base * sum[kind + "HpMul"]) > tolerance) return false;
+          }
+        }
+        run.metaDepth = 0; run.metaEdicts = {};
+        return Math.abs(previous - 1.66) < 1e-10;
+      })()`));
     const uiChecks = g.eval(`(() => {
       renderMetaProgression();
       const wallHtml = String(document.getElementById("meta-lane-wall").innerHTML || "");
@@ -663,10 +720,7 @@ const TEST_CODE = `
       T.byId["lamp-map-sprite"].innerHTML.indexOf("<svg") === 0 &&
       T.byId["lamp-map-sprite"].innerHTML.indexOf('fill="#0b4375"') >= 0);
     toggleLampMapBubble();
-    ok("燈燈陪伴：方式 1 氣泡可收合",
-      T.byId["lamp-map-message"].classList.contains("is-hidden"));
-    toggleLampMapBubble();
-    ok("燈燈陪伴：方式 1 氣泡可展開",
+    ok("燈燈陪伴：方式 1 氣泡永久常駐顯示（不可收合）",
       !T.byId["lamp-map-message"].classList.contains("is-hidden"));
 
     renderLampLoadoutComment(starterLoadoutById("04"));
@@ -765,11 +819,16 @@ const TEST_CODE = `
     ok("燈燈陪伴第二批：方式 4 無條件時不渲染、不佔空間",
       getLampBattleAlert({ hp: 40, shield: 0, incomingAttack: 4, mergePairs: [] }) === null &&
       lampBattleAlertMarkup(null) === "");
-    ok("燈燈陪伴第二批：方式 4 警示維持藍紅硬邊且無圓角",
-      lampBattleAlertMarkup(lethalAlert).indexOf("border-radius:0") >= 0 &&
-      lampBattleAlertMarkup(lethalAlert).indexOf("box-shadow:3px 3px 0") >= 0);
+    const lethalMarkup = lampBattleAlertMarkup(lethalAlert);
+    ok("燈燈陪伴第二批：方式 4 致命警示只顯示紅色警告標籤",
+      lethalMarkup.indexOf(lethalAlert.label) >= 0 &&
+      lethalMarkup.indexOf(lethalAlert.text) < 0 &&
+      lethalMarkup.indexOf("is-lethal") >= 0);
+    ok("燈燈陪伴第二批：方式 4 新致命警示可啟動彈出動畫",
+      lampBattleAlertMarkup(lethalAlert, true).indexOf("is-entering") >= 0 &&
+      __srcs.css.indexOf("@keyframes lethalWarningPop") >= 0);
     ok("燈燈陪伴第二批：方式 4 已掛入戰鬥聖物欄渲染",
-      __srcs.battleUi.indexOf("lampBattleAlertMarkup(alert)") >= 0);
+      __srcs.battleUi.indexOf("lampBattleAlertMarkup(alert, animateLethalAlert)") >= 0);
 
     run.deck = [makeCard({ type: "number", min: 2, max: 5 })];
     run.lampCampfireClaims = {};
@@ -1116,12 +1175,24 @@ const TEST_CODE = `
     // 深淵魔口：吞噬上下雙倍基礎傷害
     {
       const bd = newBoard();
-      putMech(bd, "abyss_maw", 1, 1);
+      const maw = putMech(bd, "abyss_maw", 1, 1);
       bd[0][1] = num(3);
       bd[2][1] = num(5);
       const r = calculateDamage(bd);
       eq("深淵魔口：吞噬兩張", r.devour.length, 2);
       ok("深淵魔口：雙倍標記", r.devour.every(d => d.double === true));
+      maw.bonusBase = 16;
+      const bdBonus = newBoard();
+      bdBonus[1][1] = maw;
+      const r2 = calculateDamage(bdBonus);
+      eq("深淵魔口：讀取 bonusBase 計入 bonus", r2.bonus, 16);
+      eq("深淵魔口：讀取 bonusBase 計入 total", r2.total, 16);
+      eq("深淵魔口：徽章顯示累積基礎傷害", mechBadgeText(maw), "+16");
+      const fusedMaw = findMerge(
+        makeCard({ type: "mech", mech: "devourer", bonusBase: 10 }),
+        makeCard({ type: "mech", mech: "sacrifice" })
+      );
+      eq("深淵魔口：吞噬者融合繼承 bonusBase", fusedMaw.ok && fusedMaw.card.bonusBase, 10);
     }
     // 超頻核心：×2.8 且不產生冷卻
     {
@@ -1179,11 +1250,15 @@ const TEST_CODE = `
     // 噬魂死神：吞噬 + 標記永久生命比例
     {
       const bd = newBoard();
-      putMech(bd, "soul_scythe", 1, 1);
+      const scythe = putMech(bd, "soul_scythe", 1, 1);
       bd[2][1] = num(4);
       const r = calculateDamage(bd);
       eq("噬魂死神：吞噬下卡", r.devour.length, 1);
       eq("噬魂死神：生命比例標記", r.soulStealMax, 0.25);
+      scythe.bonusBase = 8;
+      const bd2 = newBoard();
+      bd2[1][1] = scythe;
+      eq("噬魂死神：讀取 bonusBase 計入 bonus", calculateDamage(bd2).bonus, 8);
     }
     // 新骰被動
     eq("混沌巨骰：奇數減半", calculateDamage((() => { const b = newBoard(); b[0][0] = num(7, "chaos_giant"); return b; })()).numbers[0].value, 3);
@@ -1194,6 +1269,85 @@ const TEST_CODE = `
       bd[1][1] = num(5, "supernova");
       bd[1][2] = num(4);
       eq("超新星骰：濺射周圍", val(calculateDamage(bd), 1, 2), 9);
+    }
+    // 血魔祭壇：phase=mult 仍可觸發每吞噬 1 張回復 8 行動值
+    {
+      const bd = newBoard();
+      putMech(bd, "blood_altar", 1, 0);   // 2×1 佔 (1,0),(1,1)，放在吞噬者之後測試跨階段統計
+      putMech(bd, "devourer", 0, 2);
+      bd[1][2] = num(6);                  // 在吞噬者正下方且緊鄰血魔祭壇 (1,1)
+      const r = calculateDamage(bd);
+      eq("血魔祭壇：吞噬 1 張回復 8 行動值", r.heal, 8);
+      eq("血魔祭壇：同場倍率照常生效", val(r, 1, 2), 18);
+    }
+    // 虛空裂隙／無限迴圈：複製臨時卡可跨回合進手牌，不會在回合收尾被清掉
+    {
+      newRun();
+      startBattle("normal");
+      battle.hand = [];
+      battle.discardPile = [];
+      battle.drawPile = Array.from({ length: 10 }, () => makeCard({ type: "number", min: 1, max: 3 }));
+      battle.board = newBoard();
+      putMech(battle.board, "void_rift", 1, 1);
+      battle.board[1][2] = num(4);
+      const rVoid = calculateDamage(battle.board);
+      _settlePostEffectsPhase(rVoid);
+      _settleRoundCleanupAndRedraw(rVoid);
+      ok("虛空裂隙：臨時複製卡保留到下回合手牌",
+        battle.hand.some(c => c.temp && c.type === "number" && c.value === 10));
+      eq("虛空裂隙：下回合非物品手牌維持上限", battle.hand.filter(c => c.type !== "func").length, currentHandSize());
+      // 若下回合未打出，再過一回合就會正常過期消失
+      battle.board = newBoard();
+      _settleRoundCleanupAndRedraw(calculateDamage(battle.board));
+      ok("虛空裂隙：臨時卡隔回合未打會正常消失",
+        !battle.hand.some(c => c.temp && c.value === 10));
+
+      battle.hand = [];
+      battle.discardPile = [];
+      battle.drawPile = Array.from({ length: 10 }, () => makeCard({ type: "number", min: 1, max: 3 }));
+      battle.board = newBoard();
+      putMech(battle.board, "infinite_loop", 1, 1);
+      battle.board[1][0] = num(3);
+      battle.board[1][3] = num(4);
+      const rInf = calculateDamage(battle.board);
+      _settlePostEffectsPhase(rInf);
+      _settleRoundCleanupAndRedraw(rInf);
+      ok("無限迴圈：總和臨時卡保留到下回合手牌",
+        battle.hand.some(c => c.temp && c.type === "number" && c.value === 7));
+    }
+    // 永動連鎖核心：滿牌堆抽牌不會擠掉複製卡，且複製結算膨脹後的最高點數
+    {
+      newRun();
+      startBattle("normal");
+      battle.hand = [];
+      battle.discardPile = [];
+      battle.drawPile = Array.from({ length: 10 }, () => makeCard({ type: "number", min: 1, max: 3 }));
+      battle.board = newBoard();
+      putMech(battle.board, "perpetual_core", 1, 1);
+      putMech(battle.board, "berserk", 0, 2);
+      battle.board[1][2] = num(4);   // 受狂暴 ×2 膨脹為 8
+      const rPerp = calculateDamage(battle.board);
+      _settleRoundCleanupAndRedraw(rPerp);
+      ok("永動連鎖核心：滿牌堆時仍成功複製膨脹後點數入手牌",
+        battle.hand.some(c => c.temp && c.type === "number" && c.value === 8));
+      eq("永動連鎖核心：補牌後非物品手牌不超過上限", battle.hand.filter(c => c.type !== "func").length, currentHandSize());
+      newRun();
+    }
+    // 滿員戰鼓：說明與敵方光環皆與 5×5 補滿 5 格一致
+    {
+      ok("滿員戰鼓：說明更新為補滿 5 格", MECHANISMS.fullhouse.desc.indexOf("5 格") >= 0);
+      newRun();
+      startBattle("normal");
+      battle.enemyPieces = [{ id: "epF", owner: "enemy", r: 0, c: 2, attack: 4, hp: 20, maxHp: 20, icon: "slime", alive: true }];
+      battle.board = newBoard();
+      putMech(battle.board, "fullhouse", 0, 0);
+      battle.board[0][1] = num(2);
+      battle.board[0][3] = num(2);
+      battle.board[0][4] = num(2);   // 共 4 格（含戰鼓，未滿 5 格）
+      eq("滿員戰鼓：同列僅 4 格時敵方光環不觸發 ×1.5", enemyEffectiveAttack(battle.enemyPieces[0]), 7);
+      battle.board[0][2] = num(2);   // 補滿 5 格
+      eq("滿員戰鼓：同列補滿 5 格才觸發 ×1.5", enemyEffectiveAttack(battle.enemyPieces[0]), 11);
+      newRun();
     }
   }
 
@@ -1577,12 +1731,22 @@ const TEST_CODE = `
       enterNode = (layer, index) => { selectedNode = { layer, index }; };
       renderMap();
       const mapEl = document.getElementById("map");
-      const target = mapEl.children.find(el =>
+      const allMapEls = (root) => {
+        const out = [];
+        (root.children || []).forEach(c => { out.push(c); out.push(...allMapEls(c)); });
+        return out;
+      };
+      const target = allMapEls(mapEl).find(el =>
+        String(el.className).indexOf("node") >= 0 &&
+        String(el.className).indexOf("reachable") >= 0 &&
         (el.listeners.pointerdown || []).length > 0);
       ok("可選節點包含模式 B 翻轉背面",
         !!target && target.innerHTML.indexOf('class="node-back"') >= 0);
       if (target) target.dispatch("pointerdown");
-      ok("關閉動畫時節點立即進入且不掛鎖定動畫",
+      ok("關閉動畫時第一次點擊僅預覽鎖定不立即進入",
+        selectedNode === null && !!target && target.classList.contains("armed") && !target.classList.contains("launching"));
+      if (target) target.dispatch("pointerdown");
+      ok("關閉動畫時第二次點擊節點立即進入且不掛鎖定動畫",
         selectedNode && selectedNode.layer === 1 && selectedNode.index === 0 &&
         !!target && !target.classList.contains("launching"));
     } finally {
@@ -1981,9 +2145,9 @@ const TEST_CODE = `
   /* ===== 18. 音效 ===== */
   {
     const keys = Object.keys(SFX_SYNTH).sort().join(",");
-    eq("音效：13 個合成音效（v1.5.6 新增 fuse）", keys, "block,crit,defeat,fuse,hit,hurt,pickup,place,putdown,round,slay,thump,victory");
-    ok("音效：SFX_FILES 已接上音源包（14 個 key）",
-      Object.keys(SFX_FILES).length === 14 &&
+    eq("音效：17 個合成音效（含 lift/ui/error/tech）", keys, "block,crit,defeat,error,fuse,hit,hurt,lift,pickup,place,putdown,round,slay,tech,thump,ui,victory");
+    ok("音效：SFX_FILES 已接上音源包（20 個 key）",
+      Object.keys(SFX_FILES).length === 20 &&
       Object.keys(SFX_FILES).every(k => SFX_FILES[k] === "assets/audio/" + k + ".wav"));
 
     let threw = null;
@@ -1993,6 +2157,34 @@ const TEST_CODE = `
     // 靜音切換 + 按鈕顯示
     sfx.muted = false;
     sfx.toggle();
+    ok("音效：全域按鈕點擊會補播 ui／close，且不覆蓋已播專屬音效", (() => {
+      const wasMuted = sfx.muted;
+      sfx.muted = false;
+      const played = [];
+      const origPlay = sfx.play.bind(sfx);
+      sfx.play = (k) => { played.push(k); sfx._lastAnyAt = Date.now(); };
+      const mkBtn = (id, opts = {}) => ({
+        id,
+        disabled: !!opts.disabled,
+        hasAttribute: (a) => a === "data-meta-close" && !!opts.metaClose,
+        getAttribute: () => null,
+        closest: () => null,
+      });
+      const wrap = (btn) => ({ target: { closest: () => btn } });
+      sfx._lastAnyAt = 0;
+      sfx._handleGlobalButtonClick(wrap(mkBtn("title-start-btn")));
+      sfx._lastAnyAt = 0;
+      sfx._handleGlobalButtonClick(wrap(mkBtn("deck-overview-close")));
+      sfx._lastAnyAt = 0;
+      sfx._handleGlobalButtonClick(wrap(mkBtn("sfx-btn")));
+      sfx._lastAnyAt = 0;
+      sfx._handleGlobalButtonClick(wrap(mkBtn("disabled-btn", { disabled: true })));
+      sfx._lastAnyAt = Date.now();
+      sfx._handleGlobalButtonClick(wrap(mkBtn("lift-btn")));
+      sfx.play = origPlay;
+      sfx.muted = wasMuted;
+      return played.join(",") === "ui,close";
+    })());
     ok("音效：toggle 後靜音", sfx.muted === true);
     ok("音效：靜音按鈕有像素圖示與無障礙狀態", T.byId["sfx-btn"].innerHTML === pxInlineIcon("speaker_mute") &&
       T.byId["sfx-btn"].getAttribute("aria-pressed") === "true" &&
@@ -2075,6 +2267,7 @@ const TEST_CODE = `
     eq("教學：從第一步開始", tutorial.step, 0);
     ok("教學：提示框可見", !document.getElementById("guide").classList.contains("hidden"));
     ok("教學：開場高亮藍色手牌排", document.getElementById("hand-blue").classList.contains("guide-focus"));
+    ok("教學：動作步驟不啟用點擊任意處跳過", tutorial.tapAdvance === null);
     ok("教學：箭頭跟著目標顯示", !document.getElementById("guide-arrow").classList.contains("hidden"));
     ok("教學：第一步說明藍色數字卡", document.getElementById("guide-text").textContent.indexOf("藍色") >= 0);
 
@@ -2091,17 +2284,23 @@ const TEST_CODE = `
     ok("教學：機制卡步驟文字有「紅色」", document.getElementById("guide-text").textContent.indexOf("紅色") >= 0);
     ok("教學：機制卡步驟高亮紅色那排", document.getElementById("hand-red").classList.contains("guide-focus"));
 
-    // 2) 紅色機制卡：放到數字卡旁邊
+    // 2) 紅色機制卡：點選後改高亮棋盤，放到數字卡旁邊
     const mechIdx = battle.hand.findIndex(c => c.type === "mech");
+    selectHandCard(mechIdx);
+    ok("教學：選取紅色機制卡後改為高亮棋盤", document.getElementById("board").classList.contains("guide-focus"));
+    ok("教學：選取紅色機制卡後提示放進空格", document.getElementById("guide-text").textContent.indexOf("空格") >= 0);
     battle.selectedHandIndex = mechIdx;
     placeOnCell(0, 1);
     eq("教學：放完機制卡改教道具卡", tutorial.step, 3);
     ok("教學：道具卡步驟文字有「白色」", document.getElementById("guide-text").textContent.indexOf("白色") >= 0);
     ok("教學：物品卡步驟高亮紅色手牌排", document.getElementById("hand-red").classList.contains("guide-focus"));
 
-    // 3) 白色物品卡：跟其他卡一樣放到棋盤上（確認攻擊時才結算）
+    // 3) 白色物品卡：點選後改高亮棋盤，放到棋盤上（確認攻擊時才結算）
     const itemIdx = battle.hand.findIndex(c => c.type === "func");
     const tutorialItemUid = battle.hand[itemIdx].uid;
+    selectHandCard(itemIdx);
+    ok("教學：選取白色物品卡後改為高亮棋盤", document.getElementById("board").classList.contains("guide-focus"));
+    ok("教學：選取白色物品卡後提示放進空格", document.getElementById("guide-text").textContent.indexOf("空格") >= 0);
     battle.selectedHandIndex = itemIdx;
     placeOnCell(1, 0);
     eq("教學：放完物品卡改為提示確認攻擊", tutorial.step, 4);
@@ -2132,11 +2331,34 @@ const TEST_CODE = `
       document.getElementById("guide-text").textContent.indexOf("可熔合配方") >= 0);
     ok("教學：第二戰第一步聚焦左上角配方面板",
       document.getElementById("battle-fusion-hints").classList.contains("guide-focus"));
-    tutorialEvent("place", battle.hand[0]);
-    ok("教學：第二戰第二步教相鄰擺放",
-      document.getElementById("guide-text").textContent.indexOf("上下左右") >= 0);
-    ok("教學：第二步聚焦棋盤", document.getElementById("board").classList.contains("guide-focus"));
-    tutorialEvent("place", battle.hand[0]);
+    ok("教學：第二戰配方導覽支援點擊任意處繼續",
+      typeof tutorial.tapAdvance === "function" &&
+      document.getElementById("guide").classList.contains("is-tap-advance"));
+    triggerGuideTapAdvance();
+    ok("教學：點擊任意處後提示選取「7」卡",
+      document.getElementById("guide-text").textContent.indexOf("7") >= 0 &&
+      document.getElementById("hand-blue").classList.contains("guide-focus") &&
+      tutorial.tapAdvance === null);
+    const s2SixIdx = battle.hand.findIndex(c => c.min === 6);
+    ok("教學：第二戰鎖住非熔合卡「6」",
+      s2SixIdx >= 0 && !tutorialAllowHandCard(battle.hand[s2SixIdx]));
+    const s2Seven1 = battle.hand.findIndex(c => c.min === 7);
+    selectHandCard(s2Seven1);
+    ok("教學：選取第一張「7」後聚焦棋盤",
+      document.getElementById("board").classList.contains("guide-focus"));
+    battle.selectedHandIndex = s2Seven1;
+    placeOnCell(2, 2);
+    ok("教學：放第一張後引導選第二張「7」",
+      document.getElementById("guide-text").textContent.indexOf("上下左右") >= 0 &&
+      document.getElementById("hand-blue").classList.contains("guide-focus"));
+    const s2Seven2 = battle.hand.findIndex(c => c.min === 7);
+    ok("教學：第二張「7」不可放非相鄰格", !canPlaceAt(battle.hand[s2Seven2], 0, 0).ok);
+    selectHandCard(s2Seven2);
+    ok("教學：選取第二張「7」後聚焦棋盤相鄰格",
+      document.getElementById("guide-text").textContent.indexOf("上下左右") >= 0 &&
+      document.getElementById("board").classList.contains("guide-focus"));
+    battle.selectedHandIndex = s2Seven2;
+    placeOnCell(2, 3);
     ok("教學：第二戰第三步教確認攻擊",
       document.getElementById("guide-text").textContent.indexOf("確認攻擊") >= 0);
     ok("教學：第三步聚焦確認鈕", document.getElementById("confirm-btn").classList.contains("guide-focus"));
@@ -2768,9 +2990,10 @@ const TEST_CODE = `
       document.getElementById("guide-text").textContent.indexOf("DAMAGE") >= 0 &&
       document.getElementById("guide-text").textContent.indexOf("戰報") >= 0);
     ok("教學repeat：導覽只播一次", tutorial.stageTourDone === true);
+    ok("教學repeat：DAMAGE 導覽支援點擊任意處繼續", typeof tutorial.tapAdvance === "function");
 
-    // v1.5.0 一鏡到底：結算後仍在主戰場 → repeat 文字直接引導再放卡（不用點棋盤撿起來）
-    refreshGuide();
+    // v1.5.0 一鏡到底：點擊任意處繼續 → repeat 文字直接引導再放卡
+    triggerGuideTapAdvance();
     ok("教學repeat：續戰提示高亮手牌",
       document.getElementById("hand").classList.contains("guide-focus"));
     ok("教學repeat：顯示熔合規則與再放卡文字",
@@ -2794,6 +3017,19 @@ const TEST_CODE = `
     newRun();
     await settleAll();
     startBattle("normal");
+    // 新戰鬥要把上一場殘留的血條寬度立即校正，避免滿血讀數配上殘血條。
+    document.getElementById("monster-hp").style.width = "38%";
+    document.getElementById("monster-hp-ghost").style.width = "38%";
+    startBattle("normal");
+    const initialMonsterHp = document.getElementById("monster-hp-label").textContent.replace("👹 ", "").split(" / ");
+    ok("新戰鬥：滿血數字與主血條／殘影立即同步",
+      initialMonsterHp.length === 2 && initialMonsterHp[0] === initialMonsterHp[1] &&
+      document.getElementById("monster-hp").style.width === "100%" &&
+      document.getElementById("monster-hp-ghost").style.width === "100%" &&
+      document.getElementById("monster-hp-wrap").classList.contains("hp-reset"));
+    await settleAll();
+    ok("新戰鬥：首幀同步後恢復正常血條轉場",
+      !document.getElementById("monster-hp-wrap").classList.contains("hp-reset"));
     battle.monsterType = "slime";
     battle.frozenCells = new Set();
     battle.placedThisRound = 0;
@@ -2900,6 +3136,7 @@ const TEST_CODE = `
     ok("boss：聖物彈出時還沒進輪次畫面",
       !document.getElementById("screen-cycle").classList.contains("active"));
     document.getElementById("relic-popup-cards").children[0].dispatch("pointerdown");
+    document.getElementById("relic-popup-confirm").dispatch("click");
     eq("boss：領取聖物後 run.relics +1", run.relics.length, 1);
     ok("boss：聖物領取後進獎勵畫面",
       document.getElementById("screen-reward").classList.contains("active"));
@@ -2919,9 +3156,16 @@ const TEST_CODE = `
     ok("boss：新地圖第 0 層可走", run.reachable.length === run.map[0].length);
     eq("boss：上一輪足跡已清空", (run.path || []).length, 0);
     renderMap();
+    const walkMap = (root) => {
+      const out = [];
+      (root.children || []).forEach(c => { out.push(c); out.push(...walkMap(c)); });
+      return out;
+    };
     ok("boss：新地圖不殘留「走過」樣式",
-      ![...document.getElementById("map").children].some(
-        c => String(c.className).indexOf("done") >= 0 || String(c.className).indexOf("passed") >= 0));
+      !walkMap(document.getElementById("map")).some(c => {
+        const cls = String(c.className || (c.attributes && c.attributes.class) || "");
+        return cls.indexOf("done") >= 0 || cls.indexOf("passed") >= 0 || cls.indexOf("wire-path-visited") >= 0;
+      }));
   }
 
   /* ===== 20e-2. v1.6.1 精英戰全流程（勝利 → 聖物三選一 → 獎勵卡 → 推進地圖） ===== */
@@ -2950,6 +3194,7 @@ const TEST_CODE = `
     const eliteOptCount = document.getElementById("relic-popup-cards").children.length;
     ok("精英：聖物選項 1~3 個", eliteOptCount >= 1 && eliteOptCount <= 3);
     document.getElementById("relic-popup-cards").children[0].dispatch("pointerdown");
+    document.getElementById("relic-popup-confirm").dispatch("click");
     eq("精英：領取後 run.relics +1", run.relics.length, 1);
     ok("精英：領取後進獎勵畫面",
       document.getElementById("screen-reward").classList.contains("active"));
@@ -3027,32 +3272,35 @@ const TEST_CODE = `
 
   /* ===== 20f. 新功能回歸：指數血量／手牌分行／綠色卡／地圖節點／戰後商店 ===== */
   {
-    // 1) 指數血量：第 1 輪 = 基準；每輪 ×隨機 1.5~3（Boss ×3~5）
+    // 1) 確定式指數血量：第 1 輪 = 基準；normal ×1.45、elite ×1.52、boss ×1.6
     eq("指數血量：第 1 輪小怪為基準值", scaledMonsterConfig("normal", 1).hp, 60);
     let hpOk = true;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 20; i++) {
       const c = scaledMonsterConfig("normal", 3);
-      if (c.hp < 135 || c.hp > 540) hpOk = false;   // 60 × (1.5~3)^2
+      if (c.hp !== Math.round(60 * 1.45 * 1.45)) hpOk = false;
     }
-    ok("指數血量：第 3 輪小怪 135~540（每輪 ×1.5~3 隨機）", hpOk);
+    ok("指數血量：第 3 輪小怪確定式成長（×1.45²＝126）", hpOk);
+    ok("指數血量：第 5 輪維持 normal < elite < boss",
+      scaledMonsterConfig("normal", 5).hp < scaledMonsterConfig("elite", 5).hp &&
+      scaledMonsterConfig("elite", 5).hp < scaledMonsterConfig("boss", 5).hp);
     // v1.3.3 BOSS 改溫和指數 ×1.6/輪：150/240/384/614（第 2 輪不再 450~750）
     eq("BOSS 溫和指數：第 1 輪 150", scaledMonsterConfig("boss", 1).hp, 150);
     eq("BOSS 溫和指數：第 2 輪 240", scaledMonsterConfig("boss", 2).hp, 240);
     eq("BOSS 溫和指數：第 3 輪 384", scaledMonsterConfig("boss", 3).hp, 384);
     eq("BOSS 溫和指數：第 4 輪 614", scaledMonsterConfig("boss", 4).hp, 614);
-    // 怪物傷害改「線性」成長：powerMul = (1 + 0.8×輪差) × ±30% 浮動（血量維持指數）
+    // 怪物傷害改「線性」成長：powerMul = (1 + 0.55×輪差) × ±20% 浮動
     let pow1Ok = true;
     for (let i = 0; i < 60; i++) {
       const c1 = scaledMonsterConfig("normal", 1);
-      if (c1.powerMul < 0.7 || c1.powerMul > 1.3) pow1Ok = false;   // (1+0)×(0.7~1.3)
+      if (c1.powerMul < 0.8 || c1.powerMul > 1.2) pow1Ok = false;
     }
-    ok("怪物傷害：第 1 輪 powerMul 0.7~1.3（±30% 浮動）", pow1Ok);
+    ok("怪物傷害：第 1 輪 powerMul 0.8~1.2（±20% 浮動）", pow1Ok);
     let powOk = true;
     for (let i = 0; i < 60; i++) {
       const c = scaledMonsterConfig("normal", 3);
-      if (c.powerMul < 1.82 || c.powerMul > 3.38) powOk = false;   // (1+0.8×2)×(0.7~1.3)
+      if (c.powerMul < 1.68 || c.powerMul > 2.52) powOk = false;   // (1+0.55×2)×(0.8~1.2)
     }
-    ok("怪物傷害：第 3 輪 powerMul 1.82~3.38（線性 2.6±30%，不再指數）", powOk);
+    ok("怪物傷害：第 3 輪 powerMul 1.68~2.52（線性 2.1±20%）", powOk);
     // v1.5.0 舊 3×3 陣型改為平行層敵棋（buildMonsterFormation 已移除）：等價斷言＝每顆敵棋攻擊乘上 powerMul
     battle.monsterType = "slime";
     battle.enemyPieces = [];
@@ -3255,7 +3503,12 @@ const TEST_CODE = `
     const choiceEl = packsRow.children[packsRow.children.length - 1];
     ok("紅包：三選一選擇列出現", choiceEl.className.indexOf("post-pack-choice") >= 0);
     eq("紅包：開出 3 張供挑選（標籤＋3 卡）", choiceEl.children.length, 4);
-    choiceEl.children[1].dispatch("pointerdown");   // 挑第一張 → 結帳
+    const firstRedPickSnapshot = JSON.stringify(postShopChoices.red || []);
+    buyPostPack(POST_PACKS[1]);
+    eq("紅包：重複點擊同一商店不重抽刷新卡組",
+      JSON.stringify(postShopChoices.red || []), firstRedPickSnapshot);
+    const choiceElAfter = packsRow.children[packsRow.children.length - 1];
+    choiceElAfter.children[1].dispatch("pointerdown");   // 挑第一張 → 結帳
     eq("紅包：結帳扣 25 金", run.gold, 75);
     eq("紅包：選中卡加入牌組", run.deck.length, deckR + 1);
     T.byId["card-popup-btn"].dispatch("click");
@@ -4678,7 +4931,7 @@ const TEST_CODE = `
     // 面板：5 組選項、可開關
     loadOptions();
     const host = document.getElementById("opt-groups");
-    eq("選項面板：五個分類", host.children.length, 5);
+    eq("選項面板：六個分類", host.children.length, 6);
     eq("選項面板：字體大小 3 個選項", host.children[0].children[1].children.length, 3);
     eq("選項面板：數字字體 2 個選項", host.children[1].children[1].children.length, 2);
     eq("選項面板：傷害呈現 4 個選項", host.children[2].children[1].children.length, 4);
@@ -4831,6 +5084,14 @@ const TEST_CODE = `
     eq("呈現：不預覽模式保持原值", cellOf().textContent, "5");
     setOption("display", "buffed");
     ok("呈現：回到大字模式", cellOf()._html.indexOf("val-eff") >= 0);
+    await rollNumber(cellOf(), 500, 1500);
+    eq("動畫：rollNumber 千位以上套用 K 縮寫", cellOf().textContent, "1.5K");
+    await rollNumber(cellOf(), 1500, 2500000);
+    eq("動畫：rollNumber 百萬以上套用 M 縮寫", cellOf().textContent, "2.5M");
+    setOption("mechFlip", "off");
+    eq("選項：關閉紅卡生效翻轉寫入屬性", document.documentElement.getAttribute("data-mech-flip"), "off");
+    setOption("mechFlip", "on");
+    eq("選項：開啟紅卡生效翻轉寫入屬性", document.documentElement.getAttribute("data-mech-flip"), "on");
 
     // 結算方式：一次總結算 —— 所有數字卡合成一擊
     eq("結算：單擊時速度倍率為 1", settleSpeedFactor(), 1);
@@ -4898,11 +5159,78 @@ const TEST_CODE = `
     ok("地圖：isNodeDone 認得走過的節點", isNodeDone(0, 0) === true && isNodeDone(0, 1) === false);
     ok("地圖：isLinkPassed 認得走過的連線", isLinkPassed(0, 0, next.index) === true);
     renderMap();
-    const mapKids = document.getElementById("map").children;
-    ok("地圖：走過的節點有 done 樣式", mapKids.some(c => String(c.className) === "node done"));
-    ok("地圖：走過的連線有 passed 樣式", mapKids.some(c => String(c.className).indexOf("passed") >= 0));
+    const walkMapEls = (root) => {
+      const out = [];
+      (root.children || []).forEach(c => { out.push(c); out.push(...walkMapEls(c)); });
+      return out;
+    };
+    const mapKids = walkMapEls(document.getElementById("map"));
+    const clsOf = c => String(c.className || (c.attributes && c.attributes.class) || "");
+    ok("地圖：走過的節點有 done 樣式", mapKids.some(c => clsOf(c).indexOf("node") === 0 && clsOf(c).indexOf("done") >= 0));
+    ok("地圖：走過的連線有 passed 樣式", mapKids.some(c => clsOf(c).indexOf("passed") >= 0 || clsOf(c).indexOf("wire-path-visited") >= 0));
     ok("地圖：目前所在節點有 current 樣式",
-      mapKids.some(c => String(c.className).indexOf("node") === 0 && String(c.className).indexOf("current") >= 0));
+      mapKids.some(c => clsOf(c).indexOf("node") === 0 && clsOf(c).indexOf("current") >= 0));
+
+    /* ===== 23b. 方案 05 電梯抽屜式賞景盒（由底層往上＋兩段式點擊） ===== */
+    {
+      const screenMap = document.getElementById("screen-map");
+      const mapRoot = document.getElementById("map");
+      const floorRows = (mapRoot.children || []).filter(c => String(c.className).indexOf("map-floor-row") >= 0);
+      ok("方案05：renderMap 依 CONFIG.mapLayout 由層 0 排至 BOSS 頂層",
+        floorRows.length === CONFIG.mapLayout.length &&
+        floorRows[0].attributes["data-layer"] === "0" &&
+        floorRows[floorRows.length - 1].attributes["data-layer"] === String(CONFIG.mapLayout.length - 1));
+      ok("方案05：SVG 動態折線與已走過金色虛線 wire-path-visited 存在",
+        mapKids.some(c => clsOf(c).indexOf("wire-path-visited") >= 0));
+
+      // 兩段式點擊驗證
+      const savedEnterNode = enterNode;
+      let enterCount = 0, enteredTarget = null;
+      enterNode = (l, i) => { enterCount++; enteredTarget = { layer: l, index: i }; };
+      try {
+        newRun();
+        await settleAll();
+        renderMap();
+        const reachNodes = walkMapEls(mapRoot).filter(c =>
+          clsOf(c).indexOf("node") >= 0 && clsOf(c).indexOf("reachable") >= 0);
+        ok("方案05：第 0 層存在可選節點", reachNodes.length === CONFIG.mapLayout[0]);
+        if (reachNodes.length >= 2) {
+          reachNodes[0].dispatch("pointerdown");
+          eq("方案05：第 1 次點擊僅進入 armed 預覽、未觸發 enterNode", enterCount, 0);
+          ok("方案05：第 1 次點擊掛上 armed、移除再按進入提示框且其餘可選節點維持亮起",
+            reachNodes[0].classList.contains("armed") &&
+            reachNodes[0].innerHTML.indexOf("node-arm-badge") < 0 &&
+            !reachNodes[1].classList.contains("dimmed"));
+          // 切換另一顆可選節點
+          reachNodes[1].dispatch("pointerdown");
+          eq("方案05：點擊另一節點只切換預覽、不觸發 enterNode", enterCount, 0);
+          ok("方案05：預覽切換至第二顆節點",
+            !reachNodes[0].classList.contains("armed") && reachNodes[1].classList.contains("armed"));
+          // 點擊空白處取消預覽
+          clearMapArm();
+          ok("方案05：取消預覽後清除 armed 狀態",
+            !reachNodes[1].classList.contains("armed"));
+          // 重新兩段確認進入
+          reachNodes[0].dispatch("pointerdown");
+          eq("方案05：再次點第 1 下仍未進入", enterCount, 0);
+          const prevQuick = CONFIG.screenTransition;
+          CONFIG.screenTransition = false;
+          reachNodes[0].dispatch("pointerdown");
+          CONFIG.screenTransition = prevQuick;
+          eq("方案05：第 2 次點擊同一已鎖定節點才觸發 enterNode", enterCount, 1);
+          ok("方案05：傳入正確層與索引", enteredTarget && enteredTarget.layer === 0 && enteredTarget.index === 0);
+        }
+      } finally {
+        enterNode = savedEnterNode;
+      }
+
+      // 永久顯示驗證（無收合／展開按鈕）
+      showScreen("map");
+      await settleAll();
+      ok("方案05：地圖面板與燈燈台詞永久顯示，不帶收合狀態",
+        !screenMap.classList.contains("is-drawer-collapsed") &&
+        !document.getElementById("lamp-map-message").classList.contains("is-hidden"));
+    }
 
     battle.active = false;
     battle.gameOver = true;
@@ -5098,6 +5426,18 @@ const TEST_CODE = `
     eq("i18n：怪物英文全到齊", Object.keys(MONSTER_TYPES).filter(k => !(LANG_EN.data.monsters[k] && LANG_EN.data.monsters[k].name)).length, 0);
     eq("i18n：節點英文全到齊", Object.keys(NODE_NAMES).filter(k => !LANG_EN.data.nodes[k]).length, 0);
     eq("i18n：卡包英文全到齊", POST_PACKS.filter(p => !(LANG_EN.data.packs[p.kind] && LANG_EN.data.packs[p.kind].name)).length, 0);
+    eq("i18n：卡牌放置條件英文全到齊",
+      Object.values(MECHANISMS).filter(card => card.req?.text && !LANG_EN.data.reqTexts[card.req.text]).length, 0);
+    const hasHan = value => typeof value !== "string" || /[\u3400-\u9fff]/.test(value);
+    const translatedData = [
+      ...Object.keys(MECHANISMS).flatMap(key => [LANG_EN.data.cards[key]?.name, LANG_EN.data.cards[key]?.desc]),
+      ...Object.keys(FUNC_CARDS).flatMap(key => [LANG_EN.data.funcs[key]?.name, LANG_EN.data.funcs[key]?.desc]),
+      ...Object.keys(DICE_TRAITS).flatMap(key => [LANG_EN.data.dice[key]?.name, LANG_EN.data.dice[key]?.desc]),
+      ...Object.keys(MONSTER_TYPES).flatMap(key => [LANG_EN.data.monsters[key]?.name, LANG_EN.data.monsters[key]?.desc]),
+      ...Object.values(LANG_EN.data.reqTexts),
+      ...POST_PACKS.flatMap(pack => Object.values(LANG_EN.data.packs[pack.kind] || {})),
+    ];
+    eq("i18n：遊戲資料名稱、描述與條件均無中文殘留", translatedData.filter(hasHan).length, 0);
 
     // 切到英文：不重載頁面，資料層、文件語言與既有／資料型 DOM 即時更新
     const titleScreen = document.getElementById("screen-title");
@@ -5120,7 +5460,60 @@ const TEST_CODE = `
     eq("i18n：文件語言切到英文", document.documentElement.lang, "en");
     eq("i18n：文件標題切到英文", document.title, "PIXEL DUNGEON — Roguelike Deckbuilder");
     // 字串與模板翻譯（英文模式下才啟用）
+    eq("i18n：聖泉標題在圖示獨立後仍翻譯", I18N.t("聖泉雙路線獻祭"), "Shrine: Choose an Offering");
+    eq("i18n：HUD 輔助文字翻譯", I18N.t("查看目前牌組"), "View Current Deck");
+    eq("i18n：營火奇遇標題翻譯", I18N.t("燈燈營火奇遇"), "Lampy's Campfire Encounter");
+    eq("i18n：營火祝福按鈕翻譯", I18N.t("下場戰鬥開局 +15 護盾"), "+15 starting Shield in the next battle");
+    eq("i18n：卡牌放置條件翻譯", LANG_EN.data.reqTexts["放置時扣 5 行動值"], "Costs 5 AP to place");
+    const lampCopy = [
+      ...Object.values(LAMP_LOADOUT_LINES).flat(),
+      ...Object.values(LAMP_REPORT_LINES).flatMap(lines => lines.flatMap(line => [line.tag, line.text])),
+    ];
+    eq("i18n：燈燈流派與戰報文案全翻譯",
+      lampCopy.filter(copy => /[\u3400-\u9fff]/.test(I18N.t(copy))).length, 0);
     eq("i18n：靜態字串翻譯", I18N.t("確認攻擊"), "Confirm Attack");
+    eq("i18n：乘區共鳴標籤", I18N.t("共鳴"), "Resonance");
+    eq("i18n：乘區狙擊標籤", I18N.t("狙擊"), "Snipe");
+    eq("i18n：乘區破防標籤", I18N.t("破防"), "Expose");
+    eq("i18n：乘區不屈標籤", I18N.t("不屈"), "Defiance");
+    const savedActiveMultZones = activeMultZones;
+    const savedMultZonePref = multZonePref;
+    try {
+      multZonePref = true;
+      activeMultZones = () => [
+        { label: "共鳴", val: "×1.2" }, { label: "狙擊", val: "×1.5" },
+        { label: "破防", val: "+30%" }, { label: "不屈", val: "×2" },
+      ];
+      paintMultZone();
+      const multHtmlEn = document.getElementById("mult-zone-chips").innerHTML;
+      ok("i18n：乘區渲染完整英文並保留倍率", ["Resonance", "Snipe", "Expose", "Defiance", "×1.2"].every(s => multHtmlEn.includes(s)) &&
+        !/[\u4e00-\u9fff]/.test(multHtmlEn));
+      eq("i18n：乘區開關英文", document.getElementById("mult-zone-toggle").textContent, "Multipliers: ON");
+      activeMultZones = () => [];
+      paintMultZone();
+      ok("i18n：無乘區渲染英文", document.getElementById("mult-zone-chips").innerHTML.includes("No multipliers"));
+      multZonePref = false;
+      paintMultZone();
+      eq("i18n：乘區關閉英文", document.getElementById("mult-zone-toggle").textContent, "Multipliers: OFF");
+    } finally {
+      activeMultZones = savedActiveMultZones;
+      multZonePref = savedMultZonePref;
+      paintMultZone();
+    }
+    eq("i18n：聖物展開按鈕", I18N.t("▼ 展開剩餘聖物（2）"), "▼ Show 2 more relics");
+    eq("i18n：聖物收合按鈕", I18N.t("▲ 收起聖物"), "▲ Hide Relics");
+    eq("i18n：致命警告動態數字", I18N.t("敵方下回合預估造成 8,324 傷害，超過目前生命與護盾，可能致命！"), "Estimated incoming damage next turn: 8,324 — exceeds your current HP and Shield; potentially lethal!");
+    eq("i18n：熔合提醒", I18N.t("棋盤已有相鄰融合材料，按下攻擊即可觸發融合。"), "Adjacent fusion materials are on the board. Confirm Attack to fuse them.");
+    const lethalMarkupEn = lampBattleAlertMarkup({
+      id: "lethal-attack",
+      label: "致命警示",
+      text: "敵方下回合預估造成 8324 傷害，超過目前生命與護盾，可能致命！",
+    });
+    ok("i18n：戰鬥警告 HTML 僅使用英文標籤", lethalMarkupEn.indexOf("LETHAL WARNING") >= 0 &&
+      lethalMarkupEn.indexOf("Estimated incoming damage next turn: 8324") < 0 &&
+      !/[\u4e00-\u9fff]/.test(lethalMarkupEn));
+    eq("i18n：無聖物提示", I18N.t("尚無聖物（精英／BOSS 掉落；商店可購永久強化）"),
+      "No relics yet (dropped by Elites/Bosses; permanent upgrades purchasable in the shop)");
     eq("i18n：動態模板：回合", I18N.t("第 3 回合"), "Turn 3");
     eq("i18n：動態模板：怪物意圖", I18N.t("下回合: 攻擊 2"), "Next turn: Attack 2");
     eq("i18n：動態模板：行動點", I18N.t("行動點：2 / 2"), "Action Points: 2 / 2");
@@ -5280,6 +5673,7 @@ const TEST_CODE = `
     eq("聖物：候選最多 3 個", T.byId["relic-popup-cards"].children.length, 3);
     eq("聖物：彈出時未自動入欄", run.relics.length, 0);
     T.byId["relic-popup-cards"].children[0].dispatch("pointerdown");
+    T.byId["relic-popup-confirm"].dispatch("click");
     eq("聖物：領取後寫入 run.relics", run.relics.length, 1);
     ok("聖物：領取後彈窗關閉", T.byId["relic-popup"].classList.contains("hidden"));
     ok("聖物：領取後進獎勵卡畫面", T.byId["screen-reward"].classList.contains("active"));
@@ -5293,6 +5687,7 @@ const TEST_CODE = `
     battleVictory();
     eq("聖物：剩 2 個時只列 2 個候選", T.byId["relic-popup-cards"].children.length, 2);
     T.byId["relic-popup-cards"].children[0].dispatch("pointerdown");
+    T.byId["relic-popup-confirm"].dispatch("click");
     eq("聖物：降級領取同樣入欄（達上限 5）", run.relics.length, 5);
     // 全持有／已達上限：不彈窗，直接進獎勵畫面
     battle.nodeType = "elite";
@@ -6088,12 +6483,18 @@ const TEST_CODE = `
       setItem: (k, v) => { store[k] = String(v); },
       removeItem: (k) => { delete store[k]; },
     };
+    tutorialSeenThisPage = false;
     ok("教學記憶：沒看過 → 自動播放", tutorialShouldAutoStart() === true);
     markTutorialSeen();
     eq("教學記憶：寫入 localStorage", store[TUTORIAL_SEEN_KEY], "1");
     ok("教學記憶：看過後不再自動彈出", tutorialShouldAutoStart() === false);
+    tutorialSeenThisPage = false;   // 模擬重新載入頁面，確認由 localStorage 記憶阻止重播
+    ok("教學記憶：重新載入後仍不重播", tutorialShouldAutoStart() === false);
     delete globalThis.localStorage;
-    ok("教學記憶：沒有 localStorage 也不報錯（視為沒看過）", tutorialShouldAutoStart() === true);
+    tutorialSeenThisPage = false;
+    ok("教學記憶：沒有 localStorage 時，未看過仍可自動播放", tutorialShouldAutoStart() === true);
+    markTutorialSeen();
+    ok("教學記憶：沒有 localStorage 時同頁也不重播", tutorialShouldAutoStart() === false);
   }
 
   /* ===== v1.6.0 敵方紫色卡牌（AI 3）：拿起＝紫卡、放下＝立繪＋敵軍數字／機制卡 ===== */
@@ -6113,7 +6514,8 @@ const TEST_CODE = `
     const numCell = buildBoardCell(0, 1, {}, "off");
     const numHtml = String(numCell.innerHTML);
     ok("紫卡：拿起狀態渲染卡面 .ep-card", numHtml.indexOf("ep-card ep-card-num") >= 0);
-    ok("紫卡：數字卡卡面中央是大號點數", numHtml.indexOf('ep-num-value">5<') >= 0);
+    ok("紫卡：數字卡中央數值使用共用自適應字級",
+      numHtml.indexOf('<span class="ep-num-value" style="font-size:' + fitNumberFontSize("5", 22) + 'px">5</span>') >= 0);
     ok("紫卡：同一份 DOM 內保留立繪 .ep-fig（放下時才顯示）", numHtml.indexOf("ep-fig") >= 0);
     ok("紫卡：敵格一樣不可互動（零監聽）", Object.keys(numCell.listeners || {}).length === 0);
     ok("紫卡：data-desc 說明是敵方數字卡",
@@ -6548,6 +6950,18 @@ const TEST_CODE = `
     placeCardAt(n1, 0, 0);
     eq("開局三選一：雙生坩堝首張數字牌複製到手牌", battle.hand.length, 1);
     eq("開局三選一：複製品同點同星且為臨時卡", [battle.hand[0].min, battle.hand[0].level, !!battle.hand[0].temp], [8, 2, true]);
+
+    // 音效／環境音：新音效鍵與樓層環境音切換
+    ok("音效：新增 depart 音檔與 lift/ui/error/tech 合成鍵",
+      !!SFX_FILES.depart && !!SFX_SYNTH.lift && !!SFX_SYNTH.ui && !!SFX_SYNTH.error && !!SFX_SYNTH.tech);
+    sfx.syncAmbience("rest");
+    eq("環境音：休息點切換為溪流聲", sfx._ambience.desired, "creek");
+    sfx.syncAmbience("battle", "neon");
+    eq("環境音：霓虹層切換為 neon 環境音", sfx._ambience.desired, "neon");
+    sfx.syncAmbience("battle", "core");
+    eq("環境音：熔爐層切換為 core 環境音", sfx._ambience.desired, "core");
+    sfx.syncAmbience("title");
+    eq("環境音：主畫面清除環境音", sfx._ambience.desired, null);
     placeCardAt(makeCard({ type: "number", min: 5, max: 5 }), 0, 1);
     eq("開局三選一：同回合第二張不再複製", battle.hand.length, 1);
 
@@ -7260,7 +7674,7 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
     [screensSrc.indexOf("merge-swap-btn") >= 0, "screens.js 順序敏感配方有交換順序鈕"],
     [screensSrc.indexOf("配方一覽") >= 0, "screens.js 有配方一覽按鈕與彈窗"],
     /* ===== v1.3.3 BOSS 溫和指數 ===== */
-    [/hpFactor = nodeType === "boss" \? 1\.6 : randFloat\(1\.5, 3\)/.test(screensSrc),
+    [/hpFactor = nodeType === "boss" \? 1\.6 : \(nodeType === "elite" \? 1\.52 : 1\.45\)/.test(screensSrc),
       "screens.js BOSS 血量溫和指數 ×1.6"],
     /* ===== v1.3.4 打擊感（Juice） ===== */
     [/n >= 50[\s\S]{0,60}big-blast[\s\S]{0,80}n >= 15[\s\S]{0,60}big-hit/.test(fxSrc),
@@ -7296,8 +7710,16 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
     [html.indexOf("id=\"monster-strip\"") < 0 && html.indexOf("id=\"log-btn\"") >= 0 &&
       html.indexOf("id=\"battle-side\"") >= 0,
       "v1.5.1 縮圖 DOM 已移除；日誌收折鈕／戰情側欄仍在"],
-    [battleUiSrc.indexOf("function mechBadgeText") >= 0 && battleUiSrc.indexOf("mechBadgeHtml") >= 0,
-      "battle-ui.js 機制卡效果徽章"],
+    [battleUiSrc.indexOf("function mechBadgeText") >= 0 && battleUiSrc.indexOf("mechBadgeHtml") >= 0 &&
+      battleUiSrc.indexOf("function mechFlipInnerHtml") >= 0 &&
+      css.indexOf(".mech-flipper {") >= 0 &&
+      css.indexOf(".cell.mech.mech-flipped:not(.multi-body) .mech-flipper") >= 0 &&
+      css.indexOf(".cell.mech.mech-active:not(.multi-body) .mech-flipper") >= 0 &&
+      bfSrc.indexOf('"mech-flipped"') >= 0 &&
+      fxSrc.indexOf('"mech-flipped"') >= 0 &&
+      css.indexOf(":hover .mech-flipper") < 0 &&
+      css.indexOf("rotateY(180deg)") >= 0,
+      "battle-ui.js 機制卡極簡主圖＋生效回合 3D 翻轉（取消游標懸停翻轉）"],
     [battleUiSrc.indexOf("function renderMonsterStrip") < 0,
       "v1.5.1 battle-ui.js 縮圖條函式已移除（怪物站上 5×5 主棋盤）"],
     [battleUiSrc.indexOf("function renderBattleSide") >= 0, "battle-ui.js 戰情側欄"],
@@ -7417,7 +7839,7 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
     [fxSrc.indexOf("function clearBattleFx") >= 0 && fxSrc.indexOf("FX_TRANSIENT_CLASSES") >= 0,
       "fx.js 特效清場函式（光球／跳字／火花／衝擊波／殘影）"],
     [battleSrc.indexOf("setResolving(false);") >= 0, "battle.js 開新戰鬥防禦性解鎖"],
-    [screensSrc.indexOf("clearBattleFx();") >= 0, "screens.js 敗北離場清特效"],
+    [screensSrc.indexOf("clearBattleFx(") >= 0, "screens.js 敗北離場清特效"],
     [css.indexOf(".tut-focus {") >= 0 && css.indexOf("@keyframes tutPulse") >= 0 &&
       css.indexOf("0 0 0 4px #ff3b30") >= 0,
       "CSS 教學焦點強化（.tut-focus 4px 亮紅外框＋金黃光暈＋tutPulse）"],
@@ -7425,6 +7847,21 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
       "CSS 教學可放空格綠色虛線提示（board 階段）"],
     [tutorialSrc.indexOf("setTutDropHints") >= 0 && tutorialSrc.indexOf('"tut-focus"') >= 0,
       "tutorial.js 掛 tut-focus 與棋盤可放格提示"],
+    [html.indexOf('id="guide-spotlight"') >= 0 &&
+      css.indexOf("#guide-spotlight {") >= 0 &&
+      css.indexOf(".spot-curtain {") >= 0 &&
+      tutorialSrc.indexOf("function updateGuideSpotlight()") >= 0 &&
+      tutorialSrc.indexOf("function onTutorialIntroDone()") >= 0 &&
+      tutorialSrc.indexOf("function tutorialCanConfirm()") >= 0 &&
+      tutorialSrc.indexOf("function tutorialAllowHandCard(") >= 0 &&
+      bfSrc.indexOf("tutorialCanConfirm()") >= 0 &&
+      tutorialSrc.indexOf('"hand-mech"') >= 0 &&
+      tutorialSrc.indexOf("window.innerWidth") >= 0 &&
+      fxSrc.indexOf("function showRoundBanner(n, done)") >= 0 &&
+      battleSrc.indexOf("onTutorialIntroDone()") >= 0 &&
+      mainSrc.indexOf('"guide-spotlight"') >= 0 &&
+      mapSrc.indexOf('"guide-spotlight"') >= 0,
+      "新手教學聚光燈：等開戰/第1回合播完、紅白卡點選引導放盤、暗幕自適應視窗"],
     [battleUiSrc.indexOf("function buildBoardCell") >= 0 &&
       battleUiSrc.indexOf("function renderBoardCellsAt") >= 0,
       "battle-ui.js 單格建構＋局部重繪函式"],
@@ -7489,8 +7926,8 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
           fxSrc.indexOf("function showBattleStartBanner(done)") >= 0 &&
           fxSrc.indexOf('getElementById("battle-start-banner")') >= 0 &&
           fxSrc.indexOf('sfx.play("start")') >= 0 &&
-          battleSrc.indexOf("showBattleStartBanner(() => showRoundBanner(1))") >= 0 &&
-          battleSrc.indexOf("showBattleStartBanner") < battleSrc.indexOf("showRoundBanner(1)") &&
+          battleSrc.indexOf("showBattleStartBanner(() => showRoundBanner(1") >= 0 &&
+          battleSrc.indexOf("showBattleStartBanner") < battleSrc.indexOf("showRoundBanner(1") &&
           /\.round-banner\.battle-start\.show \{ animation: rbFade 1\.6s/.test(css) &&
           /html\[data-font-size\] \.rb-title \{[^}]*34px/.test(css);
       })(),
@@ -7678,7 +8115,7 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
       css.indexOf("#battle-view.is-gauntlet .damage-panel") < 0,
       "v1.5.3 DAMAGE 框預設隱藏、僅確認攻擊結算期間浮現"],
     [/#battle-view\.is-gauntlet \.cell\.enemy-pawn \.ep-fig svg,[^}]*width: 64px;[^}]*height: 64px;/.test(css) &&
-      /#battle-view\.is-gauntlet \.ep-fig \.enemy-atk \{[^}]*top: -18px;/.test(css),
+      /#battle-view\.is-gauntlet \.ep-fig \.enemy-atk \{[^}]*top: -34px;/.test(css),
       "v1.5.5 放下態並排立繪 64px＋攻擊力徽章懸浮頭頂"],
     [mainSrc.indexOf("setBoardLift(false)") >= 0 && mainSrc.indexOf('"lift-btn"') >= 0,
       "main.js 確認攻擊自動放下＋切換鈕接線"],    [battleUiSrc.indexOf('x.card.owner === "enemy"') >= 0 &&
@@ -7918,6 +8355,10 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
       /firstStop = stopped && liftLast\.stopped !== true/.test(mapSrc) &&
       css.indexOf("will-change: background-position") < 0,
       "電梯視差：transform 位移、倍率／減少動態快取、到站煞車回彈"],
+    [["ambience_gear.wav", "ambience_neon.wav", "ambience_core.wav", "ambience_creek.wav", "depart.wav",
+      "ui.wav", "lift.wav", "close.wav", "forge.wav", "bell.wav"]
+      .every(name => fs.existsSync(path.join(ROOT, "assets", "audio", name))),
+      "音效資源：新增壓縮環境音與按鈕／過場音檔存在"],
     [["lift-tower-far.svg", "lift-tower-mid.svg", "lift-gear.svg", "lift-neon.svg",
       "lift-atrium.svg", "lift-core.svg", "lift-fore.svg", "lift-dust.svg"].every(f => {
       const fp = path.join(ROOT, "assets", f);
@@ -7948,7 +8389,7 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
         playerSlice.indexOf('id="player-avatar"') >= 0 &&
         playerSlice.indexOf("player-turn-banner") >= 0;
     })(), "UI 精簡：僅主畫面（放大 32px）與頂部 HUD 保留設置鈕；戰鬥側移除玩家框僅留大回合橫幅"],
-    [css.indexOf("#app:has(#screen-battle.active) > h1:first-child") >= 0 &&
+    [html.indexOf("<h1>◆ PIXEL DUNGEON ◆</h1>") < 0 &&
       /\.bv-monster \{[^}]*width: 400px;[^}]*margin-left: -200px;/.test(css) &&
       /#monster-hp-wrap \{[^}]*height: 24px;/.test(css) &&
       /#monster-hp-wrap \.hp-text \{[^}]*top: 50%;[^}]*translate\(-50%, -50%\)/.test(css) &&
@@ -7966,7 +8407,7 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
       const bgSection = css.slice(css.indexOf("#bg-lift {"), css.indexOf("}", css.indexOf("#bg-lift {")));
       const kfs = [
         "cellGlow", "frozenPulse", "mechShimmer", "shieldBreath", "exposedPulse",
-        "orbPulse", "tutPulse", "tutDropPulse", "fuseArrowGlow",
+        "orbPulse", "tutPulse", "tutDropPulse", "fuseArrowGlow", "guideSpotPulse",
       ].every(name => {
         const idx = css.indexOf("@keyframes " + name);
         const body = idx >= 0 ? css.slice(idx, css.indexOf("}\n", idx) + 1) : "";
@@ -8011,7 +8452,7 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
       css.indexOf(".cell.enemy-pawn.true-lethal::after") >= 0 &&
       css.indexOf(".splash-breakdown {") >= 0 &&
       css.indexOf("#mult-zone-bar {") >= 0 &&
-      css.indexOf(".cell.enemy-pawn .ep-hp {") >= 0 &&
+      css.indexOf(".cell.enemy-pawn .ep-hp {") < 0 &&
       css.indexOf(".hp-true-tag {") >= 0 &&
       css.indexOf("}\\\n") < 0 &&
       !/border-radius:\s*(?!0)[0-9]/.test(css.slice(css.indexOf("v1.7.25 出招前可讀性"))),
@@ -8019,7 +8460,7 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
     [/function fusionTruePreview\(\)[\s\S]{0,900}fieldMergePreviewPairs\(\)/.test(bfSrc) &&
       /function scheduleFusionHints\(\)[\s\S]{0,700}paintBattlePreviews\(\)/.test(battleUiSrc) &&
       battleUiSrc.indexOf("function paintPreBattleZones()") >= 0 &&
-      battleUiSrc.indexOf("100 - remainPct") >= 0 &&
+      battleUiSrc.indexOf("(cut / maxHp) * 100") >= 0 &&
       battleUiSrc.indexOf("roundTrue") >= 0 &&
       battleUiSrc.indexOf("MULT_ZONE_KEY") >= 0 &&
       battleUiSrc.indexOf("localStorage.setItem") >= 0,
@@ -8073,6 +8514,8 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
   /* v1.7.25：真傷預扣／斬殺判定／拆解列／乘區徽章開關與持久化 */
   {
     const stmts = [
+      "const savedRelics = run.relics, savedMonsterConfig = battle.monsterConfig;",
+      "run.relics = []; battle.monsterConfig = { abyssRules: 0 };",
       "if (typeof localStorage === 'undefined') { globalThis.localStorage = { _v: {}, getItem: function (k) { return this._v[k] === undefined ? null : this._v[k]; }, setItem: function (k, v) { this._v[k] = String(v); } }; }",
       "battle.animating = false; battle.gameOver = false; battle.phase = 'PLACE';",
       "battle.tutorial = false; battle.round = 1; battle.shrineFusionJump = 0; battle.fieldMergeUsed = false;",
@@ -8095,25 +8538,26 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
       "const stripShown = !!strip && !strip.classList.contains('hidden');",
       "const stripText = strip ? String(strip.innerHTML) : '';",
       "const tag = document.getElementById('monster-hp-true-tag');",
-      "const tagShown = !!tag && !tag.classList.contains('hidden') && String(tag.innerHTML) === '-16' && String(tag.getAttribute('title')).indexOf('剩 12') >= 0;",
+      "const tagShown = !!tag && !tag.classList.contains('hidden') && String(tag.textContent) === '-16' && String(tag.getAttribute('title')).indexOf('剩 12') >= 0;",
       "const barPctOk = String(trueBar.style.left) === '42.9%' && String(trueBar.style.width) === '57.1%';",
-      "battle.monsterHp = 8; battle.monsterMaxHp = 8;",
+      "const originalPieces = battle.enemyPieces; battle.enemyPieces = [originalPieces[0]];",
+      "syncMonsterHpFromPieces(); battle.monsterMaxHp = 8;",
       "paintPreBattleZones();",
-      "const fullOk = trueBar.classList.contains('is-full') && String(trueBar.style.width) === '100%' && String(tag.innerHTML) === '-16';",
-      "battle.monsterHp = 28; battle.monsterMaxHp = 28;",
+      "const fullOk = trueBar.classList.contains('is-full') && String(trueBar.style.width) === '100%' && String(tag.textContent) === '-8';",
+      "battle.enemyPieces = originalPieces; syncMonsterHpFromPieces(); battle.monsterMaxHp = 28;",
       "paintPreBattleZones();",
-      "battle.monsterHp = 20;",
+      "battle.enemyPieces = [originalPieces[0], { ...originalPieces[1], hp: 12 }]; syncMonsterHpFromPieces();",
       "paintPreBattleZones();",
-      "const gapOk = String(trueBar.style.left) === '14.3%' && String(trueBar.style.width) === '85.7%'; ",
-      "battle.monsterHp = 28;",
+      "const gapOk = String(trueBar.style.left) === '14.3%' && String(trueBar.style.width) === '57.1%'; ",
+      "battle.enemyPieces = originalPieces; syncMonsterHpFromPieces();",
       "paintPreBattleZones();",
       "renderBattle();",
       "const board = document.getElementById('board');",
       "const lethalCells = board.children.filter(el => el && String(el.className).indexOf('true-lethal') >= 0).length;",
-      "const epBars = board.children.filter(el => el && String(el.innerHTML).indexOf('ep-hp-true') >= 0).length;",
+      "const epBars = board.children.filter(el => el && String(el.innerHTML).indexOf('class=\"ep-hp') >= 0).length;",
       "const hp8 = board.children[0] ? String(board.children[0].innerHTML) : '';",
       "const hp20 = board.children[4] ? String(board.children[4].innerHTML) : '';",
-      "const hpBarOk = epBars === 2 && hp8.indexOf('width:0%') >= 0 && hp8.indexOf('width:100%') >= 0 && hp20.indexOf('width:60%') >= 0 && hp20.indexOf('width:40%') >= 0;",
+      "const hpBarOk = epBars === 0 && hp8.indexOf('ep-hp') < 0 && hp20.indexOf('ep-hp') < 0;",
       "battle.board[2][2] = null; battle.board[2][3] = null;",
       "paintPreBattleZones();",
       "const hiddenAfter = trueBar.classList.contains('hidden') && strip.classList.contains('hidden') && tag.classList.contains('hidden');",
@@ -8129,24 +8573,25 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
       "const chips = String(document.getElementById('mult-zone-chips').innerHTML);",
       "const barVisible = !document.getElementById('mult-zone-bar').classList.contains('hidden');",
       "setMultZoneEnabled(false);",
-      "const barStill = !document.getElementById('mult-zone-bar').classList.contains('hidden') && document.getElementById('mult-zone-chips').classList.contains('hidden');",
+      "const barStill = !document.getElementById('mult-zone-bar').classList.contains('hidden') && document.getElementById('mult-zone-chips').classList.contains('collapsed');",
       "const stored = localStorage.getItem('pd_mult_zone');",
       "setMultZoneEnabled(true);",
       "const reopened = String(document.getElementById('mult-zone-chips').innerHTML).indexOf('共鳴') >= 0;",
+      "run.relics = savedRelics; battle.monsterConfig = savedMonsterConfig;",
       "return { groups: tp.groups, splashEach: tp.splashEach, base: tp.base, bonus: tp.bonus, lethal: tp.lethalPieces.length, barShown: barShown, stripShown: stripShown, stripText: stripText, lethalCells: lethalCells, hpBarOk: hpBarOk, tagShown: tagShown, barPctOk: barPctOk, fullOk: fullOk, gapOk: gapOk, epBars: epBars, hp8: hp8, hp20: hp20, hiddenAfter: hiddenAfter, pendingChips: pendingChips, chips: chips, barVisible: barVisible, barStill: barStill, reopened: reopened, stored: stored };",
     ];
     const r = JSON.parse(vm.runInContext(
       "JSON.stringify((function(){" + stmts.join("\n") + "})())", ctx));
     const tpOk = r.groups === 1 && r.splashEach === 8 && r.base === 8 && r.bonus === 0 && r.lethal === 1;
-    report(tpOk, "真傷試算：1 組／每敵棋 9／基礎 9＋成長 0，斬殺只標 8 HP 那顆", JSON.stringify(r));
+    report(tpOk, "真傷試算：1 組／每敵棋 8／基礎 8＋成長 0，斬殺只標 8 HP 那顆", JSON.stringify(r));
     const paintOk = r.barShown && r.stripShown && r.tagShown && r.stripText.indexOf("基礎 8") >= 0 &&
       r.stripText.indexOf("成長/連動 +0") >= 0 && r.stripText.indexOf("真傷濺射") >= 0 &&
       r.lethalCells === 1 && r.hiddenAfter;
     report(paintOk, "血條真傷預扣＋拆解列＋格內斬殺角標，無真傷時全部隱藏", JSON.stringify(r));
     report(r.barPctOk, "真傷段長度按血量比例：28 血吃 16 真傷 → 實心 42.9%／斜紋 57.1%", JSON.stringify(r));
-    report(r.fullOk, "真傷吃滿血量時斜紋 100%、掛 is-full，牌面仍顯示回合累計 -16", JSON.stringify(r));
-    report(r.gapOk, "斜紋貼齊右緣：20/28 血吃 16 真傷 → 實心 14.3%／斜紋 85.7%", JSON.stringify(r));
-    report(r.hpBarOk, "敵棋個別血條：8/8 吃 8 真傷剩 0、20/20 剩 12，斜紋區段各自正確", JSON.stringify(r));
+    report(r.fullOk, "真傷吃滿血量時斜紋 100%、掛 is-full，標籤只顯示實際扣血 -8", JSON.stringify(r));
+    report(r.gapOk, "斜紋只覆蓋目前血量：20/28 血吃 16 真傷 → left 14.3%／width 57.1%", JSON.stringify(r));
+    report(r.hpBarOk, "敵方怪物卡不顯示個別血條（HP 計算仍保留）", JSON.stringify(r));
     const multOk = r.chips.indexOf("共鳴") >= 0 && r.chips.indexOf("狙擊") >= 0 &&
       r.chips.indexOf("破防") >= 0 && r.chips.indexOf("不屈") >= 0 &&
       r.chips.indexOf("總傷害") < 0 && r.chips.indexOf("總傷") < 0 &&
@@ -8154,6 +8599,306 @@ const testBody = TEST_CODE.replace(/\/\*\s*=====([\s\S]*?)=====\s*\*\//g, (_m, t
     report(multOk, "乘區徽章亮燈（無總傷字樣）＋關閉後面板仍在、可再打開、localStorage 記憶", JSON.stringify(r));
     const pendingOk = r.pendingChips.indexOf("狙擊") >= 0 && r.pendingChips.indexOf("×1.5") >= 0;
     report(pendingOk, "棋盤上待結算的狙擊物品卡立即亮燈（×1.5）", JSON.stringify(r.pendingChips));
+    const figSample = vm.runInContext(
+      "enemyPieceInnerHtml({ r: 0, c: 0, attack: 3, hp: 10, maxHp: 20, alive: true, owner: 'enemy' }, { warnAtk: '2', warnFrom: '3', trueCut: 4 })",
+      ctx);
+    const figCssBlock = css.slice(css.indexOf("/* 放下態敵棋："), css.indexOf("/* 鎖定瞄準態："));
+    report(figSample.indexOf("ep-atk-main down") >= 0 &&
+      figSample.indexOf("ep-atk-base") >= 0 &&
+      figCssBlock.indexOf("max-width: none;") >= 0 &&
+      figCssBlock.indexOf("width: max-content;") >= 0 &&
+      figCssBlock.indexOf("overflow: hidden;") >= 0 &&
+      figCssBlock.indexOf("border-radius: 6px !important;") >= 0 &&
+      figCssBlock.indexOf(".ep-atk-main.up::before { content: \"\\25B2\"; }") >= 0 &&
+      figCssBlock.indexOf(".ep-atk-main.down::before { content: \"\\25BC\"; }") >= 0 &&
+      figCssBlock.indexOf(".ep-atk-base::before") < 0,
+      "小怪物狀態條：保留紅白圓角設計、修復重疊並將升降三角移至紅框現值");
+    const swarmCheck = JSON.parse(vm.runInContext(`JSON.stringify((function(){
+      const oldProps = el => { const m = {}; if (el && el.style) { el.style.setProperty = (k, v) => { m[k] = v; }; } return m; };
+      battle.enemyPieces = [
+        { id: "s0", r: 0, c: 2, attack: 3, hp: 10, maxHp: 10, alive: true, cleared: false, owner: "enemy" },
+        { id: "s1", r: 1, c: 2, attack: 3, hp: 10, maxHp: 10, alive: true, cleared: false, owner: "enemy" },
+        { id: "s2", r: 2, c: 2, attack: 3, hp: 10, maxHp: 10, alive: true, cleared: false, owner: "enemy" },
+      ];
+      battle.board = Array.from({ length: 5 }, () => Array(5).fill(null));
+      const cells = [0, 1, 2].map(r => {
+        const origCreate = document.createElement;
+        const bag = {};
+        document.createElement = tag => { const el = origCreate(tag); el._props = {}; el.style = { setProperty(k, v) { el._props[k] = v; } }; return el; };
+        const built = buildBoardCell(r, 2, {}, "diff");
+        document.createElement = origCreate;
+        return { cls: built.className, dx: parseInt((built._props && built._props["--ep-dx"]) || "0", 10) };
+      });
+      return cells;
+    })())`, ctx));
+    report(swarmCheck.every(x => x.cls.indexOf("ep-spread") >= 0) &&
+      new Set(swarmCheck.map(x => x.dx)).size === 3 &&
+      Math.abs(swarmCheck[1].dx - swarmCheck[0].dx) >= 80 &&
+      css.indexOf(".cell.enemy-pawn.ep-spread .ep-fig") >= 0,
+      "群怪舞台展開：同欄多怪自動以 --ep-dx 等距展開（間距 >= 80px 不重疊）");
+    const langUiCheck = JSON.parse(vm.runInContext("JSON.stringify(LANG_EN.ui)", ctx));
+    report(
+      html.indexOf('id="map-drawer"') < 0 &&
+      html.indexOf('id="map-drawer-handle"') < 0 &&
+      html.indexOf('id="map-led-bar"') < 0 &&
+      html.indexOf('id="lamp-map-toggle"') < 0 &&
+      html.indexOf('id="map-preview-bar"') < 0 &&
+      css.indexOf("flex-direction: column-reverse;") >= 0 &&
+      css.indexOf("gap: 14px;") >= 0 &&
+      css.indexOf("@keyframes wireCharge") >= 0 &&
+      css.indexOf("@keyframes wireIdleBreath") >= 0 &&
+      css.indexOf("@keyframes wireSignalBreath") >= 0 &&
+      css.indexOf(".wire-path-visited") >= 0 &&
+      !/#bg-lift[\s\S]{0,400}filter:\s*blur\(/i.test(css) &&
+      css.indexOf(".node-arm-badge") < 0,
+      "置中無框地圖：由底層往上／90° SVG 折線／雙拍呼吸／兩段式預覽／無提示框／零 blur");
+    report(
+      html.indexOf('id="hud-diff-btn"') >= 0 &&
+      html.indexOf('id="hud-diff-dropdown"') >= 0 &&
+      html.indexOf('data-px-icon="ui_hud_deck"') >= 0 &&
+      html.indexOf('data-px-icon="ui_hud_stairs"') >= 0 &&
+      css.indexOf(".hud-diff-btn") >= 0 &&
+      css.indexOf(".hud-diff-dropdown") >= 0 &&
+      /#hud \{[^}]*width: 100%;/.test(css),
+      "頂部常態長框：深淵難度下拉／圖示化單行欄位／橫向占滿樣式");
+    const hudDiffCheck = JSON.parse(vm.runInContext(`JSON.stringify((function(){
+      run.metaDepth = 2;
+      run.metaEdicts = { g2: "g2_2" };
+      run.cycle = 3;
+      updateHud();
+      const val = document.getElementById("hud-diff-val").textContent;
+      const dd = document.getElementById("hud-diff-dropdown");
+      const closedBefore = dd.classList.contains("hidden");
+      toggleHudDiffDropdown();
+      const openAfter = !dd.classList.contains("hidden");
+      const titleText = document.getElementById("hud-diff-dd-title").textContent;
+      const tierText = document.getElementById("hud-diff-dd-tier").textContent;
+      const statsHtml = document.getElementById("hud-diff-dd-stats").innerHTML;
+      const sum = computeHudAbyssSummary();
+      closeHudDiffDropdown();
+      const closedAfter = dd.classList.contains("hidden");
+      run.metaDepth = 0;
+      run.metaEdicts = {};
+      run.cycle = 1;
+      updateHud();
+      const standardVal = document.getElementById("hud-diff-val").textContent;
+      return { val, standardVal, closedBefore, openAfter, closedAfter, titleText, tierText, statsHtml, sum };
+    })())`, ctx));
+    report(
+      hudDiffCheck.val === "深度 2" &&
+      hudDiffCheck.standardVal === "0" &&
+      hudDiffCheck.closedBefore &&
+      hudDiffCheck.openAfter &&
+      hudDiffCheck.closedAfter &&
+      hudDiffCheck.titleText.indexOf("2 / 33") >= 0 &&
+      hudDiffCheck.tierText === "警戒" &&
+      hudDiffCheck.sum.normalHpMul >= 1 &&
+      hudDiffCheck.sum.atkMul >= 1 &&
+      hudDiffCheck.sum.armorReducePct >= 0 &&
+      hudDiffCheck.sum.shardMul === 1.5 &&
+      hudDiffCheck.statsHtml.indexOf("敵人生命倍率") >= 0 &&
+      hudDiffCheck.statsHtml.indexOf("敵人攻擊倍率") >= 0 &&
+      hudDiffCheck.statsHtml.indexOf("深淵護甲減傷") >= 0 &&
+      hudDiffCheck.statsHtml.indexOf("RDI") >= 0 &&
+      hudDiffCheck.statsHtml.indexOf("1.50x") >= 0 &&
+      hudDiffCheck.statsHtml.indexOf("怪物雙特性啟用") >= 0,
+      "頂部難度下拉：呈現深度共振倍率／深淵護甲／RDI高星／碎晶倍率／無盡輪次規則");
+    report(
+      mapSrc.indexOf("openDeckDrawerPopup(dd, dd, { backdrop: false") >= 0 &&
+      ctx.__srcs.screens.indexOf("post-pack-choice accordion-drawer collapsed") >= 0 &&
+      battleUiSrc.indexOf("mult-chip is-on drop-tile") >= 0 &&
+      ctx.__srcs.metaProgression.indexOf("rdi-detail accordion-drawer ") >= 0 &&
+      ctx.__srcs.metaProgression.indexOf('panels[index].classList.add("meta-folder-slide")') >= 0 &&
+      ctx.__srcs.options.indexOf('pasteArea.classList.toggle("collapsed"') >= 0 &&
+      html.indexOf('id="opt-save-paste-wrap" class="opt-save-paste-wrap accordion-drawer collapsed"') >= 0 &&
+      css.indexOf(".accordion-drawer.expanded .drop-tile") >= 0,
+      "動畫分類圖表補齊：#hud-diff-dropdown/頁籤切換走 CRT/滑入，其餘 4 處採手風琴抽屜＋圖章落入");
+    report(
+      html.indexOf('class="shop-shelf-heads"') >= 0 &&
+      html.indexOf('id="shop-actions"') >= 0 &&
+      css.indexOf(".shop-actions") >= 0 &&
+      /\.card\.service\.remove \{[^}]*color: #ffffff;/.test(css) &&
+      /\.card\.service\.merge \{[^}]*color: #ffffff;/.test(css) &&
+      ctx.__srcs.lampCompanion.indexOf("lamp-trade-limit") >= 0,
+      "商店診斷室改進：服務卡白字高對比／補給與服務分區／燈燈限1次角標／底部左右分流");
+    const shopGroupCheck = JSON.parse(vm.runInContext(`JSON.stringify((function(){
+      run.gold = 200;
+      openShop();
+      const kids = Array.from(document.getElementById("shop-items").children || []);
+      const first4Supply = kids.slice(0, 4).every(k => String(k.className).indexOf("kind-supply") >= 0);
+      const last4Service = kids.slice(4, 8).every(k => String(k.className).indexOf("kind-service") >= 0);
+      const hasDivider = String(kids[4]?.className || "").indexOf("is-section-start") >= 0;
+      const numLabelOk = shopCardHtml({ type: "number", min: 2, max: 6 }).indexOf("數字骰") >= 0;
+      return { count: kids.length, first4Supply, last4Service, hasDivider, numLabelOk };
+    })())`, ctx));
+    report(
+      shopGroupCheck.count === 8 &&
+      shopGroupCheck.first4Supply &&
+      shopGroupCheck.last4Service &&
+      shopGroupCheck.hasDivider &&
+      shopGroupCheck.numLabelOk,
+      "商店貨架分群：左 4 格補給／右 4 格服務＋分隔線＋數字骰補文字標籤");
+    report(
+      (() => {
+        const voidTags = new Set(["meta", "link", "input", "br", "hr", "img"]);
+        const st = [];
+        const re = /<\/?([a-zA-Z0-9-]+)([^>]*)>/g;
+        let m;
+        while ((m = re.exec(html)) !== null) {
+          const full = m[0], tag = m[1].toLowerCase();
+          if (full.startsWith("<!") || voidTags.has(tag) || full.endsWith("/>")) continue;
+          if (full.startsWith("</")) {
+            const top = st.pop();
+            if (!top || top !== tag) return false;
+          } else {
+            st.push(tag);
+          }
+        }
+        return st.length === 0;
+      })(),
+      "index.html 標籤開關完全配對（無截斷標籤或未閉合容器）");
+    const devCheck = JSON.parse(vm.runInContext(`JSON.stringify((function(){
+      const zTL = devZoneForPoint(10, 10, 900, 900);
+      const zML = devZoneForPoint(10, 450, 900, 900);
+      const zC  = devZoneForPoint(450, 450, 900, 900);
+      const zMR = devZoneForPoint(800, 450, 900, 900);
+      resetDevSecretProgress();
+      recordDevSecretTap("TL", 100);
+      recordDevSecretTap("TL", 200);
+      // 超過 2.5 秒應重置
+      recordDevSecretTap("ML", 3000);
+      const afterTimeout = recordDevSecretTap("C", 3100);
+      resetDevSecretProgress();
+      const seq = ["TL", "TL", "ML", "C", "TL", "ML"];
+      let unlocked = false;
+      seq.forEach((z, idx) => { unlocked = recordDevSecretTap(z, 5000 + idx * 120); });
+      const modal = document.getElementById("dev-tools-modal");
+      const openOk = !!modal && !modal.classList.contains("hidden");
+      const prevGold = run.gold;
+      runDevAction("gold100");
+      const goldDelta = run.gold - prevGold;
+      run.gold = prevGold;
+      const unlimitedBefore = isDevUnlimitedDifficulty();
+      runDevAction("unlimitedDiff");
+      const unlimitedOn = isDevUnlimitedDifficulty();
+      runDevAction("unlimitedDiff");
+      const unlimitedOff = !isDevUnlimitedDifficulty();
+      const savedDeck = run.deck.map(c => ({ ...c }));
+      runDevAction("deck99");
+      const allDeck99 = run.deck.length > 0 && run.deck.every(c => c.type === "curse" || c.level === 99);
+      const num99 = run.deck.find(c => c.type === "number");
+      const numScaled = !num99 || (num99.min >= 199 && num99.max >= 200);
+      run.deck = savedDeck;
+      closeDevToolsModal();
+      const closedOk = !!modal && modal.classList.contains("hidden");
+      return {
+        zTL, zML, zC, zMR, afterTimeout, unlocked, openOk, goldDelta,
+        unlimitedBefore, unlimitedOn, unlimitedOff, allDeck99, numScaled, closedOk,
+      };
+    })())`, ctx));
+    report(
+      devCheck.zTL === "TL" && devCheck.zML === "ML" && devCheck.zC === "C" && devCheck.zMR === "MR" &&
+      !devCheck.afterTimeout && devCheck.unlocked && devCheck.openOk &&
+      devCheck.goldDelta === 100 && !devCheck.unlimitedBefore && devCheck.unlimitedOn &&
+      devCheck.unlimitedOff && devCheck.allDeck99 && devCheck.numScaled && devCheck.closedOk &&
+      html.indexOf('src="js/dev-tools.js"') >= 0,
+      "開發者設定：九宮格手勢密碼（左上×2→左中→中間→左上→左中）＋超時重置＋難度無限制＋全牌組99星＋資源捷徑");
+    const nanStarCheck = JSON.parse(vm.runInContext(`JSON.stringify((function(){
+      const prevBoard = battle.board;
+      const prevHand = battle.hand;
+      const prevRelics = [...(run.relics || [])];
+      const prevCrucible = battle.crucibleUsed;
+      const prevPhase = battle.phase;
+      battle.phase = "PLANNING";
+      battle.board = Array.from({length: 5}, () => Array(5).fill(null));
+      battle.hand = [];
+      run.relics = ["crucible_twin"];
+      battle.crucibleUsed = false;
+      const srcCard = makeCard({ type: "number", min: 3, max: 3, value: 3 });
+      placeCardAt(srcCard, 2, 2);
+      const twinCopy = battle.hand[0];
+      const noValCard = makeCard({ type: "number", min: 3, max: 3 });
+      placeCardAt(noValCard, 2, 3);
+      const evalRes = calculateDamage(battle.board);
+      const ok = !!twinCopy && Number.isFinite(twinCopy.value) && twinCopy.value === 3 &&
+        Number.isFinite(noValCard.value) && noValCard.value === 3 &&
+        Number.isFinite(evalRes.total) && evalRes.total === 6;
+      battle.board = prevBoard;
+      battle.hand = prevHand;
+      run.relics = prevRelics;
+      battle.crucibleUsed = prevCrucible;
+      battle.phase = prevPhase;
+      return { ok, twinVal: twinCopy && twinCopy.value, healedVal: noValCard.value, total: evalRes.total };
+    })())`, ctx));
+    report(
+      nanStarCheck.ok &&
+      css.indexOf("background: #ffd43b;") >= 0 &&
+      css.indexOf(".cell > .lvl") >= 0 &&
+      css.indexOf(".card .lvl") >= 0,
+      "雙生坩堝複製／缺值數字卡不出現 NaN，且卡片與棋格右上角星等具高對比亮金徽章");
+    const hudLayerCheck = JSON.parse(vm.runInContext(`JSON.stringify((function(){
+      const prevCycle = run.cycle, prevLayer = run.layer;
+      run.cycle = 1; run.layer = -1; updateHud();
+      const atStart = document.getElementById("hud-layer").textContent;
+      run.cycle = 2; run.layer = -1; updateHud();
+      const atCycle2Start = document.getElementById("hud-layer").textContent;
+      run.cycle = 2; run.layer = 2; updateHud();
+      const atLayer2 = document.getElementById("hud-layer").textContent;
+      run.cycle = prevCycle; run.layer = prevLayer; updateHud();
+      return { atStart, atCycle2Start, atLayer2 };
+    })())`, ctx));
+    report(
+      hudLayerCheck.atStart === "1-1" &&
+      hudLayerCheck.atCycle2Start === "2-1" &&
+      hudLayerCheck.atLayer2 === "2-3",
+      "頂部 HUD 樓層顯示不出現 n-0（開局與換輪從 n-1 起算）");
+    const recallCheck = JSON.parse(vm.runInContext(`JSON.stringify((function(){
+      const prevActive = battle.active, prevBoard = battle.board, prevHand = battle.hand, prevDeck = run.deck;
+      run.deck = Array.from({length: 10}, (_, i) => ({ uid: i + 1, type: "number", min: 1, max: 6 }));
+      battle.active = false;
+      updateHudDeck();
+      const mapText = document.getElementById("hud-deck").textContent;
+      battle.active = true;
+      const multi = { uid: 99, type: "mech", mech: "rowboost" };
+      battle.board = Array.from({length: 5}, () => Array(5).fill(null));
+      battle.board[0][0] = multi; battle.board[0][1] = multi;
+      battle.hand = [
+        { uid: 1, type: "number", min: 1, max: 6, value: 4 },
+        { uid: 2, type: "number", dice: "charge", min: 2, max: 5, value: 3 },
+      ];
+      const inField = countInFieldCards();
+      updateHudDeck();
+      const battleHtml = document.getElementById("hud-deck").innerHTML;
+      updateHudDeck(0, { pulse: true });
+      const zeroHtml = document.getElementById("hud-deck").innerHTML;
+      const zeroClass = document.getElementById("hud-deck-btn").classList.contains("is-empty");
+      const retainNormal = _isCardRetainedNextRound(battle.hand[0]);
+      const retainCharge = _isCardRetainedNextRound(battle.hand[1]);
+      const retainFlag = _isCardRetainedNextRound({ type: "mech", mech: "boost", keepNextRound: true });
+      const host = document.createElement("div");
+      const fxNodes = spawnWipeUpFx(host, wipeUpCardRgb(battle.hand[0]));
+      let goneCount = 0;
+      playRoundRecallWipeUp([{ el: host, card: battle.hand[0], kind: "hand", onGone: () => { goneCount++; } }]);
+      battle.active = prevActive; battle.board = prevBoard; battle.hand = prevHand; run.deck = prevDeck;
+      updateHudDeck();
+      return {
+        mapText, inField, battleHtml, zeroHtml, zeroClass,
+        retainNormal, retainCharge, retainFlag,
+        fxCount: fxNodes.length, hostCount: host.children.length, goneCount,
+        hasTransient: ["wipe-flash-layer", "wipe-pillar", "wipe-cross", "wipe-ember"].every(c => FX_TRANSIENT_CLASSES.includes(c)),
+      };
+    })())`, ctx));
+    report(
+      recallCheck.mapText === "10" &&
+      recallCheck.inField === 3 &&
+      recallCheck.battleHtml === '<span class="deck-n">3</span><span class="deck-sep">/</span><span class="deck-m">10</span>' &&
+      recallCheck.zeroHtml === '<span class="deck-n">0</span><span class="deck-sep">/</span><span class="deck-m">10</span>' &&
+      recallCheck.zeroClass &&
+      !recallCheck.retainNormal && recallCheck.retainCharge && recallCheck.retainFlag &&
+      recallCheck.fxCount >= 9 && recallCheck.hostCount === recallCheck.fxCount &&
+      recallCheck.goneCount === 1 && recallCheck.hasTransient &&
+      css.indexOf(".wipe-card-ghost.anim-wipe-up") >= 0 && css.indexOf("@keyframes wipeUpCard") >= 0,
+      "方案 D（HUD 在場 n/m）與提案 03（亮閃抽離光柱＋星芒＋餘燼＋保留卡判別）");
   }
 
   for (const [okc, name] of jsChecks) report(okc, name);

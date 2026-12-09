@@ -21,6 +21,10 @@ const SFX_SYNTH = {
   thump:   { type: "sawtooth", freq: 95, to: 38, dur: 0.24, gain: 0.1 },   // v1.3.4 低頻重擊（>=40 傷害疊加；無音檔走合成）
   // v1.5.6 融合完成音：明亮上行琶音（C5-E5-G5-C6-E6），高音收尾像火花迸開
   fuse:    { arp: [523, 659, 784, 1047, 1319], step: 0.045, dur: 0.07, type: "square", gain: 0.055 },
+  lift:    { type: "triangle", freq: 240, to: 420, dur: 0.09, gain: 0.045 },
+  ui:      { type: "square",   freq: 520, to: 660, dur: 0.05, gain: 0.035 },
+  error:   { arp: [190, 145], step: 0.055, dur: 0.07, type: "sawtooth", gain: 0.05 },
+  tech:    { arp: [440, 554, 659, 880], step: 0.045, dur: 0.08, type: "square", gain: 0.05 },
 };
 
 // 之後要換成音檔：填這裡（例如 hit: "assets/hit.wav"），播放層會自動改用
@@ -40,6 +44,19 @@ const SFX_FILES = {
   start:   "assets/audio/start.wav",    // 進入戰鬥（鋼琴開場）
   inn:     "assets/audio/inn.wav",      // 休息點（音樂盒客棧）
   mystery: "assets/audio/mystery.wav",  // 商店／開卡包（鋼琴懸疑）
+  depart:  "assets/audio/depart.wav",   // 電梯出征／啟動上升
+  ui:      "assets/audio/ui.wav",       // UI 按鈕／選單提示音
+  lift:    "assets/audio/lift.wav",     // 放下／拿起棋盤金屬門鎖
+  close:   "assets/audio/close.wav",    // 關閉彈窗（物理關門鍵音）
+  forge:   "assets/audio/forge.wav",    // 鍛造／升級電弧敲擊
+  bell:    "assets/audio/bell.wav",     // 首領鐘聲／重大確認
+};
+
+const AMBIENCE_FILES = {
+  gear:  "assets/audio/ambience_gear.wav",
+  neon:  "assets/audio/ambience_neon.wav",
+  core:  "assets/audio/ambience_core.wav",
+  creek: "assets/audio/ambience_creek.wav",
 };
 
 const SFX_STORAGE_KEY = "pixel-dungeon-muted";
@@ -49,7 +66,9 @@ const sfx = {
   master: null,
   muted: false,
   _last: {},
+  _lastAnyAt: 0,
   _pool: {},   // Audio 元素池：同一音效重播不再每次 new Audio（減少 GC 與重複解碼的卡頓）
+  _ambience: { key: null, desired: null, channels: {} },
 
   // 從池裡拿可用的 Audio 元素：播完／暫停中的優先，全在播就擴池（上限 8）
   _getAudio(key) {
@@ -91,6 +110,61 @@ const sfx = {
       }
     }
     if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+    if (!this.muted && this._ambience && this._ambience.desired) {
+      this.setAmbience(this._ambience.desired);
+    }
+  },
+
+  setAmbience(key) {
+    const state = this._ambience;
+    state.desired = key || null;
+    if (typeof Audio !== "function") return;
+    if (this.muted || !key || !AMBIENCE_FILES[key]) {
+      Object.values(state.channels).forEach(a => {
+        try { a.pause(); } catch (_) {}
+      });
+      state.key = null;
+      return;
+    }
+    if (state.key === key && state.channels[key] && !state.channels[key].paused) return;
+    Object.entries(state.channels).forEach(([k, a]) => {
+      if (k !== key) {
+        try { a.pause(); } catch (_) {}
+      }
+    });
+    let audio = state.channels[key];
+    if (!audio) {
+      try {
+        audio = new Audio(AMBIENCE_FILES[key]);
+        audio.loop = true;
+        audio.volume = 0.22;
+        state.channels[key] = audio;
+      } catch (_) {
+        return;
+      }
+    }
+    state.key = key;
+    try {
+      const p = audio.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch (_) {}
+  },
+
+  syncAmbience(screenName, scene) {
+    if (screenName === "title") {
+      this.setAmbience(null);
+      return;
+    }
+    if (screenName === "rest") {
+      this.setAmbience("creek");
+      return;
+    }
+    const bgScene = scene || (typeof document !== "undefined" && document.getElementById("bg-lift")
+      ? document.getElementById("bg-lift").getAttribute("data-scene")
+      : "gear");
+    if (bgScene === "neon") this.setAmbience("neon");
+    else if (bgScene === "core" || bgScene === "atrium") this.setAmbience("core");
+    else this.setAmbience("gear");
   },
 
   // rate：播放速率倍率（>1 升調、<1 降調）。齊射連鎖時每顆落地音調遞升，連鎖越高音越尖
@@ -102,6 +176,7 @@ const sfx = {
     const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
     if (this._last[throttleKey] && now - this._last[throttleKey] < 24) return;
     this._last[throttleKey] = now;
+    this._lastAnyAt = now;
 
     if (SFX_FILES[key]) {
       try {
@@ -149,6 +224,7 @@ const sfx = {
    */
   playEscalation(depth, isHigher, tierChanged) {
     if (this.muted) return;
+    this._lastAnyAt = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
     this.unlock();
     const ctx = this.ctx;
     if (!ctx || typeof ctx.createOscillator !== "function") return;
@@ -222,7 +298,9 @@ const sfx = {
       }
     } catch (e) { /* 忽略 */ }
     this.renderButton();
-    if (!this.muted) {
+    if (this.muted) {
+      this.setAmbience(this._ambience ? this._ambience.desired : null);
+    } else {
       this.unlock();
       this.play("place");   // 開啟時給個確認音
     }
@@ -238,12 +316,26 @@ const sfx = {
     btn.setAttribute("aria-pressed", String(this.muted));
     if (btn.classList && btn.classList.toggle) btn.classList.toggle("muted", this.muted);
   },
+
+  _handleGlobalButtonClick(event) {
+    if (this.muted || !event || !event.target || typeof event.target.closest !== "function") return;
+    const btn = event.target.closest("button, [role='button'], [role='tab']");
+    if (!btn || btn.disabled || btn.getAttribute("aria-disabled") === "true") return;
+    if (btn.id === "sfx-btn") return;
+    const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    if (this._lastAnyAt && now - this._lastAnyAt < 30) return;   // 該按鈕已播過專屬音效，不重複補播
+    const id = btn.id || "";
+    const isClose = btn.hasAttribute("data-meta-close") ||
+      id.endsWith("-close") || id.endsWith("-close-btn") || id.endsWith("-cancel-btn") || id === "confirm-no";
+    this.play(isClose ? "close" : "ui");
+  },
 };
 
-// 首次互動時解鎖音訊（瀏覽器自動播放政策）
+// 首次互動時解鎖音訊（瀏覽器自動播放政策）＋ 全域按鈕點擊音效兜底
 (function () {
   if (typeof document === "undefined" || !document.addEventListener) return;
   const unlock = () => { sfx.unlock(); };
   document.addEventListener("pointerdown", unlock, { once: true });
   document.addEventListener("keydown", unlock, { once: true });
+  document.addEventListener("click", (event) => sfx._handleGlobalButtonClick(event));
 })();

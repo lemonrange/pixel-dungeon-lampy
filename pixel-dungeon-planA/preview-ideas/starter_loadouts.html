@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PIXEL DUNGEON — 開局起手三選一預覽</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  /* ===== 全域嚴守零圓角、像素硬邊與指定色票 ===== */
+  * {
+    box-sizing: border-box;
+    border-radius: 0 !important;
+    image-rendering: pixelated;
+    -webkit-font-smoothing: none;
+  }
+
+  :root {
+    --ink: #0b4375;
+    --ink-dark: #062542;
+    --red: #d6253d;
+    --blue: #2f88c4;
+    --ice: #a5d8ff;
+    --gold: #f59f00;
+    --gold-bright: #ffd43b;
+    --panel: #ffffff;
+    --bg-soft: #eef5fc;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 18px 14px 36px;
+    color: var(--ink);
+    font-family: 'DotGothic16', 'MS Gothic', monospace;
+    background: #141f2d;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 16px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  /* 頂部標題與重抽列 */
+  .page-header {
+    width: min(1200px, 96vw);
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 6px 6px 0 var(--ink);
+    padding: 14px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .page-title {
+    font-size: 20px;
+    font-weight: bold;
+    color: var(--red);
+    letter-spacing: 2px;
+  }
+
+  .page-sub {
+    font-size: 13px;
+    color: var(--ink);
+    margin-top: 3px;
+  }
+
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  button.px-btn {
+    cursor: pointer;
+    font-family: 'DotGothic16', monospace;
+    font-size: 12px;
+    font-weight: bold;
+    color: var(--ink);
+    background: #ffffff;
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    padding: 5px 11px;
+    transition: transform 80ms steps(2);
+  }
+
+  button.px-btn:hover {
+    background: var(--ice);
+    transform: translate(-1px, -1px);
+  }
+
+  button.px-btn:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 var(--ink);
+  }
+
+  button.px-btn.is-on {
+    background: var(--ink);
+    color: var(--gold-bright);
+  }
+
+  button.px-btn.primary {
+    background: var(--red);
+    color: #ffffff;
+  }
+
+  /* 目前選定起手確認欄 */
+  .selected-banner {
+    width: min(1200px, 96vw);
+    background: var(--ink-dark);
+    color: #ffffff;
+    border: 3px solid var(--ink);
+    box-shadow: 6px 6px 0 var(--ink);
+    padding: 12px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .selected-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .selected-title {
+    font-size: 16px;
+    font-weight: bold;
+    color: var(--gold-bright);
+  }
+
+  .selected-detail {
+    font-size: 13px;
+    color: #e7f5ff;
+  }
+
+  .quick-order-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .order-pill {
+    cursor: pointer;
+    font-family: 'DotGothic16', monospace;
+    font-size: 12px;
+    font-weight: bold;
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    border: 2px solid var(--blue);
+    padding: 2px 8px;
+  }
+
+  .order-pill.active {
+    background: var(--red);
+    border-color: var(--gold-bright);
+    color: var(--gold-bright);
+  }
+
+  /* 三選一橫向三欄網格（強制由左至右並排） */
+  .loadout-grid {
+    width: min(1240px, 96vw);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    overflow-x: auto;
+  }
+
+  .loadout-card {
+    min-width: 0;
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 5px 5px 0 var(--ink);
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    transition: transform 90ms steps(2);
+  }
+
+  .loadout-card:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 7px 7px 0 var(--ink);
+  }
+
+  .loadout-card.chosen {
+    border-color: var(--red);
+    box-shadow: 6px 6px 0 var(--red);
+    background: #fffdf7;
+  }
+
+  .card-head {
+    background: var(--ink);
+    color: #ffffff;
+    padding: 9px 12px;
+    border-bottom: 3px solid var(--ink);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 16px;
+    font-weight: bold;
+  }
+
+  .loadout-card.chosen .card-head {
+    background: var(--red);
+  }
+
+  .card-body {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+  }
+
+  .stat-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .stat-pill {
+    background: var(--bg-soft);
+    border: 2px solid var(--ink);
+    padding: 2px 7px;
+    font-size: 12px;
+    font-weight: bold;
+  }
+
+  .relic-box {
+    background: #fff9db;
+    border: 2px solid var(--ink);
+    padding: 7px 9px;
+    font-size: 12px;
+    line-height: 1.45;
+    font-weight: bold;
+    color: var(--ink-dark);
+  }
+
+  .deck-section-label {
+    font-size: 12px;
+    font-weight: bold;
+    color: var(--ink);
+  }
+
+  /* 起始牌組放大展示區（所有卡牌統一相同尺寸與固定 5 欄網格） */
+  .deck-showcase {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: #e9eff5;
+    border: 2px solid var(--ink);
+    padding: 6px;
+    margin-top: auto;
+  }
+
+  .deck-num-row {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    border: 3px solid var(--red);
+    background: #dce6f0;
+    padding: 3px;
+  }
+
+  .deck-skill-row {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    padding: 0 5px;
+  }
+
+  /* 還原遊戲本體數字卡（與機制卡完全同寬同高、等比例縮放） */
+  .game-num-card {
+    width: 100%;
+    aspect-ratio: 1 / 1.08;
+    background: #0d3b66;
+    border: 2px solid #062542;
+    box-shadow:
+      inset 0 2px 0 #5fa8d3,
+      inset 2px 0 0 #2f88c4,
+      inset -2px 0 0 #1b4965,
+      inset 0 -2px 0 #062542;
+    color: #ffffff;
+    font-size: clamp(14px, 1.5vw, 19px);
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  .game-num-card.enchanted {
+    box-shadow:
+      inset 0 3px 0 #ffd43b,
+      inset 3px 0 0 #f59f00,
+      inset -3px 0 0 #d97706,
+      inset 0 -3px 0 #92400e;
+  }
+
+  .game-num-card .gem-dot {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 6px;
+    height: 6px;
+    background: #ffc9c9;
+    border: 1px solid #062542;
+  }
+
+  /* 還原遊戲本體機制／增益卡（與上方數字卡完全相同尺寸與格線對齊） */
+  .game-skill-card {
+    width: 100%;
+    aspect-ratio: 1 / 1.08;
+    border: 2px solid #062542;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px 1px;
+    position: relative;
+    font-size: clamp(9px, 0.9vw, 11px);
+    font-weight: bold;
+    text-align: center;
+    line-height: 1.05;
+  }
+
+  .game-skill-card.red-type {
+    background: linear-gradient(180deg, #e03131 0%, #c92a2a 100%);
+    box-shadow:
+      inset 0 3px 0 #ff8787,
+      inset 3px 0 0 #fa5252,
+      inset -3px 0 0 #a61e4d,
+      inset 0 -3px 0 #86181d;
+    color: #ffffff;
+  }
+
+  .game-skill-card.white-type {
+    background: linear-gradient(180deg, #ffffff 0%, #f1f3f5 100%);
+    box-shadow:
+      inset 0 3px 0 #ffffff,
+      inset 3px 0 0 #dee2e6,
+      inset -3px 0 0 #adb5bd,
+      inset 0 -3px 0 #868e96;
+    color: var(--ink);
+  }
+
+  .skill-px-icon {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .skill-badge-box {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    background: #0b4375;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    outline: 1px solid #062542;
+    font-size: 10px;
+    line-height: 1;
+    padding: 1px 3px;
+  }
+</style>
+</head>
+<body>
+
+  <header class="page-header">
+    <div>
+      <div class="page-title">開局起手三選一（從 10 套配置中隨機抽取 3 套）</div>
+      <div class="page-sub">統一等寬等高卡牌網格 · 僅保留名稱、基礎數值、起手聖物與完整起始牌組</div>
+    </div>
+    <div class="filter-bar">
+      <button class="px-btn is-on" onclick="drawThreeLoadouts()">🎲 重新抽取 3 套</button>
+    </div>
+  </header>
+
+  <!-- 頂部即時出戰預覽條 -->
+  <section class="selected-banner" id="selected-banner">
+    <div class="selected-info">
+      <div class="selected-title" id="sel-title">目前選定：01. 標準冒險者</div>
+      <div class="quick-order-strip" id="quick-order-strip"></div>
+      <div class="selected-detail" id="sel-detail">起手聖物：旅人指南針（首場戰鬥額外掉落 1 張自選強化卡）</div>
+    </div>
+    <button class="px-btn primary" onclick="simulateLaunch()">確認選擇並開局 ▶</button>
+  </section>
+
+  <!-- 三選一配置網格 -->
+  <main class="loadout-grid" id="loadout-grid"></main>
+
+<script>
+  const loadouts = [
+    {
+      id: "01",
+      name: "標準冒險者",
+      hp: "100 / 100",
+      handLimit: "手牌 5 · 每回合放 3",
+      gold: "60G",
+      relic: "起手聖物：旅人指南針（首場戰鬥額外掉落 1 張自選強化卡）",
+      deck: ["[3]", "[4]", "[4]", "[5]", "[5]", "[6]", "幸運草 +4", "格擋", "狂暴 ×2", "連鎖 +3"]
+    },
+    {
+      id: "02",
+      name: "熔爐工匠",
+      hp: "95 / 95",
+      handLimit: "手牌 5 · 每回合放 3",
+      gold: "50G",
+      relic: "起手聖物：餘燼火鉗（每次戰地熔合的真傷濺射額外 +2）",
+      deck: ["[2]", "[2]", "[3]", "[3]", "[4]", "[4]", "火種 +2", "火種 +2", "連鎖 +2", "格擋"]
+    },
+    {
+      id: "03",
+      name: "狙擊賭徒",
+      hp: "85 / 85",
+      handLimit: "手牌 4 (-1) · 每回合放 3",
+      gold: "75G",
+      relic: "起手聖物：精密準星（當回合只打 1 張數字牌時，觸發狙擊 ×1.5）",
+      deck: ["[6]", "[7]", "[8]", "狙擊 ×1.5", "破防 +30%", "狂暴 ×2", "格擋", "連鎖 +3"]
+    },
+    {
+      id: "04",
+      name: "極簡苦行者",
+      hp: "80 / 80",
+      handLimit: "手牌 5 · 每回合放 3",
+      gold: "40G",
+      relic: "起手聖物：空明念珠（牌庫總數 ≤ 10 張時，所有傷害額外 ×1.25）",
+      deck: ["[4]", "[4]", "[5]", "[5]", "狂暴 ×2", "連鎖 +4", "格擋", "幸運草 +4"]
+    },
+    {
+      id: "05",
+      name: "血怒狂戰士",
+      hp: "110 / 110",
+      handLimit: "手牌 5 · 每回合放 3",
+      gold: "50G",
+      relic: "起手聖物：碎裂戰徽（HP ≤ 50% 時常駐不屈 ×1.5；戰鬥勝利不自動回血）",
+      deck: ["[5]", "[5]", "[6]", "[7]", "狂暴 ×2", "狂暴 ×2", "嗜血斬", "破防 +30%", "格擋"]
+    },
+    {
+      id: "06",
+      name: "鍊金複製師",
+      hp: "90 / 90",
+      handLimit: "手牌 6 (+1) · 每回合放 3",
+      gold: "55G",
+      relic: "起手聖物：雙生坩堝（每回合首張打出的數字牌，自動複製一張同點卡到手牌）",
+      deck: ["[2]", "[3]", "[3]", "[4]", "[5]", "連鎖 +3", "連鎖 +3", "幸運草 +3", "格擋"]
+    },
+    {
+      id: "07",
+      name: "重裝堡壘騎士",
+      hp: "120 / 120",
+      handLimit: "手牌 5 · 每回合放 3",
+      gold: "45G",
+      relic: "起手聖物：塔盾紋章（回合結束時保留 50% 未消耗格擋，並反彈等量傷害）",
+      deck: ["[3]", "[3]", "[4]", "[4]", "[5]", "重盾 +6", "重盾 +6", "鐵壁", "盾擊"]
+    },
+    {
+      id: "08",
+      name: "時空過載術士",
+      hp: "85 / 85",
+      handLimit: "手牌 5 · 每回合放 4 (+1)",
+      gold: "50G",
+      relic: "起手聖物：裂隙沙漏（單回合放滿 4 張牌時，立刻觸發一次額外融合判定）",
+      deck: ["[1]", "[2]", "[2]", "[3]", "[3]", "[4]", "連鎖 +2", "連鎖 +2", "狙擊 ×1.5", "格擋"]
+    },
+    {
+      id: "09",
+      name: "黃金賞金獵人",
+      hp: "95 / 95",
+      handLimit: "手牌 5 · 每回合放 3",
+      gold: "120G",
+      relic: "起手聖物：貪婪天平（每持有 50G，所有攻擊基礎點數 +1，上限 +6）",
+      deck: ["[3]", "[4]", "[5]", "[5]", "[6]", "幸運草 +5", "破防 +30%", "狂暴 ×2", "格擋"]
+    },
+    {
+      id: "10",
+      name: "混沌變異體",
+      hp: "90 / 90",
+      handLimit: "手牌 5 · 每回合放 3",
+      gold: "66G",
+      relic: "起手聖物：萬花魔方（每回合開始時手牌數字隨機 ±2，且熔合真傷額外 +4）",
+      deck: ["[1]", "[3]", "[5]", "[7]", "[8]", "狂暴 ×2", "狙擊 ×1.5", "連鎖 +4", "火種 +3"]
+    }
+  ];
+
+  let currentChoices = [];
+  let selectedId = "01";
+
+  function renderSkillSvg(type) {
+    if (type === "berserk") {
+      return `<svg viewBox="0 0 12 12" width="20" height="20">
+        <rect x="5" y="1" width="2" height="2" fill="#062542"/>
+        <rect x="4" y="3" width="4" height="2" fill="#ffc9c9"/>
+        <rect x="3" y="5" width="6" height="4" fill="#ffc9c9"/>
+        <rect x="5" y="6" width="2" height="2" fill="#ffffff"/>
+        <rect x="4" y="9" width="4" height="2" fill="#ffa8a8"/>
+      </svg>`;
+    }
+    if (type === "sniper") {
+      return `<svg viewBox="0 0 12 12" width="20" height="20">
+        <rect x="5" y="1" width="2" height="3" fill="#d6253d"/>
+        <rect x="5" y="8" width="2" height="3" fill="#d6253d"/>
+        <rect x="1" y="5" width="3" height="2" fill="#d6253d"/>
+        <rect x="8" y="5" width="3" height="2" fill="#d6253d"/>
+        <rect x="3" y="3" width="1" height="1" fill="#d6253d"/>
+        <rect x="8" y="3" width="1" height="1" fill="#d6253d"/>
+        <rect x="3" y="8" width="1" height="1" fill="#d6253d"/>
+        <rect x="8" y="8" width="1" height="1" fill="#d6253d"/>
+        <rect x="5" y="5" width="2" height="2" fill="#062542"/>
+      </svg>`;
+    }
+    if (type === "shield") {
+      return `<svg viewBox="0 0 12 12" width="20" height="20">
+        <rect x="2" y="2" width="8" height="5" fill="#2f88c4"/>
+        <rect x="3" y="7" width="6" height="2" fill="#2f88c4"/>
+        <rect x="5" y="9" width="2" height="2" fill="#0b4375"/>
+        <rect x="4" y="3" width="4" height="3" fill="#a5d8ff"/>
+      </svg>`;
+    }
+    return `<svg viewBox="0 0 12 12" width="20" height="20">
+      <rect x="5" y="1" width="2" height="10" fill="#f59f00"/>
+      <rect x="1" y="5" width="10" height="2" fill="#f59f00"/>
+      <rect x="4" y="4" width="4" height="4" fill="#ffd43b"/>
+    </svg>`;
+  }
+
+  function parseCardHtml(raw) {
+    if (raw.startsWith("[")) {
+      const val = raw.replace(/[\[\]\*]/g, "");
+      const hasGem = raw.includes("*") || val === "3";
+      return `
+        <div class="game-num-card ${hasGem ? "enchanted" : ""}">
+          ${hasGem ? `<span class="gem-dot"></span>` : ""}
+          <span>${val}</span>
+        </div>
+      `;
+    }
+
+    const parts = raw.split(" ");
+    const title = parts[0];
+    const badge = parts[1] ? parts[1].replace("×", "x") : "";
+    const isRed = title.includes("狂暴") || title.includes("破防") || title.includes("火種") || title.includes("嗜血") || title.includes("盾擊");
+    let iconType = "star";
+    if (title.includes("狂暴") || title.includes("火種") || title.includes("嗜血")) iconType = "berserk";
+    else if (title.includes("狙擊") || title.includes("連鎖") || title.includes("破防")) iconType = "sniper";
+    else if (title.includes("格擋") || title.includes("重盾") || title.includes("鐵壁")) iconType = "shield";
+
+    return `
+      <div class="game-skill-card ${isRed ? "red-type" : "white-type"}">
+        <div class="skill-px-icon">${renderSkillSvg(iconType)}</div>
+        <span>${title}</span>
+        ${badge ? `<span class="skill-badge-box">${badge}</span>` : ""}
+      </div>
+    `;
+  }
+
+  function renderLoadouts() {
+    const grid = document.getElementById("loadout-grid");
+
+    grid.innerHTML = currentChoices.map((item) => {
+      const isChosen = item.id === selectedId;
+      const numCards = item.deck.filter((c) => c.startsWith("["));
+      const skillCards = item.deck.filter((c) => !c.startsWith("["));
+
+      const numHtml = numCards.map(parseCardHtml).join("");
+      const skillHtml = skillCards.map(parseCardHtml).join("");
+
+      return `
+        <article class="loadout-card ${isChosen ? "chosen" : ""}" onclick="selectLoadout('${item.id}')">
+          <div class="card-head">
+            <span class="card-name">${item.id}. ${item.name}</span>
+          </div>
+          <div class="card-body">
+            <div class="stat-strip">
+              <span class="stat-pill">HP ${item.hp}</span>
+              <span class="stat-pill">${item.handLimit}</span>
+              <span class="stat-pill">初始 ${item.gold}</span>
+            </div>
+            <div class="relic-box">${item.relic}</div>
+            <div class="deck-section-label">起始牌組（共 ${item.deck.length} 張）</div>
+            <div class="deck-showcase">
+              <div class="deck-num-row">${numHtml}</div>
+              <div class="deck-skill-row">${skillHtml}</div>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  function selectLoadout(id) {
+    selectedId = id;
+    const item = currentChoices.find((x) => x.id === id);
+    if (!item) return;
+
+    document.getElementById("sel-title").textContent =
+      `目前選定：${item.id}. ${item.name}`;
+    document.getElementById("sel-detail").textContent =
+      `${item.relic} ｜ ${item.hp} · ${item.handLimit} · 初始 ${item.gold}`;
+
+    document.getElementById("quick-order-strip").innerHTML = currentChoices
+      .map((c) => `
+        <button type="button" class="order-pill ${c.id === selectedId ? "active" : ""}" onclick="selectLoadout('${c.id}')">
+          （${c.id}）${c.name}
+        </button>
+      `)
+      .join("");
+
+    renderLoadouts();
+  }
+
+  function drawThreeLoadouts() {
+    const pool = [...loadouts];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    currentChoices = pool.slice(0, 3);
+    selectLoadout(currentChoices[0].id);
+  }
+
+  function simulateLaunch() {
+    const item = currentChoices.find((x) => x.id === selectedId);
+    if (!item) return;
+    const banner = document.getElementById("selected-banner");
+    const detail = document.getElementById("sel-detail");
+    banner.style.borderColor = "#ffd43b";
+    detail.innerHTML = `<strong style="color:#ffd43b;">▶ 已套用「${item.name}」配置！</strong> 起始牌組（${item.deck.length} 張）與專屬聖物已載入新局。`;
+    setTimeout(() => {
+      banner.style.borderColor = "";
+    }, 500);
+  }
+
+  drawThreeLoadouts();
+</script>
+</body>
+</html>

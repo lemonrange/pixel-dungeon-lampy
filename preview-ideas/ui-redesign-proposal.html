@@ -1,0 +1,1430 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PIXEL DUNGEON · 戰鬥 UI × 地圖 UI 視覺大改造提案</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --font-pixel: "DotGothic16", "Press Start 2P", "Cubic 11", "MS Gothic", "Microsoft JhengHei", monospace;
+      --font-ui: "Segoe UI Variable", "Segoe UI", "Microsoft JhengHei UI", sans-serif;
+      --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+      /* Studio Shell */
+      --bg-studio: #060912;
+      --panel-studio: #0e1424;
+      --border-studio: rgba(245, 185, 66, .24);
+      --gold: #f5b942;
+      --gold-hi: #ffe699;
+      --cyan: #5ce6d8;
+      --crimson: #e0364f;
+      --ivory: #f4efe6;
+      --muted: #94a3b8;
+    }
+
+    /* ============================================================
+     * 3 套配色提案 Tokens（保留全域方角與像素字體，只換色彩與質感系統）
+     * ============================================================ */
+    /* 方案 A（主推）：深海鐘樓・黃銅釉面（Abyssal Brass） */
+    [data-theme="brass"] {
+      --t-scrim: rgba(5, 12, 26, .42);
+      --t-surface: rgba(11, 23, 44, .92);
+      --t-surface-hi: #142a4d;
+      --t-surface-deep: #071225;
+      --t-border: #3a608a;
+      --t-border-hi: #f5b942;
+      --t-ink: #eef6ff;
+      --t-ink-dim: #9ab5d4;
+      --t-accent: #f5b942;
+      --t-accent-ink: #121008;
+      --t-hud-bg: rgba(8, 18, 36, .95);
+      --t-hud-border: #d9a036;
+      --t-board-frame: #102444;
+      --t-board-border: #d9a036;
+      --t-cell-a: #0d1f3c;
+      --t-cell-b: #12284b;
+      --t-cell-border: #254773;
+      --t-hand-bg: rgba(8, 18, 36, .92);
+      --t-hand-border: #3a608a;
+      --t-btn-sec-bg: #15345c;
+      --t-btn-sec-bd: #6098cf;
+      --t-btn-sec-ink: #eef6ff;
+      --t-btn-pri-bg: #d6253d;
+      --t-btn-pri-bd: #ffe08a;
+      --t-map-vp: rgba(7, 16, 34, .78);
+      --t-map-vp-bd: #d9a036;
+      --t-node-lock-bg: rgba(14, 28, 52, .74);
+      --t-node-lock-bd: #314b6e;
+      --t-node-lock-ink: #7f9bb8;
+      --t-node-avail-bg: #12335e;
+      --t-node-avail-bd: #f5b942;
+      --t-node-avail-ink: #ffffff;
+      --t-node-done-bg: #1c283d;
+      --t-node-done-bd: #7a6539;
+      --t-node-done-ink: #d4b672;
+      --t-dlg-bg: rgba(9, 20, 40, .94);
+      --t-dlg-bd: #d9a036;
+    }
+
+    /* 方案 B：電馭地城・冷藍鋼甲（Cyber Clockwork，最貼近原本深藍品牌色） */
+    [data-theme="cyber"] {
+      --t-scrim: rgba(4, 14, 30, .44);
+      --t-surface: rgba(8, 28, 56, .92);
+      --t-surface-hi: #0f3a6e;
+      --t-surface-deep: #061830;
+      --t-border: #2f88c4;
+      --t-border-hi: #7fd4ff;
+      --t-ink: #eaf6ff;
+      --t-ink-dim: #8bbce0;
+      --t-accent: #5ce6d8;
+      --t-accent-ink: #041926;
+      --t-hud-bg: rgba(7, 24, 48, .96);
+      --t-hud-border: #4ea8e0;
+      --t-board-frame: #092244;
+      --t-board-border: #55b6ee;
+      --t-cell-a: #0a203e;
+      --t-cell-b: #0e2c52;
+      --t-cell-border: #225c91;
+      --t-hand-bg: rgba(7, 24, 48, .92);
+      --t-hand-border: #4ea8e0;
+      --t-btn-sec-bg: #0b4375;
+      --t-btn-sec-bd: #7fd4ff;
+      --t-btn-sec-ink: #ffffff;
+      --t-btn-pri-bg: #d6253d;
+      --t-btn-pri-bd: #ff9aa8;
+      --t-map-vp: rgba(6, 20, 42, .80);
+      --t-map-vp-bd: #4ea8e0;
+      --t-node-lock-bg: rgba(10, 32, 62, .74);
+      --t-node-lock-bd: #24517d;
+      --t-node-lock-ink: #72a1c7;
+      --t-node-avail-bg: #0d4478;
+      --t-node-avail-bd: #5ce6d8;
+      --t-node-avail-ink: #ffffff;
+      --t-node-done-bg: #132d4d;
+      --t-node-done-bd: #4d80a8;
+      --t-node-done-ink: #a9d2f2;
+      --t-dlg-bg: rgba(7, 24, 48, .95);
+      --t-dlg-bd: #4ea8e0;
+    }
+
+    /* 方案 C：古堡典籍・溫潤羊皮紙（Refined Light，改良原本亮色系但不刺眼） */
+    [data-theme="parchment"] {
+      --t-scrim: rgba(12, 16, 28, .48);
+      --t-surface: #efe6d5;
+      --t-surface-hi: #f8f2e6;
+      --t-surface-deep: #dcd0ba;
+      --t-border: #3a4f6b;
+      --t-border-hi: #b87314;
+      --t-ink: #162a45;
+      --t-ink-dim: #52647d;
+      --t-accent: #c98118;
+      --t-accent-ink: #fffaf0;
+      --t-hud-bg: #f4ecdc;
+      --t-hud-border: #203a5c;
+      --t-board-frame: #203652;
+      --t-board-border: #c98118;
+      --t-cell-a: #e7decb;
+      --t-cell-b: #ddd2bc;
+      --t-cell-border: #a89b82;
+      --t-hand-bg: #e5dac5;
+      --t-hand-border: #203a5c;
+      --t-btn-sec-bg: #1c3f68;
+      --t-btn-sec-bd: #0f2540;
+      --t-btn-sec-ink: #f8f2e6;
+      --t-btn-pri-bg: #c9253c;
+      --t-btn-pri-bd: #7a1020;
+      --t-map-vp: rgba(16, 24, 40, .74);
+      --t-map-vp-bd: #d6a54e;
+      --t-node-lock-bg: rgba(34, 46, 68, .78);
+      --t-node-lock-bd: #566885;
+      --t-node-lock-ink: #aeb9cc;
+      --t-node-avail-bg: #f4ecdc;
+      --t-node-avail-bd: #c98118;
+      --t-node-avail-ink: #162a45;
+      --t-node-done-bg: #cfc3ab;
+      --t-node-done-bd: #7d6e55;
+      --t-node-done-ink: #473d2c;
+      --t-dlg-bg: #f4ecdc;
+      --t-dlg-bd: #203a5c;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      padding: clamp(10px, 1.8vw, 22px);
+      background:
+        radial-gradient(ellipse 80% 42% at 50% -10%, rgba(245, 185, 66, .11), transparent 60%),
+        radial-gradient(ellipse 55% 45% at 88% 15%, rgba(92, 230, 216, .08), transparent 55%),
+        var(--bg-studio);
+      color: var(--ivory);
+      font-family: var(--font-ui);
+      overflow-x: hidden;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    svg.px-icon { image-rendering: pixelated; shape-rendering: crispEdges; display: block; }
+
+    .wrap { width: min(100%, 1200px); margin: 0 auto; }
+
+    /* ===== 頂部設計室導覽列 ===== */
+    .studio-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-icon {
+      width: 40px; height: 40px; display: grid; place-items: center;
+      border: 1px solid rgba(245, 185, 66, .55); border-radius: 8px;
+      background: linear-gradient(145deg, #1b243d, #0c1222);
+      color: var(--gold-hi); font-size: 18px;
+    }
+    .eyebrow {
+      font-family: var(--font-mono); font-size: 10px; letter-spacing: .18em;
+      color: var(--gold); font-weight: 700;
+    }
+    h1 {
+      margin: 2px 0 0; font-size: clamp(17px, 2vw, 21px);
+      color: #fff7e6; font-weight: 800; letter-spacing: .02em;
+    }
+
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+      padding: 10px 12px; margin-bottom: 12px;
+      background: var(--panel-studio);
+      border: 1px solid var(--border-studio);
+      border-radius: 10px;
+    }
+    .tab-group, .pill-group {
+      display: inline-flex; gap: 4px; flex-wrap: wrap;
+      background: rgba(5, 9, 18, .7); padding: 3px;
+      border: 1px solid rgba(255, 255, 255, .1); border-radius: 8px;
+    }
+    .tab-btn, .pill-btn {
+      padding: 6px 12px; border: 0; border-radius: 6px;
+      background: transparent; color: var(--muted);
+      font-size: 12px; font-weight: 700; transition: .15s ease;
+    }
+    .tab-btn:hover, .pill-btn:hover { color: #fff; }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--gold-hi), var(--gold));
+      color: #161106;
+    }
+    .pill-btn.active {
+      background: rgba(92, 230, 216, .18);
+      color: var(--cyan);
+      box-shadow: inset 0 0 0 1px rgba(92, 230, 216, .45);
+    }
+    .toggle-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .toggle-btn {
+      padding: 6px 11px; border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 7px; background: rgba(18, 26, 46, .9);
+      font-size: 12px; font-weight: 700; color: #dbeafe; transition: .15s ease;
+    }
+    .toggle-btn:hover { border-color: var(--gold); color: var(--gold-hi); }
+    .toggle-btn.on {
+      border-color: var(--gold); background: rgba(245, 185, 66, .18); color: var(--gold-hi);
+    }
+    .toggle-btn.legacy-on {
+      border-color: #ff6b81; background: rgba(214, 37, 61, .22); color: #ffd0d8;
+    }
+
+    /* 配色說明條 */
+    .theme-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 8px 14px; margin-bottom: 12px;
+      border-radius: 8px; background: rgba(14, 20, 36, .78);
+      border: 1px solid rgba(255, 255, 255, .08);
+      font-size: 12px; color: #cbd5e1;
+    }
+    .theme-strip b { color: var(--gold-hi); }
+    .swatches { display: inline-flex; gap: 5px; align-items: center; }
+    .sw { width: 14px; height: 14px; border: 1px solid rgba(255, 255, 255, .35); display: inline-block; }
+
+    /* ============================================================
+     * 【實機遊戲畫面舞台】保留原像素字體與 0px 銳利像素方角
+     * ============================================================ */
+    .view-pane { display: none; }
+    .view-pane.active { display: block; }
+
+    .game-stage {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      border: 2px solid rgba(245, 185, 66, .42);
+      border-radius: 10px;
+      background: #08152c;
+      box-shadow: 0 26px 75px rgba(0, 0, 0, .72);
+      font-family: var(--font-pixel);
+      -webkit-font-smoothing: none;
+    }
+    .game-stage .ui-layer, .game-stage .ui-layer * { border-radius: 0 !important; }
+    .bg-canvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      z-index: 0; pointer-events: none; image-rendering: pixelated;
+    }
+    .scrim-layer {
+      position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background: var(--t-scrim);
+      transition: background .25s ease;
+    }
+    .ui-layer {
+      position: relative; z-index: 5;
+      padding: 10px 14px 14px;
+      min-height: 600px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+
+    /* ----- 像素雙框工具（16-bit 鉚釘質感，零模糊） ----- */
+    .px-panel {
+      background: var(--t-surface);
+      border: 2px solid var(--t-border);
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, .07),
+        inset 0 -2px 0 rgba(0, 0, 0, .35),
+        0 3px 0 rgba(0, 0, 0, .45);
+      color: var(--t-ink);
+    }
+
+    /* ===== 1. 新版頂部 HUD（壓縮降噪、融入頂軌） ===== */
+    .n-hud {
+      width: min(100%, 960px); margin: 0 auto;
+      display: flex; align-items: stretch; justify-content: space-between;
+      background: var(--t-hud-bg);
+      border: 2px solid var(--t-hud-border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 4px 0 rgba(0, 0, 0, .5);
+      color: var(--t-ink); font-size: 12px;
+      position: relative;
+    }
+    .n-hud-diff {
+      display: flex; align-items: center; gap: 6px; padding: 5px 10px;
+      background: var(--t-accent); color: var(--t-accent-ink);
+      font-weight: bold; white-space: nowrap; font-size: 11px;
+    }
+    .n-hud-mid {
+      display: flex; align-items: center; justify-content: space-around;
+      flex: 1; gap: 6px; padding: 4px 10px; flex-wrap: wrap;
+    }
+    .n-stat {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 7px; background: rgba(0, 0, 0, .18);
+      border: 1px solid rgba(255, 255, 255, .09);
+      white-space: nowrap; font-variant-numeric: tabular-nums;
+    }
+    [data-theme="parchment"] .n-stat { background: rgba(22, 42, 69, .08); border-color: rgba(22, 42, 69, .2); }
+    .n-stat .px-icon { width: 15px; height: 15px; }
+    .n-stat.deck-pill { border-color: var(--t-border-hi); }
+    .n-stat .deck-n { color: #38bdf8; font-weight: bold; }
+    [data-theme="parchment"] .n-stat .deck-n { color: #0b4375; }
+    .n-stat .deck-sep { color: var(--t-ink-dim); margin: 0 1px; }
+    .n-hud-tools {
+      display: flex; align-items: center; gap: 4px; padding: 4px 6px;
+      border-left: 2px solid var(--t-border);
+    }
+    .n-tool {
+      width: 26px; height: 24px; display: grid; place-items: center;
+      background: var(--t-surface-hi); border: 2px solid var(--t-border);
+      color: var(--t-ink); font-size: 11px;
+    }
+    .n-tool.lang { width: auto; padding: 0 6px; background: var(--t-accent); color: var(--t-accent-ink); border-color: var(--t-accent); font-weight: bold; }
+    .n-tool .px-icon { width: 14px; height: 14px; }
+
+    /* ===== 2. 新版戰鬥三欄佈局 ===== */
+    .b-grid {
+      width: min(100%, 960px); margin: 0 auto; flex: 1;
+      display: grid; grid-template-columns: 224px minmax(0, 1fr) 224px;
+      gap: 14px; align-items: start;
+    }
+
+    /* 左欄：英雄銘牌（取代尷尬的 500px 細長血條！）＋ 可熔合配方 */
+    .b-left { display: flex; flex-direction: column; gap: 10px; }
+    .hero-plate { padding: 10px; position: relative; }
+    .hero-top {
+      display: flex; align-items: center; gap: 10px;
+      padding-bottom: 8px; margin-bottom: 8px;
+      border-bottom: 2px solid var(--t-border);
+    }
+    .hero-av {
+      width: 42px; height: 42px; display: grid; place-items: center;
+      background: var(--t-surface-deep); border: 2px solid var(--t-border-hi);
+      flex-shrink: 0;
+    }
+    .hero-av .px-icon { width: 32px; height: 32px; }
+    .hero-meta { flex: 1; min-width: 0; }
+    .hero-turn { font-size: 16px; color: var(--t-accent); letter-spacing: 1px; line-height: 1.1; }
+    .hero-class { font-size: 10px; color: var(--t-ink-dim); margin-top: 3px; }
+
+    /* 橫向分段式 HP ＋ 護盾雙槽（取代原左側細長條） */
+    .bar-row { display: flex; flex-direction: column; gap: 5px; }
+    .meter-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: var(--t-ink);
+    }
+    .meter-track {
+      height: 12px; background: var(--t-surface-deep);
+      border: 2px solid var(--t-border); position: relative; overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, .2) 0 4px, transparent 4px 8px);
+    }
+    .meter-fill.hp { width: 100%; background-color: #d6253d; }
+    .meter-fill.sh { width: 82%; background-color: #2f88c4; }
+
+    /* 本回合可熔合（清晰雙晶片、絕不截字） */
+    .fuse-box { padding: 9px 10px; position: relative; }
+    .box-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; color: var(--t-accent);
+      padding-bottom: 5px; margin-bottom: 7px;
+      border-bottom: 1px dashed var(--t-border);
+    }
+    .fuse-card {
+      padding: 6px 7px; background: var(--t-surface-deep);
+      border: 1px solid var(--t-border); font-size: 10px; line-height: 1.55;
+      color: var(--t-ink);
+    }
+    .fuse-chips { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
+    .f-chip {
+      padding: 1px 5px; background: #0b4375; color: #fff;
+      border: 1px solid #55a4e6; font-size: 10px;
+    }
+    .f-out { color: #ffe08a; font-weight: bold; }
+    [data-theme="parchment"] .f-out { color: #9c5b00; }
+
+    /* 中欄：怪物橫幅 ＋ 凹陷式 5×5 棋盤 ＋ 貼合手牌槽 */
+    .b-center { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+    .boss-bar {
+      width: 100%; max-width: 392px; padding: 7px 10px; position: relative;
+      border-color: var(--t-border-hi);
+    }
+    .boss-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 6px;
+    }
+    .boss-id { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
+    .boss-av {
+      width: 30px; height: 30px; display: grid; place-items: center;
+      background: var(--t-surface-deep); border: 2px solid #d6253d;
+    }
+    .boss-av .px-icon { width: 24px; height: 24px; }
+    .intent-pill {
+      padding: 2px 7px; font-size: 11px;
+      background: rgba(214, 37, 61, .22); border: 2px solid #e0364f;
+      color: #ffd0d8; white-space: nowrap;
+    }
+    [data-theme="parchment"] .intent-pill { background: #fbe0e4; color: #9c1428; }
+    .boss-hp {
+      position: relative; height: 18px; background: #1e0b16;
+      border: 2px solid var(--t-border); overflow: hidden;
+    }
+    .boss-hp-fill {
+      width: 14%; height: 100%;
+      background:
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, .2) 0 4px, transparent 4px 8px),
+        linear-gradient(180deg, #ff5b73, #d6253d);
+      transition: width .3s ease;
+    }
+    .boss-hp-txt {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      font-size: 11px; color: #fff; text-shadow: 1px 1px 0 #000;
+    }
+
+    /* 5×5 凹陷式戰術棋盤（讓彩色卡牌成為絕對主角！） */
+    .n-board-wrap {
+      position: relative; padding: 8px;
+      background: var(--t-board-frame);
+      border: 3px solid var(--t-board-border);
+      box-shadow:
+        inset 0 0 0 2px rgba(0, 0, 0, .45),
+        0 6px 0 rgba(0, 0, 0, .55);
+    }
+    .n-board {
+      display: grid; grid-template-columns: repeat(5, 50px); grid-template-rows: repeat(5, 50px);
+      gap: 5px;
+    }
+    .n-cell {
+      width: 50px; height: 50px; position: relative;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--t-cell-a); border: 2px solid var(--t-cell-border);
+      cursor: pointer; transition: border-color .12s ease, background .12s ease;
+    }
+    .n-cell:nth-child(even) { background: var(--t-cell-b); }
+    .n-cell:hover { border-color: var(--t-accent); }
+    .n-cell.targetable { border-color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan); }
+
+    /* 紫敵棋卡（在深色棋盤上立體感倍增） */
+    .ep-card {
+      width: 100%; height: 100%; position: relative;
+      display: flex; align-items: center; justify-content: center;
+      background: #2a1746; border: 3px solid #a855f7;
+      color: #fff; font-size: 20px; font-weight: bold;
+    }
+    .ep-corner {
+      position: absolute; top: 0; right: 0; width: 0; height: 0;
+      border-top: 8px solid #f0abfc; border-left: 8px solid transparent;
+    }
+
+    /* 實機同步卡牌（無陰影、星數右上角、作用徽章右下角） */
+    .n-card {
+      width: 56px; height: 56px; position: relative;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      border: 3px solid #0b4375; font-weight: bold; cursor: pointer;
+      transition: transform .1s ease;
+    }
+    .n-cell > .n-card { width: 100%; height: 100%; }
+    .n-card:hover { transform: translateY(-3px); }
+    .n-card.selected { outline: 3px solid #ffe08a; outline-offset: 2px; transform: translateY(-4px); }
+    .n-card.num { background: #0b4375; color: #fff; font-size: 23px; border-color: #5ea8e6; }
+    .n-card.num.chaos { border-color: #3ec6a8; }
+    .n-card.mech { background: #d6253d; color: #fff; border-color: #ff8a9b; }
+    .n-card.mech.green { background: #2f9e44; color: #fff; border-color: #7ee38f; }
+    .n-card.func { background: #f8fbff; color: #0b4375; border-color: #7eb8e8; }
+    .n-card .px-icon { width: 28px; height: 28px; }
+    .n-card .c-name { font-size: 9px; margin-top: 2px; line-height: 1; }
+    .c-lvl {
+      position: absolute; top: 2px; right: 2px;
+      padding: 1px 3px; font-size: 9px; line-height: 1;
+      background: #ffd43b; color: #0b4375; border: 1px solid #0b4375;
+    }
+    .c-badge {
+      position: absolute; right: 1px; bottom: 1px;
+      padding: 1px 2px; font-size: 8px; line-height: 1;
+      background: #0b4375; color: #fff; border: 1px solid #fff;
+      display: inline-flex; align-items: center; gap: 1px;
+    }
+    .c-badge .px-icon { width: 9px; height: 9px; }
+    .c-dice { position: absolute; top: 1px; left: 1px; }
+    .c-dice .px-icon { width: 13px; height: 13px; }
+
+    /* 貼合手牌底座（不再留一大塊空白白底） */
+    .n-hand-dock {
+      position: relative; padding: 8px 12px;
+      background: var(--t-hand-bg);
+      border: 2px solid var(--t-hand-border);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, .06), 0 5px 0 rgba(0, 0, 0, .48);
+      display: flex; flex-direction: column; gap: 6px; align-items: center;
+    }
+    .n-hand-row { display: flex; gap: 6px; justify-content: center; align-items: center; }
+    .dock-hint { font-size: 10px; color: var(--t-ink-dim); letter-spacing: .5px; }
+
+    /* 右欄：乘區 ＋ 折疊式特性／聖物 ＋ 底部雙主鍵 */
+    .b-right { display: flex; flex-direction: column; gap: 9px; min-height: 490px; }
+    .side-card { padding: 8px 10px; font-size: 11px; line-height: 1.5; position: relative; }
+    .mult-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+    .m-chip {
+      padding: 2px 7px; font-size: 10px;
+      background: var(--t-surface-deep); border: 1px solid var(--t-border);
+      color: var(--t-ink-dim);
+    }
+    .m-chip.lit { background: #d6253d; border-color: #ffe08a; color: #fff; }
+    .relic-row { display: flex; align-items: center; gap: 6px; font-weight: bold; margin-bottom: 3px; }
+    .relic-row .px-icon { width: 16px; height: 16px; }
+    .sub-desc { font-size: 10px; color: var(--t-ink-dim); line-height: 1.45; }
+    .mini-tab-row { display: flex; gap: 4px; margin-bottom: 6px; }
+    .mini-tab {
+      flex: 1; padding: 3px 6px; font-size: 10px;
+      background: var(--t-surface-deep); border: 1px solid var(--t-border); color: var(--t-ink-dim);
+    }
+    .mini-tab.active { background: var(--t-surface-hi); border-color: var(--t-border-hi); color: var(--t-ink); }
+
+    .cta-stack { margin-top: auto; display: flex; flex-direction: column; gap: 7px; padding-top: 6px; }
+    .cta-btn {
+      width: 100%; padding: 10px; font-size: 14px; font-weight: bold; letter-spacing: 2px;
+      border: 3px solid var(--t-btn-sec-bd);
+      background: var(--t-btn-sec-bg); color: var(--t-btn-sec-ink);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, .18), 0 4px 0 rgba(0, 0, 0, .5);
+      transition: transform .08s ease, filter .12s ease;
+    }
+    .cta-btn.pri {
+      background: var(--t-btn-pri-bg); border-color: var(--t-btn-pri-bd); color: #fff;
+    }
+    .cta-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .cta-btn:active { transform: translateY(2px); }
+
+    /* ============================================================
+     * 【原版風格對比模式（Legacy Mode）】一鍵還原截圖痛點做直覺比較
+     * ============================================================ */
+    .legacy-bar { display: none; }
+    .game-stage.is-legacy .scrim-layer { background: transparent; }
+    .game-stage.is-legacy .n-hud {
+      background: #ffffff; border: 3px solid #0b4375; color: #0b4375; box-shadow: none;
+    }
+    .game-stage.is-legacy .n-hud-diff { background: #0b4375; color: #fff; }
+    .game-stage.is-legacy .n-stat { background: transparent; border: 0; color: #0b4375; }
+    .game-stage.is-legacy .n-stat.deck-pill { background: #eef4fb; }
+    .game-stage.is-legacy .n-tool { background: #fff; border-color: #0b4375; color: #0b4375; }
+    .game-stage.is-legacy .n-tool.lang { background: #f5b942; color: #06182b; }
+    .game-stage.is-legacy .b-grid { grid-template-columns: 22px 210px minmax(0, 1fr) 216px; }
+    .game-stage.is-legacy .legacy-bar {
+      display: flex; flex-direction: column; width: 18px; height: 488px;
+      border: 2px solid #0b4375; background: #fff; overflow: hidden;
+    }
+    .game-stage.is-legacy .legacy-bar .lb-sh { flex: 44; background: repeating-linear-gradient(180deg, #ffe08a 0 6px, #f5b942 6px 8px); }
+    .game-stage.is-legacy .legacy-bar .lb-hp { flex: 56; background: repeating-linear-gradient(180deg, #62b6f0 0 6px, #2f88c4 6px 8px); }
+    .game-stage.is-legacy .hero-plate { background: #fff; border: 3px solid #0b4375; color: #0b4375; box-shadow: none; }
+    .game-stage.is-legacy .hero-turn { color: #0b4375; }
+    .game-stage.is-legacy .bar-row { display: none; }
+    .game-stage.is-legacy .fuse-box { background: rgba(8, 22, 46, .88); border: 2px solid #2b6296; color: #dbeafe; }
+    .game-stage.is-legacy .boss-bar { background: #fff; border: 3px solid #0b4375; color: #0b4375; box-shadow: none; }
+    .game-stage.is-legacy .intent-pill { background: transparent; border: 0; color: #475569; }
+    .game-stage.is-legacy .n-board-wrap { background: #eef4fb; border: 3px solid #0b4375; box-shadow: none; }
+    .game-stage.is-legacy .n-cell { background: #f7fbff; border-color: #c6daee; }
+    .game-stage.is-legacy .n-cell:nth-child(even) { background: #e6f0f9; }
+    .game-stage.is-legacy .n-hand-dock { background: #dfe9f4; border: 3px solid #0b4375; min-width: 340px; box-shadow: none; }
+    .game-stage.is-legacy .dock-hint { display: none; }
+    .game-stage.is-legacy .side-card { background: #eef5fc; border: 3px solid #0b4375; color: #0b4375; box-shadow: none; }
+    .game-stage.is-legacy .side-card.mult-card { background: rgba(8, 22, 46, .9); border: 2px solid #2b6296; color: #e2e8f0; }
+    .game-stage.is-legacy .sub-desc { color: #334e68; }
+    /* Map legacy */
+    .game-stage.is-legacy .map-viewport { background: transparent; border-color: transparent; box-shadow: none; }
+    .game-stage.is-legacy .floor-rail { display: none; }
+    .game-stage.is-legacy .map-grid-lines { display: none; }
+    .game-stage.is-legacy .m-node.locked { background: rgba(25, 45, 75, .42); border-color: rgba(180, 205, 230, .42); color: #b8cde0; opacity: .72; }
+    .game-stage.is-legacy .m-node.avail { background: #1e62a0; border-color: #66b8ff; color: #fff; box-shadow: none; }
+    .game-stage.is-legacy .lampy-bar { background: #fff; border: 3px solid #0b4375; color: #0b4375; box-shadow: none; }
+    .game-stage.is-legacy .lampy-legend { display: none; }
+
+    /* ============================================================
+     * 【新版地圖 UI】巨塔電梯井道藍圖視窗 ＋ 樓層刻度尺 ＋ 4 態節點
+     * ============================================================ */
+    .map-shell {
+      width: min(100%, 820px); margin: 4px auto 0; flex: 1;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .map-viewport {
+      position: relative;
+      display: grid; grid-template-columns: 74px minmax(0, 1fr);
+      padding: 16px 20px 16px 12px;
+      background: var(--t-map-vp);
+      border: 3px solid var(--t-map-vp-bd);
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .06), 0 8px 0 rgba(0, 0, 0, .5);
+    }
+    /* 左側樓層刻度尺（直接呼應電梯地城主題！） */
+    .floor-rail {
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 14px 8px 14px 0;
+      border-right: 2px dashed rgba(245, 185, 66, .35);
+      margin-right: 12px; font-size: 11px; color: #8ba6c7;
+    }
+    .fl-mark {
+      display: flex; align-items: center; justify-content: flex-end; gap: 5px;
+      height: 54px;
+    }
+    .fl-mark.boss { color: #ff6b81; font-weight: bold; }
+    .fl-mark.now { color: var(--gold-hi); font-weight: bold; }
+    .fl-arrow {
+      padding: 1px 4px; background: var(--gold); color: #161106; font-size: 9px;
+    }
+
+    .map-canvas-wrap {
+      position: relative; height: 390px;
+    }
+    .map-grid-lines {
+      position: absolute; inset: 0; pointer-events: none;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 28px 0;
+    }
+    .map-grid-lines span {
+      display: block; width: 100%; border-top: 1px dashed rgba(148, 197, 255, .14);
+    }
+    .map-svg {
+      position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;
+    }
+    .edge-dim { stroke: rgba(148, 180, 214, .28); stroke-width: 2; fill: none; }
+    .edge-done { stroke: rgba(245, 185, 66, .62); stroke-width: 3; fill: none; }
+    .edge-active {
+      stroke: #f5b942; stroke-width: 3.5; fill: none;
+      stroke-dasharray: 7 5;
+      animation: march 1.1s linear infinite;
+    }
+    @keyframes march { to { stroke-dashoffset: -24; } }
+
+    .m-node {
+      position: absolute; z-index: 3;
+      width: 66px; height: 58px; transform: translate(-50%, -50%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      border: 2px solid var(--t-node-lock-bd);
+      background: var(--t-node-lock-bg); color: var(--t-node-lock-ink);
+      font-size: 10px; transition: transform .12s ease, border-color .15s ease;
+    }
+    .m-node .px-icon { width: 24px; height: 24px; }
+    .m-node.locked { opacity: .48; filter: saturate(.55); cursor: default; }
+    .m-node.done {
+      background: var(--t-node-done-bg); border-color: var(--t-node-done-bd); color: var(--t-node-done-ink);
+      cursor: default;
+    }
+    .m-node.current {
+      background: #2c2414; border: 3px solid #ffe08a; color: #fff6d6;
+      box-shadow: 0 0 0 3px rgba(245, 185, 66, .28);
+    }
+    .m-node.avail {
+      background: var(--t-node-avail-bg); border: 3px solid var(--t-node-avail-bd);
+      color: var(--t-node-avail-ink); cursor: pointer;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, .55);
+      animation: nodePulse 2s ease-in-out infinite;
+    }
+    .m-node.avail:hover { transform: translate(-50%, -54%); filter: brightness(1.12); }
+    .m-node.boss {
+      width: 82px; height: 64px;
+      background: linear-gradient(180deg, #9c1428, #630a18);
+      border: 3px solid #ff8a9b; color: #fff;
+      opacity: .92;
+    }
+    .m-node.campfire {
+      background: rgba(20, 62, 108, .85); border-color: #55b6ee; color: #e2f2ff; opacity: .78;
+    }
+    .m-badge {
+      position: absolute; top: -7px; right: -7px;
+      padding: 1px 4px; font-size: 9px;
+      background: #f5b942; color: #161106; border: 1px solid #06182b;
+    }
+    @keyframes nodePulse {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(245, 185, 66, .25), 0 4px 0 rgba(0, 0, 0, .55); }
+      50% { box-shadow: 0 0 0 5px rgba(245, 185, 66, .48), 0 4px 0 rgba(0, 0, 0, .55); }
+    }
+
+    /* 底部「燈燈戰術通訊框」升級 */
+    .lampy-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 9px 12px;
+      background: var(--t-dlg-bg); border: 2px solid var(--t-dlg-bd);
+      box-shadow: 0 4px 0 rgba(0, 0, 0, .48);
+      color: var(--t-ink); font-size: 12px;
+    }
+    .lampy-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 240px; }
+    .lampy-port {
+      width: 38px; height: 38px; flex-shrink: 0; display: grid; place-items: center;
+      background: var(--t-surface-deep); border: 2px solid var(--t-border-hi);
+    }
+    .lampy-port .px-icon { width: 28px; height: 28px; }
+    .lampy-name {
+      display: inline-block; padding: 1px 6px; margin-bottom: 3px;
+      background: var(--t-accent); color: var(--t-accent-ink); font-size: 10px; font-weight: bold;
+    }
+    .lampy-legend {
+      display: flex; gap: 10px; font-size: 10px; color: var(--t-ink-dim);
+      border-left: 1px dashed var(--t-border); padding-left: 12px;
+    }
+    .lg-dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; vertical-align: middle; }
+
+    /* ============================================================
+     * 【設計師標註圖釘（Callout Pins）】可開關
+     * ============================================================ */
+    .pin {
+      position: absolute; z-index: 30;
+      width: 22px; height: 22px; display: none; place-items: center;
+      background: #f5b942; color: #161106;
+      border: 2px solid #060912; border-radius: 50% !important;
+      font-family: var(--font-ui); font-size: 11px; font-weight: 900;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, .65);
+      pointer-events: none;
+    }
+    .show-pins .pin { display: grid; }
+
+    /* 底部重點改造說明清單 */
+    .callout-grid {
+      margin-top: 12px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 9px;
+    }
+    .c-item {
+      padding: 10px 12px; border-radius: 9px;
+      background: var(--panel-studio); border: 1px solid rgba(255, 255, 255, .1);
+      font-size: 12px; line-height: 1.55; color: #cbd5e1;
+    }
+    .c-item-head { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; font-weight: 800; color: #fff4d6; }
+    .c-num {
+      width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+      background: var(--gold); color: #161106; font-size: 11px; font-weight: 900; flex-shrink: 0;
+    }
+
+    /* ===== 分頁 3：6 大審美診斷與落地方案 ===== */
+    .diag-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 12px;
+    }
+    .diag-card {
+      padding: 15px 16px; border-radius: 10px;
+      background: var(--panel-studio); border: 1px solid rgba(245, 185, 66, .22);
+    }
+    .diag-tag {
+      display: inline-block; padding: 2px 7px; border-radius: 4px;
+      font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+      background: rgba(245, 185, 66, .16); color: var(--gold-hi); margin-bottom: 6px;
+    }
+    .diag-card h3 { margin: 0 0 8px; font-size: 15px; color: #fff; }
+    .diag-row { font-size: 12.5px; line-height: 1.65; color: #cbd5e1; margin: 5px 0; }
+    .diag-row b.bad { color: #ff7a8c; }
+    .diag-row b.good { color: #5ce6d8; }
+    .roadmap {
+      margin-top: 12px; padding: 14px 16px; border-radius: 10px;
+      background: linear-gradient(135deg, rgba(245, 185, 66, .1), rgba(92, 230, 216, .06));
+      border: 1px solid rgba(245, 185, 66, .35);
+      font-size: 13px; line-height: 1.7; color: #e2e8f0;
+    }
+    .roadmap h3 { margin: 0 0 6px; color: var(--gold-hi); font-size: 15px; }
+
+    @media (max-width: 920px) {
+      .b-grid, .game-stage.is-legacy .b-grid { grid-template-columns: 1fr; justify-items: center; }
+      .b-left, .b-right { width: 100%; max-width: 420px; min-height: 0; }
+      .game-stage.is-legacy .legacy-bar { display: none; }
+    }
+  </style>
+</head>
+<body data-theme="brass">
+  <div class="wrap">
+    <!-- 頂部標題 -->
+    <header class="studio-head">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">✦</div>
+        <div>
+          <div class="eyebrow">PIXEL DUNGEON · ART DIRECTION &amp; UI OVERHAUL</div>
+          <h1>戰鬥 UI × 地圖 UI 大改造提案（完整保留原像素字體）</h1>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主控制列 -->
+    <div class="toolbar">
+      <div class="tab-group" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="battle">⚔ 戰鬥 UI 重構</button>
+        <button type="button" class="tab-btn" data-tab="map">🗺 地圖 UI 重構</button>
+        <button type="button" class="tab-btn" data-tab="diag">📋 6 大核心診斷</button>
+      </div>
+
+      <div class="pill-group" role="group" aria-label="配色方向">
+        <button type="button" class="pill-btn active" data-set-theme="brass">A. 深海黃銅（主推）</button>
+        <button type="button" class="pill-btn" data-set-theme="cyber">B. 電馭藍鋼（延續原色）</button>
+        <button type="button" class="pill-btn" data-set-theme="parchment">C. 羊皮紙典籍（溫潤亮色）</button>
+      </div>
+
+      <div class="toggle-group">
+        <button type="button" class="toggle-btn on" id="pin-toggle">🔍 改造標註：開</button>
+        <button type="button" class="toggle-btn" id="legacy-toggle">⚖ 切回現況對比</button>
+      </div>
+    </div>
+
+    <!-- 當前配色解析列 -->
+    <div class="theme-strip" id="theme-strip">
+      <div><b>方案 A｜深海鐘樓・黃銅釉面（主推）</b>：把原本刺眼的純白方塊全面降噪為深藍黑曜石面板＋16-bit 黃銅邊框，徹底融入電梯鐘樓背景，讓藍／紅／綠／紫卡牌像寶石一樣跳出來。</div>
+      <span class="swatches" id="swatches">
+        <span class="sw" style="background:#0b172c"></span>
+        <span class="sw" style="background:#142a4d"></span>
+        <span class="sw" style="background:#f5b942"></span>
+        <span class="sw" style="background:#d6253d"></span>
+        <span class="sw" style="background:#5ce6d8"></span>
+      </span>
+    </div>
+
+    <!-- ============================================================
+         分頁 1：⚔ 戰鬥 UI 重構（可直接點手牌放置棋盤試玩！）
+         ============================================================ -->
+    <section class="view-pane active" id="pane-battle">
+      <div class="game-stage show-pins" id="battle-stage">
+        <canvas class="bg-canvas" data-bg></canvas>
+        <div class="scrim-layer"></div>
+
+        <div class="ui-layer">
+          <!-- 頂部 HUD -->
+          <div class="n-hud">
+            <span class="pin" style="top:-9px; left:24%;">1</span>
+            <div class="n-hud-diff">難度 0 ▢▢▢▢ ▾</div>
+            <div class="n-hud-mid">
+              <span class="n-stat"><span data-px="coin"></span><span>87</span></span>
+              <span class="n-stat deck-pill"><span data-px="ui_hand_plus"></span><span><span class="deck-n" id="b-field-n">7</span><span class="deck-sep">/</span><span>7</span></span></span>
+              <span class="n-stat"><span style="color:#ff5b73">♥</span><span>88</span></span>
+              <span class="n-stat"><span>📶</span><span>2-1</span></span>
+              <span class="n-stat"><span data-px="ui_relic_gem"></span><span>07 重裝堡壘騎士 · 聖物 1/5</span></span>
+            </div>
+            <div class="n-hud-tools">
+              <button type="button" class="n-tool" aria-label="音效"><span data-px="speaker"></span></button>
+              <button type="button" class="n-tool" aria-label="設定"><span data-px="gear"></span></button>
+              <button type="button" class="n-tool lang">EN</button>
+            </div>
+          </div>
+
+          <!-- 三欄戰鬥實景（原版對比時自動顯現左側 500px 細長條） -->
+          <div class="b-grid">
+            <div class="legacy-bar" aria-hidden="true"><div class="lb-sh"></div><div class="lb-hp"></div></div>
+
+            <!-- 左欄：英雄銘牌（廢除 500px 長細條）＋ 本回合可熔合 -->
+            <aside class="b-left">
+              <div class="px-panel hero-plate">
+                <span class="pin" style="top:-9px; right:-9px;">2</span>
+                <div class="hero-top">
+                  <div class="hero-av"><span data-px="knight"></span></div>
+                  <div class="hero-meta">
+                    <div class="hero-turn">第 2 回合</div>
+                    <div class="hero-class">重裝堡壘騎士</div>
+                  </div>
+                </div>
+                <div class="bar-row">
+                  <div class="meter-head"><span style="color:#ff6b81">♥ 生命</span><span>88 / 88</span></div>
+                  <div class="meter-track"><div class="meter-fill hp"></div></div>
+                  <div class="meter-head" style="margin-top:3px;"><span style="color:#7fd4ff">🛡 護盾</span><span>110</span></div>
+                  <div class="meter-track"><div class="meter-fill sh"></div></div>
+                </div>
+              </div>
+
+              <div class="px-panel fuse-box">
+                <div class="box-head"><span>⚡ 本回合可熔合</span><span>1 組</span></div>
+                <div class="fuse-card">
+                  <div class="fuse-chips">
+                    <span class="f-chip">骰子 3~12</span>
+                    <span>+</span>
+                    <span class="f-chip">不穩定骰 1~10</span>
+                  </div>
+                  <div>→ <span class="f-out">混沌巨骰 4~19</span>（手牌）</div>
+                </div>
+              </div>
+            </aside>
+
+            <!-- 中欄：敵方橫幅 ＋ 凹陷深色 5×5 棋盤 ＋ 貼合手牌槽 -->
+            <div class="b-center">
+              <div class="px-panel boss-bar">
+                <div class="boss-top">
+                  <span class="boss-id">
+                    <span class="boss-av"><span data-px="slime"></span></span>
+                    <span>史萊姆</span>
+                  </span>
+                  <span class="intent-pill">⚔ 下回合：攻擊 13</span>
+                </div>
+                <div class="boss-hp">
+                  <div class="boss-hp-fill" id="b-hp-fill"></div>
+                  <div class="boss-hp-txt" id="b-hp-txt">9 / 87</div>
+                </div>
+              </div>
+
+              <!-- 5×5 凹陷戰術棋盤 -->
+              <div class="n-board-wrap">
+                <span class="pin" style="top:-10px; right:-10px;">3</span>
+                <div class="n-board" id="demo-board"></div>
+              </div>
+
+              <!-- 貼合手牌底座（支援點擊選卡→點棋盤放置！） -->
+              <div class="n-hand-dock">
+                <span class="pin" style="top:-10px; left:-10px;">4</span>
+                <div class="n-hand-row" id="demo-hand-blue"></div>
+                <div class="n-hand-row" id="demo-hand-red"></div>
+                <div class="dock-hint" id="dock-hint">點擊手牌再點棋盤空格可實際體驗放置質感</div>
+              </div>
+            </div>
+
+            <!-- 右欄：乘區 ＋ 資訊分頁卡 ＋ 底部雙主鍵 -->
+            <aside class="b-right">
+              <div class="px-panel side-card mult-card">
+                <span class="pin" style="top:-9px; left:-9px;">5</span>
+                <div class="box-head"><span>✦ 乘區</span><span>乘區：開</span></div>
+                <div class="mult-chips" id="demo-mults"><span class="m-chip">無乘區</span></div>
+              </div>
+
+              <div class="px-panel side-card">
+                <div class="mini-tab-row">
+                  <button type="button" class="mini-tab active" data-side-tab="info">怪物特性</button>
+                  <button type="button" class="mini-tab" data-side-tab="log">戰報</button>
+                </div>
+                <div id="side-tab-body" class="sub-desc">基礎怪物：沒有特殊機制。可安心測試熔合與乘區倍率。</div>
+              </div>
+
+              <div class="px-panel side-card">
+                <div class="box-head"><span>💎 聖物（1/5）</span><span>展開 ▾</span></div>
+                <div class="relic-row"><span data-px="block"></span><span>塔盾紋章</span></div>
+                <div class="sub-desc">回合結束時保留 50% 剩餘護盾並反彈等量傷害。</div>
+              </div>
+
+              <div class="cta-stack">
+                <button type="button" class="cta-btn" id="demo-reset-btn">放下棋盤</button>
+                <button type="button" class="cta-btn pri" id="demo-atk-btn">確認攻擊</button>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+
+      <!-- 戰鬥 UI 5 大重點標註解說 -->
+      <div class="callout-grid">
+        <div class="c-item">
+          <div class="c-item-head"><span class="c-num">1</span>頂部 HUD 去白底、融入頂軌</div>
+          把原本刺眼純白 HUD 改成與電梯車廂同色系的深藍黃銅頂軌，每個資源改為低噪小膠囊，視覺不再搶走戰場注意力。
+        </div>
+        <div class="c-item">
+          <div class="c-item-head"><span class="c-num">2</span>廢除左側 500px 細長血條</div>
+          原本最左邊那根超長血盾柱既佔寬度又跟「第 2 回合」數字重複；合併成左上「英雄銘牌＋雙橫向分段條」，畫面瞬間對稱俐落。
+        </div>
+        <div class="c-item">
+          <div class="c-item-head"><span class="c-num">3</span>棋盤改深色凹陷戰術格</div>
+          原版純白棋盤比卡牌本身更亮！降明度改為深色凹槽格＋金邊框後，藍數字卡、紅綠機制卡、紫敵棋 `13` 的對比度立刻翻倍。
+        </div>
+        <div class="c-item">
+          <div class="c-item-head"><span class="c-num">4</span>手牌區改貼合底座＋角標同步</div>
+          拿掉兩側過寬的灰白大盒子，改為貼合卡牌數量的深色手牌座；所有卡牌星數鎖在右上角、作用倍率（`×2.2`/`盾60%`）鎖在右下角。
+        </div>
+        <div class="c-item">
+          <div class="c-item-head"><span class="c-num">5</span>右欄資訊減噪、按鈕階層拉開</div>
+          原版右欄「深藍乘區＋三個白框」色調跳動嚴重；統一改深色面板並將「怪物特性／戰報」收整，讓右下「確認攻擊」成為唯一高彩度主鍵。
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         分頁 2：🗺 地圖 UI 重構（可點擊可達節點互動！）
+         ============================================================ -->
+    <section class="view-pane" id="pane-map">
+      <div class="game-stage show-pins" id="map-stage">
+        <canvas class="bg-canvas" data-bg></canvas>
+        <div class="scrim-layer"></div>
+
+        <div class="ui-layer">
+          <!-- 共用新版頂部 HUD -->
+          <div class="n-hud">
+            <div class="n-hud-diff">難度 0 ▢▢▢▢ ▾</div>
+            <div class="n-hud-mid">
+              <span class="n-stat"><span data-px="coin"></span><span>87</span></span>
+              <span class="n-stat deck-pill"><span data-px="ui_hand_plus"></span><span>4</span></span>
+              <span class="n-stat"><span style="color:#ff5b73">♥</span><span>68</span></span>
+              <span class="n-stat"><span>📶</span><span>1-5</span></span>
+              <span class="n-stat"><span data-px="ui_relic_gem"></span><span>07 重裝堡壘騎士 · 聖物 1/5</span></span>
+            </div>
+            <div class="n-hud-tools">
+              <button type="button" class="n-tool" aria-label="音效"><span data-px="speaker"></span></button>
+              <button type="button" class="n-tool" aria-label="設定"><span data-px="gear"></span></button>
+              <button type="button" class="n-tool lang">EN</button>
+            </div>
+          </div>
+
+          <!-- 地圖主視窗：電梯井道藍圖框 ＋ 左側樓層刻度 ＋ 4 態節點 -->
+          <div class="map-shell">
+            <div class="map-viewport">
+              <span class="pin" style="top:-10px; right:18px;">1</span>
+              <span class="pin" style="top:145px; left:6px;">2</span>
+
+              <!-- 左側樓層刻度尺 -->
+              <div class="floor-rail" aria-hidden="true">
+                <div class="fl-mark boss"><span>BOSS</span></div>
+                <div class="fl-mark"><span>4F</span></div>
+                <div class="fl-mark"><span>3F</span></div>
+                <div class="fl-mark now"><span class="fl-arrow">NEXT</span><span>2F</span></div>
+                <div class="fl-mark"><span>1F</span></div>
+              </div>
+
+              <!-- 節點與路徑畫布 -->
+              <div class="map-canvas-wrap" id="map-graph">
+                <div class="map-grid-lines" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <svg class="map-svg" viewBox="0 0 680 390" preserveAspectRatio="none">
+                  <!-- 不可達／遠層淡化線 -->
+                  <path class="edge-dim" d="M160 345 L160 270 L160 195 L160 120 L340 48"/>
+                  <path class="edge-dim" d="M160 195 L260 195 L340 120 L340 48"/>
+                  <path class="edge-dim" d="M340 270 L340 195 L340 120"/>
+                  <path class="edge-dim" d="M340 195 L420 195 L495 195"/>
+                  <path class="edge-dim" d="M495 345 L495 270"/>
+                  <!-- 未來主線 -->
+                  <path class="edge-done" d="M495 270 L495 195 L495 120 L340 48"/>
+                  <!-- 本步可前往（流動金線） -->
+                  <path class="edge-active" d="M340 345 L340 270"/>
+                  <path class="edge-active" d="M340 345 L340 308 L495 308 L495 270"/>
+                </svg>
+
+                <!-- Row 5: BOSS -->
+                <div class="m-node boss" style="left:50%; top:12%;" data-tip="首領戰：擊敗樓層守門 BOSS 進入下一區！">
+                  <span data-px="boss"></span><span>BOSS</span>
+                </div>
+
+                <!-- Row 4: 聖泉 / 休息 / 燈燈營火 -->
+                <div class="m-node locked" style="left:23.5%; top:31%;" data-tip="聖泉（未解鎖分支）：恢復大量生命或淨化詛咒。">
+                  <span data-px="fountain"></span><span>聖泉</span>
+                </div>
+                <div class="m-node locked" style="left:50%; top:31%;" data-tip="休息（未解鎖分支）：回復生命或強化一張牌。">
+                  <span data-px="rest"></span><span>休息</span>
+                </div>
+                <div class="m-node campfire" style="left:73%; top:31%;" data-tip="燈燈營火（前方路線）：免費回血並獲得燈燈祝福！">
+                  <span data-px="campfire"></span><span>燈燈營火</span>
+                </div>
+
+                <!-- Row 3: 戰鬥 / 精英 / 戰鬥 / 戰鬥(主線) -->
+                <div class="m-node locked" style="left:23.5%; top:50%;" data-tip="普通戰鬥（未解鎖分支）。"><span data-px="battle"></span><span>戰鬥</span></div>
+                <div class="m-node locked" style="left:38%; top:50%;" data-tip="精英戰鬥（未解鎖分支）：高風險高聖物獎勵。"><span data-px="elite"></span><span>精英</span></div>
+                <div class="m-node locked" style="left:55%; top:50%;" data-tip="普通戰鬥（未解鎖分支）。"><span data-px="battle"></span><span>戰鬥</span></div>
+                <div class="m-node campfire" style="left:73%; top:50%;" data-tip="普通戰鬥（前方路線）：擊敗敵人領取金幣與卡包。"><span data-px="battle"></span><span>戰鬥</span></div>
+
+                <!-- Row 2: 休息 / 鍛造爐(可前往) / 鍛造爐(可前往) -->
+                <div class="m-node locked" style="left:23.5%; top:69%;" data-tip="休息（未解鎖分支）。"><span data-px="rest"></span><span>休息</span></div>
+                <div class="m-node avail" style="left:50%; top:69%;" data-pick="鍛造爐（中路）" data-tip="可前往！鍛造爐（中路）：升級卡牌星數或移除多餘卡牌。">
+                  <span class="pin" style="top:-12px; left:-12px;">3</span>
+                  <span data-px="forge"></span><span>鍛造爐</span>
+                </div>
+                <div class="m-node avail" style="left:73%; top:69%;" data-pick="鍛造爐（右路）" data-tip="可前往！鍛造爐（右路）：直通右側「戰鬥 → 燈燈營火 → BOSS」穩定路線！">
+                  <span data-px="forge"></span><span>鍛造爐</span>
+                </div>
+
+                <!-- Row 1: 戰鬥 / 戰鬥(目前所在) / 戰鬥 -->
+                <div class="m-node locked" style="left:23.5%; top:88%;" data-tip="起點分支（已略過）。"><span data-px="battle"></span><span>戰鬥</span></div>
+                <div class="m-node current" style="left:50%; top:88%;" data-tip="目前所在樓層（已完成 1F 戰鬥）。">
+                  <span class="m-badge">✓</span>
+                  <span data-px="battle"></span><span>戰鬥</span>
+                </div>
+                <div class="m-node locked" style="left:73%; top:88%;" data-tip="起點分支（已略過）。"><span data-px="battle"></span><span>戰鬥</span></div>
+              </div>
+            </div>
+
+            <!-- 底部燈燈戰術通訊框（取代原本突兀的純白長條） -->
+            <div class="lampy-bar" style="position:relative;">
+              <span class="pin" style="top:-10px; left:18px;">4</span>
+              <div class="lampy-left">
+                <div class="lampy-port"><span data-px="lampy"></span></div>
+                <div>
+                  <span class="lampy-name">燈燈 · 導航提示</span>
+                  <div id="lampy-msg">「背包有 1 張一次性物品；直接打出會消耗，也能留作熔合材料。」（點擊上方高亮「鍛造爐」可試看路徑提示）</div>
+                </div>
+              </div>
+              <div class="lampy-legend">
+                <span><i class="lg-dot" style="background:#f5b942"></i>可前往</span>
+                <span><i class="lg-dot" style="background:#55b6ee"></i>未來路徑</span>
+                <span><i class="lg-dot" style="background:#52647d"></i>未解鎖</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 地圖 UI 4 大重點標註解說 -->
+      <div class="callout-grid">
+        <div class="c-item">
+          <div class="c-item-head"><span class="c-num">1</span>加入半透明「井道藍圖視窗」</div>
+          原本節點直接飄在亮橘／洋紅背景上，灰格幾乎隱形；套一層 78% 深藍玻璃底板後，背景齒輪仍透出動態感，但所有節點清晰度提升 3 倍。
+        </div>
+        <div class="c-item">
+          <div class="c-item-head"><span class="c-num">2</span>新增左側「電梯樓層刻度尺」</div>
+          標出 `1F → 4F → BOSS` 與目前 `NEXT` 指標，把原本抽象的樹狀圖直接跟「巨塔電梯」世界觀綁定，推進感立刻出現。
+        </div>
+        <div class="c-item">
+          <div class="c-item-head"><span class="c-num">3</span>4 態節點層級徹底拉開</div>
+          「不可達分支」壓暗退後；「本步可前往（兩個鍛造爐）」用流動金色虛線＋脈動高亮框鎖定目光，玩家 0.5 秒內就知道能點哪裡。
+        </div>
+        <div class="c-item">
+          <div class="c-item-head"><span class="c-num">4</span>底部「燈燈通訊框」RPG 化</div>
+          用專屬頭像框＋金底名牌＋右側迷你圖例取代原本浮空的純白矩形條，既可愛又有戰術介面的一致性。
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         分頁 3：6 大審美核心診斷與落地路線
+         ============================================================ -->
+    <section class="view-pane" id="pane-diag">
+      <div class="diag-grid">
+        <article class="diag-card">
+          <span class="diag-tag">問題 01 · 明度撕裂</span>
+          <h3>純白 UI 貼在深色霓虹背景上</h3>
+          <p class="diag-row"><b class="bad">現況：</b>背景是很有氣氛的深藍電梯與暖色燈帶，但 HUD、棋盤、手牌、特性框全是 `#ffffff` 純白，像把 Excel 表格直接蓋在像素遊戲上。</p>
+          <p class="diag-row"><b class="good">解法：</b>全站面板統一改為「深藍半透明／黑曜石底＋16-bit 內高光邊框」（方案 A/B），若想保留亮色則降飽和改溫潤羊皮紙並加背景暗角（方案 C）。</p>
+        </article>
+
+        <article class="diag-card">
+          <span class="diag-tag">問題 02 · 焦點反轉</span>
+          <h3>空白棋盤比主角卡牌更搶眼</h3>
+          <p class="diag-row"><b class="bad">現況：</b>5×5 空格是高亮度白灰格，玩家放下深藍數字卡／深紫敵棋時，眼睛反而先被刺眼白格子吸走。</p>
+          <p class="diag-row"><b class="good">解法：</b>棋盤改為「深色凹陷槽（`#0d1f3c` / `#12284b`）」，讓彩色卡面、星數金標、攻擊光束與粒子成為畫面裡最亮的主角。</p>
+        </article>
+
+        <article class="diag-card">
+          <span class="diag-tag">問題 03 · 佈局冗餘</span>
+          <h3>戰鬥最左側 500px 超長血盾細條</h3>
+          <p class="diag-row"><b class="bad">現況：</b>最左邊垂直貼著一條超長血盾柱，佔走橫向空間、破壞三欄平衡，且數值跟旁邊「第 2 回合」的紅心／藍盾完全重複。</p>
+          <p class="diag-row"><b class="good">解法：</b>刪除超長細柱，整合為左上「英雄銘牌」內的兩條橫向分段像素條（HP 紅條＋護盾藍條），視覺重心乾淨俐落。</p>
+        </article>
+
+        <article class="diag-card">
+          <span class="diag-tag">問題 04 · 色調分裂</span>
+          <h3>同一欄內黑框與白框隨意交錯</h3>
+          <p class="diag-row"><b class="bad">現況：</b>左欄上面白框、下面黑框；右欄上面黑框（乘區）、中間白框（戰報／特性／聖物）、下面紅藍按鈕，缺乏統一的設計規範。</p>
+          <p class="diag-row"><b class="good">解法：</b>訂死「3 層視覺階層」：底層背景（最暗）→ 功能面板（深藍統一底＋黃銅／鋼藍細框）→ 互動主角（高彩度卡牌與紅色主按鈕）。</p>
+        </article>
+
+        <article class="diag-card">
+          <span class="diag-tag">問題 05 · 地圖雜訊</span>
+          <h3>地圖節點浮在花俏背景上難以辨識</h3>
+          <p class="diag-row"><b class="bad">現況：</b>背景有大面積亮粉／橘紅方塊，灰色未到達節點跟 1px 細線直接融入背景，分不清哪條路能走。</p>
+          <p class="diag-row"><b class="good">解法：</b>加一層 78% 透明度「井道藍圖玻璃罩」濾掉背景雜訊，並加上左側 `1F–BOSS` 電梯樓層尺與流動金色可達路徑線。</p>
+        </article>
+
+        <article class="diag-card">
+          <span class="diag-tag">問題 06 · 視覺收尾</span>
+          <h3>手牌大空盒與燈燈白條缺乏包裝</h3>
+          <p class="diag-row"><b class="bad">現況：</b>手牌只有 4 張時，外框留白過大顯得空洞；地圖底部的燈燈提示條只是白框配一顆小方圖。</p>
+          <p class="diag-row"><b class="good">解法：</b>手牌盒改為「貼合牌寬的深色底座」，燈燈對話條改為「頭像框＋名牌＋右側圖例」的經典 RPG 對話欄。</p>
+        </article>
+      </div>
+
+      <div class="roadmap">
+        <h3>🚀 若你喜歡這套方向，實機改造其實可以分 3 步無痛套用（幾乎只動 CSS！）</h3>
+        <div><b>第 1 步（最大體感升級，只改 <code>css/style.css</code>）：</b>把你選定的配色方案（A 深海黃銅／B 電馭藍鋼／C 羊皮紙）套進全站 CSS 變數，立刻消除純白貼紙感、讓棋盤凹陷與地圖加玻璃底板。</div>
+        <div><b>第 2 步（戰鬥結構減噪）：</b>隱藏或整合左側 500px 垂直細血條進左上回合銘牌，並統一右欄色調與手牌底座寬度。</div>
+        <div><b>第 3 步（地圖質感收尾）：</b>補上左側 `1F–BOSS` 樓層刻度尺、流動金色可達路徑線與新版燈燈對話欄。</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      /* ===== 1. 遊戲真實 16×16 像素圖示 ===== */
+      const PAL = {
+        o:'#06182b', w:'#ffffff', s:'#cbd8e6', m:'#7c98b6', g:'#465f7a',
+        y:'#f5b942', h:'#ffe58f', k:'#b87314', r:'#d6253d', f:'#ff6b57',
+        e:'#8a1226', b:'#2f88c4', c:'#7fd4ff', d:'#14487a', a:'#2f9e44', j:'#8ce99a',
+        p:'#9b5de5', l:'#e0aaff'
+      };
+      const PX = {
+        coin:[".....oooooo.....","...oohhhhhkoo...","..ohhyyyyyyyko..",".ohyhhwwwwhyyko.",".ohyhwyyyykyyko.",".ohyhwyhhykyyko.",".oyyhwyhhykyyko.",".oyyhwyhhykyyko.",".oyyhwyhhykyyko.",".oyyhwyyyykyyko.",".oyyykyyyykyyko.",".okyykkkkkkykko.","..okyyyyyykkko..","...ookkkkkkoo...",".....oooooo.....","................"],
+        ui_hand_plus:["...........oo...",".ooooooo..ohho..",".occccbo.ohyyho.",".ocbbboooohyyho.",".ocbboowwwoyyoo.",".ocbbowsswoooo..",".ocbbowrrwo.....",".ocbbowrrwo.....",".odddowwwwo.....","..oooowwwso.....",".....owwsso.....",".....osssmo.....",".....osmmmo.....",".....oooooo.....","................","................"],
+        ui_relic_gem:["................","....oooooooo....","...owwwwwccbo...","..owwccccbbddo..",".owwccwwwwbbddo.",".oooooooooooooo.",".owccbbbbbbbddo.","..occbbbbbbddo..","...ocbbbbbddo...","....ocbbbddo....",".....ocbddo.....","......obdo......",".......oo.......","................","................","................"],
+        speaker:["................","......oo........",".....owwo...oo..","....owwwo..occo.","...owwwso.oo.oco",".ooowwwsooco..oo",".owbbwwso.oco...",".owbbwsmo.oco.oo",".owbbwsmo.oco.oo",".osbbwsmo.oco...",".ooosmmgooco..oo","...osmmgo.oo.oco","....osmgo..occo.",".....oggo...oo..","......oo........","................"],
+        gear:["......oooo......","......owwo......","..oo..osso..oo..",".owwooossoowwmo.",".osssssssssmmgo.","..ossssooooggo..","ooosssogggoggooo","owwsssogoogmmggo","osssssogoogmmggo","ooosssogggoggooo","..osmmsooooggo..",".osmmmmmmmmgggo.",".oggoooggmooggo.","..oo..oggo..oo..","......oggo......","......oooo......"],
+        knight:["....oooooooo....","...occcccccbo...","..occbbbbbbddo..",".oocbbbbbbbbdoo.",".owwwbbbbbbwsmo.",".owwwoooooowsmo.",".owwwohhhhowsmo.",".owwwohyyhowgmo.","..ooossssssgoo..","..obbbwwwwbbbo..",".ocbbbwyywbbbdo.",".ocbbbwwwwbbbdo.","..oddddddddddo..","...obbdoobbdo...","...oooo..oooo...","................"],
+        slime:["................","................","....oooooooo....","..oorffffffrro..",".orfffffffffrro.",".orfrrffffrrfro.","orfrworffrowrfro","orfrworffrowrfro","orffffffffffffro","orfffrooooffffro","orffffrrrrffffro","oerrrrrrrrrrrreo",".oeeeeeeeeeeeeo.","..oooooooooooo..","................","................"],
+        altar:[".......oo.......","......ohho......",".....ohwwho.....","....ohwyywho....",".....ohwwho.....","......ohho......","..oooooooooooo..",".owwwwwwwwwwsso.",".osssssssssmmgo.","..oommmmmmmgoo..","...osmmmmmmgo...","...osmmggmmgo...","..osmmmmmmmmgo..",".osssssssssmmgo.",".oggggggggggggo.",".oooooooooooooo."],
+        thorn:["................","..oooo....oooo..",".orffro..orffro.","orfhffroorffffro","orfhffffffffffro","orffffffffffffro","orffffffffffffro",".orffffffffffro.","..orffffffffro..","...orffffffro...","....orffffro....",".....orrfro.....","......orro......",".......oo.......","................","................"],
+        wind:["................","....oooooo......","..ooccccccoo....",".occwwwwcccco...",".ocwwccccwwwco..","..oo....ooccco..","..oooooooocco...",".ocwwwwcccco....",".occcccoooo.....","..ooooo..oooo...",".......oocccco..","....oocccwwwco..","...occwwwwcco...","....oooooooo....","................","................"],
+        block:["..oooooooooooo..",".owwwwwwwwwssmo.",".owccccccbbbbmo.",".owccbbhhbbbdmo.",".owccbbhybbbdmo.",".owchhhyyyhhdmo.",".owccbbhybbbdmo.",".osccbbhybbbdgo.","..osbbbhybbdgo..","...osbbhybdgo...","....osbbbbgo....",".....osbdgo.....","......osgo......",".......oo.......","................","................"],
+        chaos:["....oooooooo....","..ooppppppppoo..",".opplllppplllpo.",".oplwwlppplwwlo.",".opplllppplllpo.",".opppppyypppppo.",".oppppyhhyppppo.",".oppppyhhyppppo.",".opppppyypppppo.",".opplllppplllpo.",".oplwwlppplwwlo.",".opplllppplllpo.","..ooppppppppoo..","....oooooooo....","................","................"],
+        boss:["..oo........oo..",".ohyo......oyho.",".oyyo.oooo.oyyo.","..oyorrrrrroyo..","..oorffrrffroo..",".orrrrrrrrrrrro.",".orrwoorrwoorro.",".orrwrorrwrorro.",".orrrrrrrrrrrro.",".oerrooooorrreo.",".oeroworoworreo.","..oerooooorreo..","...oeeeeeeeeo...","....oooooooo....","................","................"],
+        campfire:[".......oo.......","......offo......",".....ofyffo.....","....ofyyhffo....","...ofyyhwhffo...","...ofyhwwhyfo...","..oorfyhhyfrro..","..oorrffffrroo..","...ooorrrrooo...","..okkoooooookk..",".okyykkooookyyko",".okkkkkkkkkkkkko","..oooooooooooo..","................","................","................"],
+        battle:["...........ooo..","..........owwo..",".........owwso..","........owwsmo..",".......owwsmo...","......owwsmo....",".....owwsmo.....","..oo.owwsmo.....",".oyyooosmo......","..oyyoooomo.....","...okyyoo.......","..okykoyyo......",".okkk..oyyo.....",".ooo....oo......","................","................"],
+        forge:["................","................","..oooooooooooo..",".owwwwwwwwwssmo.",".osssssssssmmgo.","..ooosssssggoo..","....osssssgo....","....osmmmmgo....","...osmmmmmmgo...","..osmmmmmmmmgo..",".osssssssssmmgo.",".oggggggggggggo.",".oooooooooooooo.","................","................","................"],
+        fountain:["......oooo......",".....occcco.....","....ocwwwwco....","...ooccccccoo...",".....ooccoo.....","..oooooooooooo..",".owwccccccccwwo.",".occbbbbbbbbcco.","..ooossssssgoo..","....osmmmmgo....","...osmmmmmmgo...","..osssssssssgo..",".oggggggggggggo.",".oooooooooooooo.","................","................"],
+        elite:["....oooooooo....","..oossssssssoo..",".oswwwwwwwwwwso.",".oswwwoosowwwso.",".oswwooosoowwso.",".oswwwoosowwwso.",".oswwwwwwwwwwso.","..ossswoswssso..","...osswoswsso...","...oswwwwwwso...","...oswswswswo...","....osssssso....",".....oooooo.....","................","................","................"],
+        rest:[".......oo.......","......ohho......",".....ohyyho.....","....ohyyffho....","....oyyffffo....",".....orrrro.....","...okkoooookk...","..okyykkkkyyko..",".okkkkkkkkkkkko.","..oooooooooooo..","................","................","................","................","................","................"],
+        lampy:[".....oooooo.....","....ohhhhhho....","...ohwwwwwwho...","..ohwyyyyyywho..","..ohwyowwoywho..","..ohwyowwoywho..","..ohwyyyyyywho..","...ohyyyyyyho...","....oooooooo....",".....osssso.....","....osmmmmgo....","....oggggggo....",".....oooooo.....","................","................","................"]
+      };
+      const mkSvg = key => {
+        const rows = PX[key]; if (!rows) return "";
+        const map = {};
+        rows.forEach((row, y) => { for (let x = 0; x < 16; x++) { const c = PAL[row[x]]; if (c) (map[c] ||= []).push(`M${x} ${y}h1v1h-1z`); } });
+        return `<svg class="px-icon" viewBox="0 0 16 16" shape-rendering="crispEdges">${Object.entries(map).map(([f,d])=>`<path fill="${f}" d="${d.join('')}"/>`).join("")}</svg>`;
+      };
+      const hydratePx = (root = document) => root.querySelectorAll("[data-px]").forEach(el => { el.innerHTML = mkSvg(el.dataset.px); });
+      hydratePx();
+
+      /* ===== 2. 電梯鐘樓動態像素背景（雙畫布同步繪製） ===== */
+      const bgCanvases = [...document.querySelectorAll("[data-bg]")];
+      const resizeAll = () => {
+        bgCanvases.forEach(c => {
+          const r = c.parentElement.getBoundingClientRect();
+          if (r.width < 10) return;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          c.width = Math.round(r.width * dpr);
+          c.height = Math.round(r.height * dpr);
+          c._w = r.width; c._h = r.height; c._dpr = dpr;
+        });
+      };
+      resizeAll();
+      window.addEventListener("resize", resizeAll);
+
+      const drawElevator = (c, t) => {
+        if (!c._w) return;
+        const g = c.getContext("2d"), W = c._w, H = c._h;
+        g.setTransform(c._dpr, 0, 0, c._dpr, 0, 0);
+        const sky = g.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, "#081936"); sky.addColorStop(0.55, "#102b54"); sky.addColorStop(0.78, "#25375c"); sky.addColorStop(1, "#132342");
+        g.fillStyle = sky; g.fillRect(0, 0, W, H);
+        // 截圖同款暖色霓虹／粉紫井道光帶
+        const by = H * 0.64;
+        g.fillStyle = "rgba(218, 128, 42, .42)"; g.fillRect(0, by, W, 24);
+        g.fillStyle = "rgba(214, 58, 72, .38)"; g.fillRect(0, by + 26, W, 18);
+        g.fillStyle = "rgba(245, 185, 66, .26)"; g.fillRect(0, by + 48, W, 12);
+        g.fillStyle = "rgba(182, 42, 136, .42)"; g.fillRect(W * 0.22, by - 46, 52, 68);
+        g.fillStyle = "rgba(148, 36, 120, .36)"; g.fillRect(W * 0.66, by - 64, 48, 86);
+        // 緩轉齒輪
+        const gear = (cx, cy, r, teeth, rot, col) => {
+          g.save(); g.translate(cx, cy); g.rotate(rot); g.fillStyle = col;
+          for (let i = 0; i < teeth; i++) { g.save(); g.rotate((i / teeth) * Math.PI * 2); g.fillRect(-5, -r - 9, 10, 12); g.restore(); }
+          g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.lineWidth = 11; g.strokeStyle = col; g.stroke();
+          g.restore();
+        };
+        gear(W * 0.14, H * 0.56, 32, 8, t * 0.22, "rgba(88, 188, 210, .42)");
+        gear(W * 0.92, H * 0.68, 60, 12, -t * 0.16, "rgba(212, 152, 48, .44)");
+        // 垂直鋼樑與斜反光
+        [0.05, 0.17, 0.36, 0.64, 0.83, 0.95].forEach(f => {
+          const x = Math.round(W * f);
+          g.fillStyle = "rgba(11, 42, 82, .75)"; g.fillRect(x, 0, 10, H);
+          g.fillStyle = "rgba(148, 206, 255, .18)"; g.fillRect(x + 1, 0, 2, H);
+        });
+        g.fillStyle = "rgba(180, 220, 255, .045)";
+        for (let k = 0; k < 4; k++) {
+          const sx = (k * 0.28 + 0.06) * W;
+          g.beginPath(); g.moveTo(sx, 0); g.lineTo(sx + 54, 0); g.lineTo(sx - 120, H); g.lineTo(sx - 174, H); g.closePath(); g.fill();
+        }
+      };
+      const tick = now => { bgCanvases.forEach(c => drawElevator(c, now / 1000)); requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+
+      /* ===== 3. 分頁、主題與對比開關 ===== */
+      const THEMES = {
+        brass: {
+          html: "<b>方案 A｜深海鐘樓・黃銅釉面（主推）</b>：把原本刺眼的純白方塊全面降噪為深藍黑曜石面板＋16-bit 黃銅邊框，徹底融入電梯鐘樓背景，讓藍／紅／綠／紫卡牌像寶石一樣跳出來。",
+          sw: ["#0b172c", "#142a4d", "#f5b942", "#d6253d", "#5ce6d8"]
+        },
+        cyber: {
+          html: "<b>方案 B｜電馭地城・冷藍鋼甲（最貼近原色）</b>：保留你原本的深藍 #0b4375 品牌基因，只把刺眼白底翻轉為霧面藍鋼面板＋青藍像素線，改動最小卻質感大升級。",
+          sw: ["#081c38", "#0b4375", "#5ce6d8", "#7fd4ff", "#d6253d"]
+        },
+        parchment: {
+          html: "<b>方案 C｜古堡典籍・溫潤羊皮紙（改良亮色系）</b>：如果你喜歡明亮手感，把刺眼純白 #ffffff 降溫成溫潤羊皮紙 #efe6d5＋深鐵藍外框，棋盤收進深框裡就不再像試算表！",
+          sw: ["#efe6d5", "#203a5c", "#c98118", "#c9253c", "#2f9e44"]
+        }
+      };
+      const strip = document.getElementById("theme-strip");
+      document.querySelectorAll("[data-set-theme]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const t = btn.dataset.setTheme;
+          document.body.setAttribute("data-theme", t);
+          document.querySelectorAll("[data-set-theme]").forEach(b => b.classList.toggle("active", b === btn));
+          strip.innerHTML = `<div>${THEMES[t].html}</div><span class="swatches">${THEMES[t].sw.map(c => `<span class="sw" style="background:${c}"></span>`).join("")}</span>`;
+        });
+      });
+
+      document.querySelectorAll("[data-tab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tab = btn.dataset.tab;
+          document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("active", b === btn));
+          document.querySelectorAll(".view-pane").forEach(p => p.classList.toggle("active", p.id === "pane-" + tab));
+          setTimeout(resizeAll, 20);
+        });
+      });
+
+      const stages = [document.getElementById("battle-stage"), document.getElementById("map-stage")];
+      const pinBtn = document.getElementById("pin-toggle");
+      let pinsOn = true;
+      pinBtn.addEventListener("click", () => {
+        pinsOn = !pinsOn;
+        stages.forEach(s => s.classList.toggle("show-pins", pinsOn));
+        pinBtn.classList.toggle("on", pinsOn);
+        pinBtn.textContent = pinsOn ? "🔍 改造標註：開" : "🔍 改造標註：關";
+      });
+
+      const legBtn = document.getElementById("legacy-toggle");
+      let legacy = false;
+      legBtn.addEventListener("click", () => {
+        legacy = !legacy;
+        stages.forEach(s => s.classList.toggle("is-legacy", legacy));
+        legBtn.classList.toggle("legacy-on", legacy);
+        legBtn.textContent = legacy ? "✨ 切回新版提案" : "⚖ 切回現況對比";
+        setTimeout(resizeAll, 30);
+      });
+
+      /* ===== 4. 戰鬥模擬互動（選卡 → 放上棋盤 → 點擊攻擊） ===== */
+      const INIT_HAND = [
+        { id: "n1", row: "blue", cls: "num", label: "10" },
+        { id: "n2", row: "blue", cls: "num", label: "6", lvl: 1 },
+        { id: "n3", row: "blue", cls: "num", label: "9", lvl: 3 },
+        { id: "n4", row: "blue", cls: "num chaos", label: "1", dice: "chaos" },
+        { id: "m1", row: "red", cls: "mech", icon: "altar", badge: "盾60%", badgeIcon: "block" },
+        { id: "m2", row: "red", cls: "mech green", icon: "thorn", badge: "×2.2", mult: "荊棘 ×2.2" },
+        { id: "f1", row: "red", cls: "func", icon: "wind", name: "疾風" }
+      ];
+      let hand = INIT_HAND.map(x => ({ ...x }));
+      let board = Array(25).fill(null);
+      let selId = null;
+      const boardEl = document.getElementById("demo-board");
+      const blueEl = document.getElementById("demo-hand-blue");
+      const redEl = document.getElementById("demo-hand-red");
+      const multEl = document.getElementById("demo-mults");
+      const dockHint = document.getElementById("dock-hint");
+
+      const mkCardEl = (card, isSel) => {
+        const d = document.createElement("div");
+        d.className = `n-card ${card.cls}${isSel ? " selected" : ""}`;
+        let html = "";
+        if (card.dice) html += `<span class="c-dice" data-px="${card.dice}"></span>`;
+        if (card.label) html += `<span>${card.label}</span>`;
+        if (card.icon) html += `<span data-px="${card.icon}"></span>`;
+        if (card.name) html += `<span class="c-name">${card.name}</span>`;
+        if (card.lvl) html += `<span class="c-lvl">★${card.lvl}</span>`;
+        if (card.badge) html += `<span class="c-badge">${card.badgeIcon ? `<span data-px="${card.badgeIcon}"></span>` : ""}${card.badge}</span>`;
+        d.innerHTML = html;
+        return d;
+      };
+
+      const renderBattleDemo = () => {
+        boardEl.innerHTML = "";
+        for (let i = 0; i < 25; i++) {
+          const cell = document.createElement("div");
+          cell.className = "n-cell" + (selId && i !== 12 && !board[i] ? " targetable" : "");
+          if (i === 12) {
+            cell.innerHTML = `<div class="ep-card"><span class="ep-corner"></span>13</div>`;
+          } else if (board[i]) {
+            const card = board[i];
+            const el = mkCardEl(card, false);
+            el.addEventListener("click", () => { hand.push(card); board[i] = null; renderBattleDemo(); });
+            cell.appendChild(el);
+          } else {
+            cell.addEventListener("click", () => {
+              if (!selId) return;
+              const idx = hand.findIndex(x => x.id === selId);
+              if (idx < 0) return;
+              board[i] = hand.splice(idx, 1)[0];
+              selId = null;
+              renderBattleDemo();
+            });
+          }
+          boardEl.appendChild(cell);
+        }
+        blueEl.innerHTML = ""; redEl.innerHTML = "";
+        hand.forEach(card => {
+          const el = mkCardEl(card, card.id === selId);
+          el.addEventListener("click", () => { selId = selId === card.id ? null : card.id; renderBattleDemo(); });
+          (card.row === "blue" ? blueEl : redEl).appendChild(el);
+        });
+        const activeMults = board.filter(c => c && c.mult).map(c => c.mult);
+        multEl.innerHTML = activeMults.length
+          ? activeMults.map(m => `<span class="m-chip lit">${m}</span>`).join("")
+          : `<span class="m-chip">無乘區</span>`;
+        dockHint.textContent = selId
+          ? "已選取卡牌！點棋盤青色亮格放下（點棋盤上的卡可收回）"
+          : "點擊手牌再點棋盤空格可實際體驗放置質感與角標同步";
+        hydratePx(boardEl); hydratePx(blueEl); hydratePx(redEl);
+      };
+      renderBattleDemo();
+
+      document.getElementById("demo-reset-btn").addEventListener("click", () => {
+        hand = INIT_HAND.map(x => ({ ...x })); board = Array(25).fill(null); selId = null;
+        document.getElementById("b-hp-fill").style.width = "14%";
+        document.getElementById("b-hp-txt").textContent = "9 / 87";
+        renderBattleDemo();
+      });
+      document.getElementById("demo-atk-btn").addEventListener("click", () => {
+        const placed = board.some(Boolean);
+        document.getElementById("b-hp-fill").style.width = placed ? "0%" : "14%";
+        document.getElementById("b-hp-txt").textContent = placed ? "0 / 87（擊敗！）" : "請先放 1 張牌再攻擊";
+      });
+      document.querySelectorAll("[data-side-tab]").forEach(b => {
+        b.addEventListener("click", () => {
+          document.querySelectorAll("[data-side-tab]").forEach(x => x.classList.toggle("active", x === b));
+          document.getElementById("side-tab-body").textContent = b.dataset.sideTab === "info"
+            ? "基礎怪物：沒有特殊機制。可安心測試熔合與乘區倍率。"
+            : "第 1 回合：對史萊姆造成 78 傷害，並獲得 110 護盾。";
+        });
+      });
+
+      /* ===== 5. 地圖節點互動提示 ===== */
+      const lampyMsg = document.getElementById("lampy-msg");
+      document.querySelectorAll("#map-graph .m-node").forEach(node => {
+        node.addEventListener("mouseenter", () => {
+          if (node.dataset.tip) lampyMsg.textContent = "「" + node.dataset.tip + "」";
+        });
+        node.addEventListener("click", () => {
+          if (node.dataset.pick) {
+            lampyMsg.textContent = `「已預覽前往【${node.dataset.pick}】！實機點擊即可搭電梯上升至 2F。」`;
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

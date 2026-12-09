@@ -1,0 +1,1555 @@
+"use strict";
+
+let sideRelicsExpanded = false;
+let lastRenderedBattleAlertId = null;
+
+/* ============================================================
+ * 【戰鬥介面與預覽（battle-ui.js）】
+ *   1. 卡牌、骰子與機制徽章 HTML 建構
+ *   2. 棋盤格建構、局部重繪與棋盤拿起／放下雙態
+ *   3. 戰前預覽（熔合箭頭、放置預覽、敵方光環、真傷與乘區、可熔合提示）
+ *   4. 戰鬥主畫面、戰情側欄、手牌與傷害面板
+ *   5. 棋盤與怪物受擊／擊破視覺輔助
+ * ============================================================ */
+
+/* ============================================================
+ * 1. 卡牌、骰子與機制徽章 HTML 建構
+ * ============================================================ */
+function diceHintParts(card) {
+  const t = cardTrait(card);
+  if (!t) return { famClass: "", iconHtml: "" };
+  const famClass = t.family ? " fam-" + t.family : "";
+  const iconHtml = t.icon ? `<span class="dice-icon">${pxSvg(t.icon)}</span>` : "";
+  return { famClass, iconHtml };
+}
+
+function numberFaceHtml(card) {
+  const face = numberFace(card);
+  const shown = formatBoardNumber(face);
+  const content = face === "🪞" ? pxInlineIcon("mirror") : shown;
+  return fitNumberHtml(content, shown, 26, false, "number-face");
+}
+
+function fitNumberHtml(content, measureValue, baseSize, compact, className) {
+  const shown = compact ? formatBoardNumber(measureValue) : String(measureValue);
+  const fontSize = fitNumberFontSize(shown, baseSize);
+  return `<span class="${className}" style="font-size:${fontSize}px">${content}</span>`;
+}
+
+function fitNumberFontSize(value, baseSize) {
+  const shown = String(value);
+  const length = Array.from(shown).length;
+  return Math.max(8, Math.round(baseSize * Math.min(1, 4 / Math.max(4, length))));
+}
+
+function formatBoardNumber(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || Math.abs(number) < 1000) return String(value);
+  const abs = Math.abs(number);
+  const unit = abs >= 1000000 ? 1000000 : 1000;
+  const suffix = unit === 1000000 ? "M" : "K";
+  let scaled = Math.round(number / unit * 10) / 10;
+  if (suffix === "K" && Math.abs(scaled) >= 1000) {
+    scaled = Math.round(number / 1000000 * 10) / 10;
+    return String(scaled) + "M";
+  }
+  return String(scaled) + suffix;
+}
+
+function chargeTagHtml(card) {
+  if (card.type !== "number" || card.dice !== "charge" || card.primed) return "";
+  return `<span class="charge-tag">${pxInlineIcon("bolt")}${Math.min(2, card.chargeRounds || 0)}/2</span>`;
+}
+
+function mechBadgeText(card) {
+  const lv = card.level || 0;
+  const f = (n) => String(Math.round(n * 100) / 100);
+  switch (card.mech) {
+    case "berserk": return "×" + f(2 + lv);
+    case "boost": return "+" + (3 + 2 * lv);
+    case "chain": return "+" + (4 + 2 * lv);
+    case "peak": return "MAX";
+    case "corrode": return "+" + (60 + 20 * lv) + "%";
+    case "spring": return "♥" + (30 + 10 * lv) + "%";
+    case "rowboost": return "列+" + (6 + 3 * lv);
+    case "colossus": return "×" + f(3 + 0.5 * lv);
+    case "bolt": return "+" + (15 + 5 * lv) + "擊";
+    case "sacrifice": return "×" + f(2.5 + 0.25 * lv);
+    case "parity": return "×" + f(2.5 + 0.4 * lv);
+    case "crosshair": return "十+" + (6 + 3 * lv);
+    case "lone_wolf": return "×" + f(4 + 0.5 * lv);
+    case "devourer": return "吞≤10";
+    case "overclock": return "×" + f(2.4 + 0.3 * lv);
+    case "altar": return "盾" + (60 + 20 * lv) + "%";
+    case "railgun": return "+" + (10 + 4 * lv) + "/張";
+    case "synergy_bridge": return "合併";
+    case "amp_tower": return "全+" + (4 + 2 * lv);
+    case "storm_matrix": return "+" + (8 + 2 * lv) + "/張";
+    case "perfect_sync": return "同步";
+    case "void_rift": return "×" + f(2.5 + 0.25 * lv);
+    case "star_cannon": return "+" + (8 + 2 * lv);
+    case "titan": return "×" + f(3.5 + 0.5 * lv);
+    case "heaven_bolt": return "+" + (25 + 5 * lv);
+    case "blood_altar": return "×" + f(3 + 0.25 * lv);
+    case "absolute_order": return "×" + f(2.8 + 0.2 * lv);
+    case "assassin_star": return "×" + f(3 + 0.5 * lv);
+    case "abyss_maw": return "吞×2";
+    case "overclock_core": return "×" + f(2.8 + 0.3 * lv);
+    case "holy_bastion": return "盾" + (100 + 10 * lv) + "%";
+    case "rail_array": return "+" + (12 + 4 * lv) + "/張";
+    case "infinite_loop": return "合併";
+    case "perpetual_core": return "+" + (6 + 2 * lv);
+    case "golden_idol": return "盾" + (80 + 10 * lv) + "%";
+    case "soul_scythe": return "魂25%";
+    case "cornerstone": return "全+" + (5 + 3 * lv);
+    case "fullhouse": return "列+" + (3 + lv);
+    case "diagonal": return "×" + f(2 + 0.4 * lv);
+    case "verdant": return "+" + (4 + 2 * lv);
+    case "thorn": return "×" + f(2.2 + 0.2 * lv);
+    case "clover": return "+" + (6 + 3 * lv);
+    default: return "";
+  }
+}
+
+function mechBadgeHtml(card) {
+  const t = mechBadgeText(card);
+  return t ? `<span class="mech-badge">${t.startsWith("盾") ? pxInlineIcon("block") : ""}${t}</span>` : "";
+}
+
+function cardHtml(card) {
+  const lv = card.level ? `<span class="lvl">★${card.level}</span>` : "";
+  if (card.type === "number") {
+    const hint = diceHintParts(card);
+    return `<div class="card number big${hint.famClass}">${numberFaceHtml(card)}${lv}${hint.iconHtml}${chargeTagHtml(card)}</div>`;
+  }
+  if (card.type === "curse") {
+    return `<div class="card curse big">${pxInlineIcon("curse")}${lv}</div>`;
+  }
+  if (card.type === "mech") {
+    const m = MECHANISMS[card.mech];
+    const green = typeof GREEN_MECHS !== "undefined" && GREEN_MECHS.includes(card.mech) ? " green" : "";
+    return `<div class="card mech big${green}">${pxSvg(m.icon)}${lv}${mechBadgeHtml(card)}<div class="card-name">${m.name}</div></div>`;
+  }
+  const f = FUNC_CARDS[card.func];
+  return `<div class="card func big">${pxSvg(f.icon)}${lv}<div class="card-name">${f.name}</div></div>`;
+}
+
+/* ============================================================
+ * 2. 棋盤格建構、局部重繪與棋盤拿起／放下雙態
+ * ============================================================ */
+function isBoardDown() {
+  const v = document.getElementById("battle-view");
+  return !!(v && v.classList && v.classList.contains("is-gauntlet"));
+}
+
+function setBoardLift(lifted) {
+  const v = document.getElementById("battle-view");
+  if (!v || !v.classList) return;
+  if (lifted) { v.classList.remove("is-gauntlet"); v.classList.remove("board-down"); }
+  else { v.classList.add("is-gauntlet"); v.classList.add("board-down"); }
+  const btn = document.getElementById("lift-btn");
+  if (btn) {
+    btn.textContent = lifted ? "放下棋盤" : "拿起棋盤";
+    if (typeof btn.setAttribute === "function") {
+      btn.setAttribute("aria-pressed", lifted ? "false" : "true");
+    }
+  }
+}
+
+function _populateEnemyPawnCell(cell, epPiece, r, c) {
+  cell.className += " enemy-pawn";
+  if (truePreviewCache && truePreviewCache.lethalPieces &&
+      !battle.animating && battle.phase !== "SETTLING" &&
+      truePreviewCache.lethalPieces.indexOf(epPiece) >= 0) {
+    cell.className += " true-lethal";
+  }
+  const eff = (typeof enemyEffectiveAttack === "function") ? enemyEffectiveAttack(epPiece) : epPiece.attack;
+  const playerAura = (typeof enemyAuraList === "function") ? enemyAuraList(epPiece) : [];
+  const auraHit = playerAura.length > 0 && eff != null && epPiece.attack != null && eff !== epPiece.attack;
+  if (auraHit) cell.className += " aura-hit";
+  const atk = auraHit
+    ? `${formatBoardNumber(epPiece.attack)}→${formatBoardNumber(eff)}`
+    : (epPiece.attack != null ? formatBoardNumber(epPiece.attack) : "?");
+
+  if (cell.style && cell.style.setProperty) {
+    cell.style.setProperty("--r", r);
+    const alive = (typeof aliveEnemyPieces === "function") ? aliveEnemyPieces().slice() : [];
+    if (alive.length >= 2) {
+      alive.sort((a, b) => (a.c - b.c) || (a.r - b.r));
+      const idx = alive.indexOf(epPiece);
+      if (idx >= 0) {
+        const step = alive.length >= 5 ? 80 : alive.length === 4 ? 84 : alive.length === 3 ? 88 : 96;
+        const stageX = (idx - (alive.length - 1) / 2) * step;
+        const dx = Math.round((2 - c) * 54 + stageX);
+        cell.className += " ep-spread";
+        cell.style.setProperty("--ep-dx", dx + "px");
+      }
+    }
+  }
+
+  const epCut = (truePreviewCache && truePreviewCache.splashEach > 0 &&
+    !battle.animating && battle.phase !== "SETTLING")
+    ? Math.min(epPiece.hp || 0, truePreviewCache.splashEach) : 0;
+  const epCutText = epCut > 0
+    ? ` ／ 預計真傷 -${epCut} → 剩 ${Math.max(0, (epPiece.hp || 0) - epCut)}`
+    : "";
+  cell.innerHTML = (typeof enemyPieceInnerHtml === "function")
+    ? enemyPieceInnerHtml(epPiece, { trueCut: epCut })
+    : `<span class="ep-fig">${pxSvg(epPiece.icon || "monster")}<span class="enemy-atk">${atk}</span></span>`;
+  cell.setAttribute("data-desc",
+    ((typeof enemyPieceDesc === "function")
+      ? enemyPieceDesc(epPiece)
+      : `敵方棋子：攻擊力 ${atk}${auraHit ? "（受範圍機制卡光環波及）" : ""}／血量 ${epPiece.hp != null ? epPiece.hp : "?"}（打倒全部棋子獲勝）`) + epCutText);
+}
+
+function _populatePlayerCell(cell, card, r, c, isAnchor, cellHint, effByCell, displayMode) {
+  let liveDesc = "";
+  if (cell.style) cell.style.fontSize = "";
+  if (isAnchor) {
+    if (card.type === "number") {
+      const p = effByCell[r + "," + c];
+      const fallbackVal = Number.isFinite(Number(card.min)) ? Number(card.min) : 0;
+      const rawCandidate = p ? p.raw : card.value;
+      const shownCandidate = p ? p.value : card.value;
+      const raw = Math.round(Number.isFinite(Number(rawCandidate)) ? Number(rawCandidate) : fallbackVal);
+      const shown = Math.round(Number.isFinite(Number(shownCandidate)) ? Number(shownCandidate) : raw);
+      if (p && shown !== raw) {
+        cell.classList.add("buffed");
+        if (displayMode === "arrow") {
+          const arrowValue = formatBoardNumber(raw) + "→" + formatBoardNumber(shown);
+          cell.innerHTML = cellHint.iconHtml + `<span class="val-arrow">${fitNumberHtml(arrowValue, arrowValue, 15, false, "val-arrow-text")}</span>`;
+        } else if (displayMode === "plain") {
+          cell.style.fontSize = fitNumberFontSize(formatBoardNumber(shown), 22) + "px";
+          if (cellHint.iconHtml) cell.innerHTML = cellHint.iconHtml + formatBoardNumber(shown);
+          else cell.textContent = formatBoardNumber(shown);
+        } else {
+          cell.innerHTML = cellHint.iconHtml + `<span class="val-eff">${fitNumberHtml(formatBoardNumber(shown), shown, 22, true, "board-number")}</span><span class="val-raw">${fitNumberHtml(formatBoardNumber(raw), raw, 9, true, "board-number")}</span>`;
+        }
+        liveDesc = ` ／ 本回合實際 ${shown}`;
+      } else {
+        cell.style.fontSize = fitNumberFontSize(formatBoardNumber(shown), 22) + "px";
+        if (cellHint.iconHtml) cell.innerHTML = cellHint.iconHtml + formatBoardNumber(shown);
+        else cell.textContent = formatBoardNumber(shown);
+      }
+    } else if (card.type === "curse") {
+      cell.classList.add("curse-cell");
+      cell.innerHTML = pxInlineIcon("curse");
+    } else {
+      cell.innerHTML = (card.type === "mech"
+        ? pxSvg(MECHANISMS[card.mech].icon) + mechBadgeHtml(card)
+        : pxSvg(FUNC_CARDS[card.func].icon));
+      if (card.type === "mech" && typeof mechAffectsEnemy === "function" &&
+          mechAffectsEnemy(card, r, c)) {
+        cell.classList.add("aura-danger");
+      }
+    }
+    if (card.level > 0 && card.type !== "curse") {
+      const lvEl = document.createElement("span");
+      lvEl.className = "lvl";
+      lvEl.textContent = "★" + card.level;
+      cell.appendChild(lvEl);
+    }
+  } else {
+    cell.classList.add("multi-body");
+  }
+  cell.setAttribute("data-desc", cardDesc(card) + liveDesc);
+}
+
+function buildBoardCell(r, c, effByCell, displayMode) {
+  const cell = document.createElement("div");
+  const card = battle.board[r][c];
+  const shape = card ? cardShape(card) : null;
+  const isMulti = !!shape && (shape.w > 1 || shape.h > 1);
+  const isAnchor = !card ? false : !isMulti || (card.anchor && card.anchor.r === r && card.anchor.c === c);
+  const cellHint = (card && card.type === "number") ? diceHintParts(card) : { famClass: "", iconHtml: "" };
+  cell.className = "cell" + (card ? " filled" : "") + (isMulti ? " multi" : "") +
+    (card && card.type === "mech" ? " mech" : "") +
+    (card && card.type === "func" ? " func" : "") +
+    (card && card.type === "mech" && typeof GREEN_MECHS !== "undefined" && GREEN_MECHS.includes(card.mech) ? " green" : "") +
+    cellHint.famClass;
+
+  if (card && fuseReadyCache && fuseReadyCache.has(r + "," + c)) {
+    cell.classList.add("fuse-ready");
+    if (fuseAnchorCache && fuseAnchorCache.has(r + "," + c)) cell.classList.add("fuse-anchor");
+  }
+  if (!card && battle.selectedHandIndex >= 0) cell.classList.add("targetable");
+  if (!card && battle.frozenCells && battle.frozenCells.has(r + "," + c)) {
+    cell.classList.add("frozen");
+    cell.innerHTML = pxSvg("ui_ice_crystal");
+    cell.setAttribute("data-desc", "被冰霜法師凍結：本回合不能放卡");
+  }
+
+  const epPiece = (!card && typeof enemyAt === "function") ? enemyAt(r, c) : null;
+  if (epPiece) {
+    _populateEnemyPawnCell(cell, epPiece, r, c);
+    return cell;
+  }
+  if (card && card.owner === "enemy") {
+    cell.className += " enemy-pawn";
+    const atk = card.value != null ? formatBoardNumber(card.value) : "?";
+    if (cell.style && cell.style.setProperty) cell.style.setProperty("--r", r);
+    cell.innerHTML = `<span class="ep-fig">${pxSvg(card.icon || "monster")}<span class="enemy-atk">${atk}</span></span>`;
+    cell.setAttribute("data-desc",
+      `${card.name || "敵方棋子"}：攻擊力 ${atk}（受機制卡無差別光環波及時數值會變）`);
+    return cell;
+  }
+  if (card) _populatePlayerCell(cell, card, r, c, isAnchor, cellHint, effByCell, displayMode);
+
+  setupPointerDrag(cell, card ? { from: "board", r, c } : null, card,
+    () => { if (battle.board[r][c]) removeFromCell(r, c); else placeOnCell(r, c); });
+  cell.addEventListener("mouseenter", (e) => {
+    if (battle.animating || battle.gameOver || battle.phase === "SETTLING") return;
+    if (battle.selectedHandIndex < 0 || battle.board[r][c]) return;
+    const sel = battle.hand[battle.selectedHandIndex];
+    if (!sel) return;
+    showFieldFusePreview(sel, r, c, e.clientX, e.clientY);
+    showEnemyAuraPreview(sel, r, c);
+  });
+  cell.addEventListener("mouseleave", () => { hideFieldFusePreview(); hideEnemyAuraPreview(); });
+  return cell;
+}
+
+function renderBoardCellsAt(cells) {
+  const list = [];
+  if (Array.isArray(cells)) list.push(...cells);
+  else if (cells && cells.forEach) cells.forEach(v => list.push(v));
+  if (!list.length) return;
+  const boardEl = document.getElementById("board");
+  if (!boardEl) return;
+  const displayMode = (typeof OPTIONS !== "undefined" ? OPTIONS.display : "buffed");
+  const preview = displayMode === "off" ? null : previewDamage();
+  const effByCell = {};
+  if (preview) preview.numbers.forEach(n => { effByCell[n.r + "," + n.c] = n; });
+  refreshFuseReadyCells();
+  const seen = new Set();
+  for (const item of list) {
+    const key = (typeof item === "string") ? item : item.r + "," + item.c;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const parts = key.split(",");
+    const r = Number(parts[0]), c = Number(parts[1]);
+    if (!(r >= 0 && r < CONFIG.gridSize && c >= 0 && c < CONFIG.gridSize)) continue;
+    const idx = r * CONFIG.gridSize + c;
+    if (idx >= boardEl.children.length) continue;
+    const fresh = buildBoardCell(r, c, effByCell, displayMode);
+    const old = boardEl.children[idx];
+    if (old && old.classList && typeof old.classList.contains === "function") {
+      ["glow", "pop", "bounce", "merge-pulse"].forEach(cls => {
+        if (old.classList.contains(cls)) fresh.classList.add(cls);
+      });
+    }
+    if (Array.isArray(boardEl.children)) {
+      boardEl.children[idx] = fresh;
+    } else {
+      boardEl.removeChild(old);
+      if (boardEl.children.length === idx) boardEl.appendChild(fresh);
+      else boardEl.insertBefore(fresh, boardEl.children[idx]);
+    }
+  }
+  refreshFuseArrows();
+}
+
+function refreshTargetableCells() {
+  const boardEl = document.getElementById("board");
+  if (!boardEl || !boardEl.children) return;
+  const picked = battle.selectedHandIndex >= 0;
+  for (let r = 0; r < CONFIG.gridSize; r++) {
+    for (let c = 0; c < CONFIG.gridSize; c++) {
+      const el = boardEl.children[r * CONFIG.gridSize + c];
+      if (!el || !el.classList) continue;
+      if (!battle.board[r][c] && picked) el.classList.add("targetable");
+      else el.classList.remove("targetable");
+    }
+  }
+}
+
+/* ============================================================
+ * 3. 戰前預覽（熔合箭頭、放置預覽、敵方光環、真傷與乘區、可熔合提示）
+ * ============================================================ */
+let fuseReadyCache = new Set();
+let fuseAnchorCache = new Set();
+let fuseArrowEls = [];
+let enemyWarnCells = [];
+let fieldFusePreviewEl = null;
+let fieldFuseCells = [];
+let fieldFusePreviewKey = "";
+let fusionHintsRaf = 0;
+let battlePaintRaf = 0;
+let truePreviewCache = null;
+let multZonePref = null;
+let multZoneBound = false;
+const MULT_ZONE_KEY = "pd_mult_zone";
+let handElByIndex = {};
+let fuseHintGlowEls = [];
+let fuseHintPinEls = [];
+const FUSE_HINT_MAX = 12;
+
+function refreshFuseReadyCells() {
+  fuseReadyCache = (typeof fuseReadyCells === "function") ? fuseReadyCells() : new Set();
+  fuseAnchorCache = new Set();
+  if (!fuseReadyCache.size || typeof fieldMergePreviewPairs !== "function" ||
+      typeof footprintOf !== "function" || !battle.board) return;
+  for (const p of fieldMergePreviewPairs()) {
+    footprintOf(battle.board, p.a).forEach(cl => fuseAnchorCache.add(cl.r + "," + cl.c));
+  }
+}
+
+function clearFuseArrows() {
+  fuseArrowEls.forEach(el => { if (el && el.remove) el.remove(); });
+  fuseArrowEls = [];
+}
+
+function refreshFuseArrows() {
+  clearFuseArrows();
+  if (!battle.board || battle.fieldMergeUsed || battle.animating ||
+      battle.gameOver || battle.phase === "SETTLING") return;
+  if (typeof fieldMergePreviewPairs !== "function") return;
+  const boardEl = document.getElementById("board");
+  const stage = document.getElementById("board-stage") || (boardEl && boardEl.parentNode);
+  if (!stage || !stage.appendChild) return;
+  const N = CONFIG.gridSize;
+  for (const p of fieldMergePreviewPairs()) {
+    const el = document.createElement("div");
+    el.className = "fuse-arrow";
+    const dir = p.dr === 1 ? "⬆" : "⬅";
+    el.innerHTML = `<span class="fa-dir">${dir}</span>`;
+    el.style.left = ((p.c + p.c2 + 1) / 2 / N * 100) + "%";
+    el.style.top = ((p.r + p.r2 + 1) / 2 / N * 100) + "%";
+    stage.appendChild(el);
+    fuseArrowEls.push(el);
+  }
+}
+
+function hideEnemyAuraPreview() {
+  enemyWarnCells.forEach(({ el, prevHtml }) => {
+    if (!el) return;
+    if (el.classList) el.classList.remove("enemy-warning");
+    el.innerHTML = prevHtml;
+  });
+  enemyWarnCells = [];
+}
+
+function showEnemyAuraPreview(card, r, c, opts) {
+  hideEnemyAuraPreview();
+  if (!card || !battle.board || card.type !== "mech") return 0;
+  if (battle.animating || battle.gameOver || battle.phase === "SETTLING") return 0;
+  const boardEl = document.getElementById("board");
+  if (!boardEl || !boardEl.children) return 0;
+  const N = CONFIG.gridSize;
+  const useCore = (typeof aliveEnemyPieces === "function" && typeof enemyEffectiveAttack === "function");
+  const extra = { card, r, c };
+  const valueAt = (opts && typeof opts.enemyValueAt === "function") ? opts.enemyValueAt : null;
+  let warned = 0;
+
+  const handle = (piece, rr, cc) => {
+    const el = boardEl.children[rr * N + cc];
+    if (!el) return;
+    const prevHtml = el.innerHTML;
+    if (el.classList) el.classList.add("enemy-warning");
+    let next = valueAt ? valueAt(rr, cc) : null;
+    if (next == null && useCore) next = enemyEffectiveAttack(piece, extra);
+    if (next != null) {
+      const cur = piece.attack != null ? piece.attack : piece.value;
+      el.innerHTML = (typeof enemyPieceInnerHtml === "function")
+        ? enemyPieceInnerHtml(piece, { warnAtk: String(next), warnFrom: String(cur) })
+        : `${pxSvg(piece.icon || "monster")}<span class="enemy-atk warn">${formatBoardNumber(next)}</span>`;
+    }
+    enemyWarnCells.push({ el, prevHtml });
+    warned++;
+  };
+
+  if (useCore) {
+    for (const p of aliveEnemyPieces()) {
+      const affected = (typeof enemyAuraList === "function")
+        ? enemyAuraList(p, extra).some(m => m.card === card)
+        : false;
+      if (affected) handle(p, p.r, p.c);
+    }
+    return warned;
+  }
+
+  const scope = (mechParams(card).scope) || "around";
+  const cells = shapeCells(card, r, c);
+  for (let rr = 0; rr < N; rr++) {
+    for (let cc = 0; cc < N; cc++) {
+      const cd = battle.board[rr][cc];
+      if (!cd || cd.owner !== "enemy") continue;
+      const hit = cells.some(p => {
+        if (scope === "row") return p.r === rr;
+        if (scope === "col") return p.c === cc;
+        if (scope === "rowcol") return p.r === rr || p.c === cc;
+        if (scope === "cross") return Math.abs(p.r - rr) + Math.abs(p.c - cc) === 1;
+        if (scope === "diag") return Math.abs(p.r - rr) === Math.abs(p.c - cc);
+        if (scope === "all") return true;
+        return Math.abs(p.r - rr) <= 1 && Math.abs(p.c - cc) <= 1;
+      });
+      if (hit) handle(cd, rr, cc);
+    }
+  }
+  return warned;
+}
+
+function hideFieldFusePreview() {
+  fieldFusePreviewKey = "";
+  if (fieldFusePreviewEl && fieldFusePreviewEl.remove) fieldFusePreviewEl.remove();
+  fieldFusePreviewEl = null;
+  for (let i = 0; i < fieldFuseCells.length; i++) {
+    const el = fieldFuseCells[i];
+    if (el && el.classList) el.classList.remove("preview-fuse");
+  }
+  fieldFuseCells = [];
+}
+
+function positionFieldFusePreview(x, y) {
+  const panel = fieldFusePreviewEl;
+  if (!panel || !panel.style) return;
+  const px = (typeof x === "number") ? x : 0;
+  const py = (typeof y === "number") ? y : 0;
+  const vw = (typeof window !== "undefined" && window.innerWidth) || 1280;
+  const vh = (typeof window !== "undefined" && window.innerHeight) || 900;
+  const left = (px + 22 + 300 > vw ? Math.max(8, px - 320) : px + 22);
+  const top = Math.max(8, Math.min(py - 24, vh - 150));
+  if (panel.style.left !== undefined) { panel.style.left = "0px"; panel.style.top = "0px"; }
+  panel.style.transform = "translate3d(" + left + "px, " + top + "px, 0)";
+}
+
+function showFieldFusePreview(card, r, c, x, y) {
+  if (battle.animating || battle.gameOver) { hideFieldFusePreview(); return; }
+  const info = previewFieldFusionAt(card, r, c);
+  if (!info) { hideFieldFusePreview(); return; }
+  const key = r + "," + c + "|" + cardDesc(info.a) + "→" + cardDesc(info.res.card);
+  if (fieldFusePreviewEl && fieldFusePreviewKey === key) {
+    positionFieldFusePreview(x, y);
+    return;
+  }
+  hideFieldFusePreview();
+  const boardEl = document.getElementById("board");
+  (info.partnerCells || []).forEach(p => {
+    const el = boardEl && boardEl.children && boardEl.children[p.r * CONFIG.gridSize + p.c];
+    if (el && el.classList) { el.classList.add("preview-fuse"); fieldFuseCells.push(el); }
+  });
+  const panel = document.createElement("div");
+  panel.id = "field-fuse-preview";
+  panel.className = "merge-preview field-fuse-preview";
+  const title = document.createElement("p");
+  title.className = "mp-title";
+  title.innerHTML = `${pxInlineIcon("ui_alembic")} 戰地熔合預覽（確認攻擊時自動合成）`;
+  panel.appendChild(title);
+  const row = document.createElement("div");
+  row.className = "mp-row";
+  const mkSlot = (cd, tag) => {
+    const slot = document.createElement("div");
+    slot.className = "mp-slot";
+    const tagEl = document.createElement("div");
+    tagEl.className = "mp-tag";
+    tagEl.textContent = tag;
+    slot.appendChild(tagEl);
+    const box = document.createElement("div");
+    box.innerHTML = cardHtml(cd);
+    slot.appendChild(box);
+    return slot;
+  };
+  row.appendChild(mkSlot(info.a, "材料"));
+  const plus = document.createElement("div");
+  plus.className = "mp-op";
+  plus.textContent = "＋";
+  row.appendChild(plus);
+  row.appendChild(mkSlot(info.b, "材料"));
+  const arrow = document.createElement("div");
+  arrow.className = "mp-op";
+  arrow.textContent = "→";
+  row.appendChild(arrow);
+  const out = document.createElement("div");
+  out.className = "mp-out";
+  out.innerHTML = cardHtml(info.res.card);
+  row.appendChild(out);
+  panel.appendChild(row);
+  const note = document.createElement("p");
+  note.className = "mp-note";
+  note.textContent = "兩張材料會永久消失（盤面上每組相鄰配方都會自動合成）" +
+    (info.res.cost ? "，代價" + mergeCostText(info.res.cost) : "") + "。";
+  panel.appendChild(note);
+  document.body.appendChild(panel);
+  fieldFusePreviewEl = panel;
+  fieldFusePreviewKey = key;
+  positionFieldFusePreview(x, y);
+}
+
+function previewDamage() {
+  const res = calculateDamage(battle.board, {
+    warp: battle.warpActive,
+    warpAdd: battle.warpAdd || 0,
+  });
+  const mult = Math.max(battle.roundPierceMult > 1 ? battle.roundPierceMult : 1,
+    typeof boardItemPierceMult === "function" ? boardItemPierceMult() : 1);
+  const pierce = mult > 1;
+  const exposed = battle.roundExpose === true ||
+    (typeof boardItemHas === "function" && boardItemHas("expose"));
+  const reduction = (hasMonsterTrait("gargoyle") && !pierce) ? 3 : 0;
+  const numbers = res.numbers.map(n => ({
+    r: n.r,
+    c: n.c,
+    raw: n.raw,
+    value: Math.max(1, Math.round(n.value) - reduction),
+  }));
+  const base = numbers.reduce((s, n) => s + n.value, 0) + (res.bonus || 0);
+  const pierceBonus = pierce && base > 0 ? Math.max(1, Math.round(base * (mult - 1))) : 0;
+  const afterPierce = base + pierceBonus;
+  const vulnerable = (exposed && afterPierce > 0) ? Math.max(1, Math.round(afterPierce * 0.3)) : 0;
+  const itemBonus = pierceBonus + vulnerable;
+  return { numbers, base, itemBonus, total: base + itemBonus, shield: res.shield };
+}
+
+function computeTruePreview() {
+  return (typeof fusionTruePreview === "function") ? fusionTruePreview() : null;
+}
+
+function boardFuncCard(funcName) {
+  if (!battle.board) return null;
+  for (const row of battle.board) {
+    for (const card of row) {
+      if (card && card.type === "func" && card.func === funcName) return card;
+    }
+  }
+  return null;
+}
+
+function activeMultZones() {
+  const out = [];
+  if (!battle || battle.gameOver) return out;
+  let fusion = battle.fusionMult || 1;
+  if (typeof fusionTruePreview === "function") {
+    const tp = fusionTruePreview();
+    if (tp && tp.groups > 0) {
+      const pred = Math.round((1 + 0.2 * tp.groups) * 100) / 100;
+      if (pred > fusion) fusion = pred;
+    }
+  }
+  if (fusion > 1) out.push({ label: "共鳴", val: "×" + fusion });
+  let pierce = battle.roundPierceMult || 1;
+  if (!(pierce > 1)) {
+    const pc = boardFuncCard("pierce");
+    if (pc) pierce = Math.round((1.5 + 0.2 * (pc.level || 0)) * 10) / 10;
+  }
+  if (pierce > 1) out.push({ label: "狙擊", val: "×" + pierce });
+  if (battle.roundExpose || boardFuncCard("expose")) out.push({ label: "破防", val: "+30%" });
+  const act = (typeof run !== "undefined" && run) ? run.act : null;
+  if (act != null && act <= (CONFIG.desperActLow || 15)) {
+    out.push({ label: "不屈", val: act <= 8 ? "×2" : "×1.5" });
+  }
+  return out;
+}
+
+function multZoneEnabled() {
+  if (multZonePref !== null) return multZonePref;
+  let raw = "1";
+  try {
+    if (typeof localStorage !== "undefined" && localStorage) {
+      raw = localStorage.getItem(MULT_ZONE_KEY) || "1";
+    }
+  } catch (e) { raw = "1"; }
+  multZonePref = raw !== "0";
+  return multZonePref;
+}
+
+function setMultZoneEnabled(on) {
+  multZonePref = !!on;
+  try {
+    if (typeof localStorage !== "undefined" && localStorage) {
+      localStorage.setItem(MULT_ZONE_KEY, on ? "1" : "0");
+    }
+  } catch (e) { /* 沒有儲存權限就只在本次戰鬥內生效 */ }
+  paintMultZone();
+}
+
+function bindMultZoneToggle() {
+  if (multZoneBound) return;
+  const btn = document.getElementById("mult-zone-toggle");
+  if (!btn || !btn.addEventListener) return;
+  multZoneBound = true;
+  btn.addEventListener("click", () => setMultZoneEnabled(!multZoneEnabled()));
+}
+
+function paintMultZone() {
+  const bar = document.getElementById("mult-zone-bar");
+  if (!bar || !bar.classList) return;
+  const T = (text) => typeof I18N !== "undefined" && I18N ? I18N.t(text) : text;
+  const on = multZoneEnabled();
+  bar.classList.remove("hidden");
+  const btn = document.getElementById("mult-zone-toggle");
+  if (btn) btn.textContent = T(on ? "乘區：開" : "乘區：關");
+  const chips = document.getElementById("mult-zone-chips");
+  if (!chips || !chips.classList) return;
+  if (!on) {
+    chips.classList.remove("expanded");
+    chips.classList.add("collapsed");
+    return;
+  }
+  chips.classList.remove("hidden", "collapsed");
+  chips.classList.add("expanded");
+  const zones = activeMultZones();
+  chips.innerHTML = zones.length
+    ? zones.map((z, idx) => `<span class="mult-chip is-on drop-tile" style="--tile-idx:${idx}">${T(z.label)} <b>${z.val}</b></span>`).join("")
+    : `<span class="mult-chip drop-tile" style="--tile-idx:0">${T("無乘區")}</span>`;
+}
+
+function paintPreBattleZones() {
+  const tp = computeTruePreview();
+  truePreviewCache = tp;
+  const bar = document.getElementById("monster-hp-true");
+  const maxHp = Math.max(1, battle.monsterMaxHp || 0);
+  const curHp = Math.min(maxHp, Math.max(0, battle.monsterHp || 0));
+  const roundTrue = (tp && tp.total) || 0;
+  const cut = roundTrue > 0 ? Math.min(curHp, roundTrue) : 0;
+  if (bar && bar.classList) {
+    if (!roundTrue || curHp <= 0) {
+      bar.classList.add("hidden");
+      bar.classList.remove("is-full");
+    } else {
+      bar.classList.remove("hidden");
+      const round1 = (v) => Math.round(v * 10) / 10;
+      const remainPct = round1(Math.max(0, Math.min(100, ((curHp - cut) / maxHp) * 100)));
+      const fillPct = round1(Math.max(0, Math.min(100, 100 - remainPct)));
+      bar.style.left = remainPct + "%";
+      bar.style.width = fillPct + "%";
+      if (fillPct >= 100) bar.classList.add("is-full");
+      else bar.classList.remove("is-full");
+    }
+  }
+  const tag = document.getElementById("monster-hp-true-tag");
+  if (tag && tag.classList) {
+    if (!roundTrue || curHp <= 0) {
+      tag.classList.add("hidden");
+      tag.innerHTML = "";
+    } else {
+      tag.classList.remove("hidden");
+      tag.innerHTML = `-${roundTrue}`;
+      tag.setAttribute("title", `回合真傷 ${roundTrue}／打掉後剩 ${Math.max(0, curHp - cut)}`);
+    }
+  }
+  const strip = document.getElementById("splash-breakdown");
+  if (strip && strip.classList) {
+    if (!tp || tp.splashEach <= 0 || tp.groups <= 0) {
+      strip.classList.add("hidden");
+      strip.innerHTML = "";
+    } else {
+      strip.classList.remove("hidden");
+      strip.innerHTML =
+        `<span class="sb-row">真傷濺射 <b>${tp.groups}</b> 組</span>` +
+        `<span class="sb-row">每敵棋 <b class="sb-true">${tp.splashEach}</b></span>` +
+        `<span class="sb-row sb-base">基礎 ${tp.base} ＋ 成長/連動 +${tp.bonus}</span>`;
+    }
+  }
+  paintMultZone();
+}
+
+function scheduleFusionHints() {
+  if (typeof __test !== "undefined" || typeof requestAnimationFrame !== "function") {
+    paintBattlePreviews();
+    return;
+  }
+  if (fusionHintsRaf) return;
+  fusionHintsRaf = requestAnimationFrame(() => {
+    fusionHintsRaf = 0;
+    paintBattlePreviews();
+  });
+}
+
+function cancelScheduledFusionHints() {
+  if (!fusionHintsRaf) return;
+  if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(fusionHintsRaf);
+  fusionHintsRaf = 0;
+}
+
+function scheduleBattlePaint() {
+  if (typeof __test !== "undefined" || typeof requestAnimationFrame !== "function") {
+    paintBattlePreviews();
+    updateBattleBars();
+    return;
+  }
+  if (battlePaintRaf) return;
+  battlePaintRaf = requestAnimationFrame(() => {
+    battlePaintRaf = 0;
+    paintBattlePreviews();
+    updateBattleBars();
+  });
+}
+
+function paintBattlePreviews() {
+  renderFusionHints();
+  paintPreBattleZones();
+}
+
+function fuseHintAffordable(cost) {
+  if (!cost) return true;
+  if (cost.gold && run.gold < cost.gold) return false;
+  if (cost.act && run.act <= cost.act) return false;
+  return true;
+}
+
+function fuseHintLackText(cost) {
+  if (!cost) return "";
+  const noGold = cost.gold && run.gold < cost.gold;
+  const noAct = cost.act && run.act <= cost.act;
+  if (noGold && noAct) return "金幣／行動值不足";
+  if (noGold) return "金幣不足";
+  if (noAct) return "行動值不足";
+  return "";
+}
+
+function fusionHintEntries() {
+  const out = [];
+  if (!battle.board) return out;
+  const N = CONFIG.gridSize;
+  const pool = (battle.hand || []).map((h, idx) => ({ card: h, ref: { src: "hand", index: idx } }));
+  const byObj = new Set();
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const cd = battle.board[r][c];
+      if (!cd || byObj.has(cd)) continue;
+      byObj.add(cd);
+      const an = (cd.anchor && cd.anchor.r >= 0 && cd.anchor.c >= 0) ? cd.anchor : { r, c };
+      pool.push({ card: cd, ref: { src: "board", r: an.r, c: an.c }, cells: shapeCells(cd, an.r, an.c) });
+    }
+  }
+  const seen = new Map();
+  const add = (x, y, res, auto) => {
+    const sig = cardName(res.card) + "＜" + cardName(x.card) + "＋" + cardName(y.card);
+    const entry = {
+      a: x.card, aRef: x.ref, b: y.card, bRef: y.ref,
+      product: res.card,
+      cost: res.cost || null,
+      kind: res.kind,
+      affordable: fuseHintAffordable(res.cost),
+      auto: !!auto,
+    };
+    const prev = seen.get(sig);
+    if (prev) {
+      if (auto && !prev.auto) {
+        out.splice(out.indexOf(prev), 1, entry);
+        seen.set(sig, entry);
+      }
+      return;
+    }
+    seen.set(sig, entry);
+    out.push(entry);
+  };
+  const crossAdj = (p, q) =>
+    (p.r === q.r && Math.abs(p.c - q.c) === 1) || (p.c === q.c && Math.abs(p.r - q.r) === 1);
+  for (let i = 0; i < pool.length; i++) {
+    for (let j = i + 1; j < pool.length; j++) {
+      const x = pool[i], y = pool[j];
+      if (!x.card || !y.card || x.card === y.card) continue;
+      if (x.card.owner === "enemy" || y.card.owner === "enemy") continue;
+      const isAuto = x.ref.src === "board" && y.ref.src === "board" && x.cells && y.cells &&
+        x.cells.some(px => y.cells.some(py => crossAdj(px, py)));
+      const fwd = findMerge(x.card, y.card);
+      if (fwd.ok && (fwd.kind === "recipe" || fwd.kind === "upgrade")) add(x, y, fwd, isAuto);
+      const bwd = findMerge(y.card, x.card);
+      if (bwd.ok && (bwd.kind === "recipe" || bwd.kind === "upgrade") &&
+          (!fwd.ok || fwd.kind === "generic" || cardName(bwd.card) !== cardName(fwd.card))) {
+        add(y, x, bwd, isAuto);
+      }
+    }
+  }
+  return out.sort((p, q) => (q.auto ? 1 : 0) - (p.auto ? 1 : 0));
+}
+
+function fuseHintChipHtml(card) {
+  const cls = card.type === "mech" ? "mech"
+    : card.type === "func" ? "func"
+      : card.type === "curse" ? "curse" : "num";
+  return `<span class="fh-chip ${cls}">${cardName(card)}</span>`;
+}
+
+function fuseLandingPlan(entries) {
+  const N = CONFIG.gridSize;
+  const grid = [];
+  for (let r = 0; r < N; r++) {
+    const row = [];
+    for (let c = 0; c < N; c++) row.push(battle.board[r][c] || null);
+    grid.push(row);
+  }
+  const anchorOf = (card, ref) =>
+    (card && card.anchor && card.anchor.r >= 0 && card.anchor.c >= 0) ? card.anchor
+      : (ref && ref.src === "board" ? { r: ref.r, c: ref.c } : null);
+  const autos = entries.map((e, i) => ({ e, i })).filter(x => x.e.auto)
+    .sort((x, y) => ((y.e.kind === "recipe") ? 1 : 0) - ((x.e.kind === "recipe") ? 1 : 0));
+  const landings = entries.map(() => null);
+  for (const item of autos) {
+    const e = item.e;
+    const anA = anchorOf(e.a, e.aRef);
+    const anB = anchorOf(e.b, e.bRef);
+    const cellsA = anA ? shapeCells(e.a, anA.r, anA.c) : [];
+    const cellsB = anB ? shapeCells(e.b, anB.r, anB.c) : [];
+    const free = (r, c) => {
+      if (!(r >= 0 && c >= 0 && r < N && c < N)) return false;
+      const cd = grid[r][c];
+      return !cd || cd === e.a || cd === e.b;
+    };
+    const fit = (r, c) => {
+      const cells = shapeCells(e.product, r, c);
+      return cells.every(p => free(p.r, p.c)) ? cells : null;
+    };
+    let cells = null;
+    let anchor = anA || anB;
+    if (anchor) cells = fit(anchor.r, anchor.c);
+    if (!cells) {
+      outer: for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const tryCells = fit(r, c);
+          if (tryCells) { cells = tryCells; anchor = { r, c }; break outer; }
+        }
+      }
+    }
+    if (cells) {
+      cellsA.concat(cellsB).forEach(p => { if (grid[p.r]) grid[p.r][p.c] = null; });
+      cells.forEach(p => { if (grid[p.r]) grid[p.r][p.c] = e.product; });
+      landings[item.i] = { r: anchor.r, c: anchor.c, cells };
+    }
+  }
+  return landings;
+}
+
+function fuseHintCostHtml(cost) {
+  if (!cost) return "";
+  const parts = [];
+  if (cost.gold) parts.push(cost.gold + "G");
+  if (cost.act) parts.push(cost.act + " AP");
+  return parts.length ? `<span class="fh-cost">${parts.join(" ")}</span>` : "";
+}
+
+function clearFuseHintGlow() {
+  fuseHintGlowEls.forEach(el => {
+    if (el && el.classList) {
+      el.classList.remove("fuse-hint-glow");
+      el.classList.remove("fuse-land-glow");
+    }
+  });
+  fuseHintGlowEls = [];
+  fuseHintPinEls.forEach(pin => { if (pin && typeof pin.remove === "function") pin.remove(); });
+  fuseHintPinEls = [];
+}
+
+function highlightFuseHint(entry) {
+  clearFuseHintGlow();
+  [entry.aRef, entry.bRef].forEach(ref => {
+    if (!ref) return;
+    const el = ref.src === "board" ? cellEl(ref.r, ref.c) : handElByIndex[ref.index];
+    if (el && el.classList) {
+      el.classList.add("fuse-hint-glow");
+      fuseHintGlowEls.push(el);
+    }
+  });
+  if (!entry.auto || !entry.landing) return;
+  const land = entry.landing;
+  const el = cellEl(land.r, land.c);
+  if (!el) return;
+  const onMaterial = [entry.aRef, entry.bRef].some(ref =>
+    ref && ref.src === "board" && ref.r === land.r && ref.c === land.c);
+  if (!onMaterial && el.classList) {
+    el.classList.add("fuse-land-glow");
+    fuseHintGlowEls.push(el);
+  }
+  if (el.appendChild) {
+    const pin = document.createElement("span");
+    pin.className = "fuse-land-pin";
+    pin.innerHTML = pxInlineIcon("ui_fuse_pin");
+    el.appendChild(pin);
+    fuseHintPinEls.push(pin);
+  }
+}
+
+function renderFusionHints() {
+  const list = document.getElementById("fusion-hint-list");
+  const empty = document.getElementById("fusion-hint-empty");
+  if (!list) return;
+  clearFuseHintGlow();
+  refreshFuseArrows();
+  const entries = (battle.phase === "SETTLING" || battle.gameOver) ? [] : fusionHintEntries();
+  list.innerHTML = "";
+  const shown = entries.slice(0, FUSE_HINT_MAX);
+  const landings = fuseLandingPlan(shown);
+  shown.forEach((entry, idx) => {
+    entry.landing = landings[idx];
+    const row = document.createElement("div");
+    row.className = "fh-row" + (entry.auto ? " auto" : "") +
+      (entry.affordable === false ? " unaffordable" : "");
+    if (entry.auto) row.classList.add("auto");
+    if (entry.affordable === false) row.classList.add("unaffordable");
+    const fromHand = entry.aRef.src === "hand" || entry.bRef.src === "hand";
+    const fusionPlus = typeof I18N !== "undefined" && I18N && I18N.active() ? "+" : "＋";
+    const landingHtml = entry.auto
+      ? (entry.landing
+        ? `<span class="fh-land">${pxInlineIcon("ui_fuse_pin")} 第${entry.landing.r + 1}列第${entry.landing.c + 1}行</span>`
+        : `<span class="fh-land">${pxInlineIcon("ui_fuse_pin")} 放不下→手牌</span>`)
+      : "";
+    row.innerHTML =
+      fuseHintChipHtml(entry.a) +
+      `<span class="fh-arrow">${fusionPlus}</span>` +
+      fuseHintChipHtml(entry.b) +
+      `<span class="fh-arrow">→</span>` +
+      `<span class="fh-out">${cardName(entry.product)}</span>` +
+      landingHtml +
+      fuseHintCostHtml(entry.cost) +
+      (entry.affordable === false ? `<span class="fh-lack">${fuseHintLackText(entry.cost)}</span>` : "") +
+      (fromHand ? `<span class="fh-hand-tag">${pxInlineIcon("ui_hand_plus")} 手牌</span>` : "");
+    row.addEventListener("mouseenter", () => highlightFuseHint(entry));
+    row.addEventListener("mouseleave", clearFuseHintGlow);
+    row.addEventListener("click", () => {
+      const wasActive = !!(row.classList && row.classList.contains("active"));
+      const kids = list.children || [];
+      for (let i = 0; i < kids.length; i++) {
+        if (kids[i] && kids[i].classList) kids[i].classList.remove("active");
+      }
+      if (wasActive) { clearFuseHintGlow(); return; }
+      if (row.classList) row.classList.add("active");
+      highlightFuseHint(entry);
+    });
+    list.appendChild(row);
+  });
+  if (empty) empty.classList.toggle("hidden", entries.length > 0);
+}
+
+/* ============================================================
+ * 4. 戰鬥主畫面、戰情側欄、手牌與傷害面板
+ * ============================================================ */
+function renderMonsterInfo() {
+  if (battle.monsterHp > 0 && monsterHudDeath) clearMonsterDeathMarks();
+  const def = MONSTER_TYPES[battle.monsterType];
+  if (!def) return;
+  const extraKey = battle.monsterExtraTrait || null;
+  const extraDef = extraKey
+    ? Object.keys(MONSTER_TYPES).find(k => MONSTER_TYPES[k].trait === extraKey && k !== battle.monsterType)
+    : null;
+  const shownName = extraDef ? `${def.name} × ${MONSTER_TYPES[extraDef].name}` : def.name;
+  const shownDesc = extraDef ? `${def.desc}／${MONSTER_TYPES[extraDef].desc}` : def.desc;
+  const nameEl = document.getElementById("monster-name");
+  if (nameEl) {
+    nameEl.textContent = shownName;
+    nameEl.setAttribute("data-desc", shownDesc);
+  }
+  const av = document.getElementById("monster-avatar");
+  if (av) av.innerHTML = pxSvg(def.icon);
+  const traitEl = document.getElementById("monster-trait");
+  if (traitEl) {
+    traitEl.textContent = shownDesc;
+    traitEl.setAttribute("data-desc", `${shownName}：${shownDesc}`);
+  }
+}
+
+function _relicDisplayState(id, relic, ctx) {
+  const { numberCards, mechCards, deckSize, maxAct, T } = ctx;
+  const pending = (status, formula, active) => ({ status, formula, active: !!active });
+  switch (id) {
+    case "adrenaline":
+      return pending(battle.relicAdrenalineUsed ? "本回合已觸發" : "待受擊",
+        "受擊後抽 1 張牌；每回合限 1 次", battle.relicAdrenalineUsed);
+    case "vampire_clock":
+      return pending("傷害後回復 10%", "每次造成傷害後，回復總傷害的 10% 行動值", false);
+    case "crucible":
+      return pending("常駐 +8G", "每次融合成功獲得 8 金幣", true);
+    case "supercoil":
+      return pending("目前 +" + (mechCards * 2), "每張場上機制卡，結算傷害 +2", mechCards > 0);
+    case "fuse":
+      return pending("常駐免疫", "抵銷過載冷卻；受影響數字牌不減半", true);
+    case "ice_hammer": {
+      const frozen = (battle.frozenCells && battle.frozenCells.size) || 0;
+      return pending(frozen ? "可清除 " + frozen + " 格" : "待凍結",
+        "回合開始時清除所有凍結格", frozen > 0);
+    }
+    case "compass":
+      return pending(run.pendingForge ? "強化已備妥" :
+        (run.layer === 0 && !run.compassUsed ? "首勝待觸發" : "首勝已過"),
+      "首場戰鬥勝利時，額外獲得 1 張自選強化卡", !!run.pendingForge);
+    case "tongs":
+      return pending("常駐 +2", "每次戰地熔合的真傷濺射額外 +2", true);
+    case "scope":
+      return pending(battle.roundPierceMult > 1 ? "已觸發 ×1.5" :
+        (numberCards === 1 ? "可觸發 ×1.5" : "需 1 張數字牌"),
+      "當回合只打 1 張數字牌時，傷害 ×1.5", battle.roundPierceMult > 1 || numberCards === 1);
+    case "beads":
+      return pending(deckSize <= 10 ? "生效 ×1.25" : "未達標 " + deckSize + " 張",
+        "牌庫 ≤ 10 張時，所有傷害 ×1.25", deckSize <= 10);
+    case "shard": {
+      const active = run.act <= maxAct * 0.5;
+      return pending(active ? "生效 ×1.5" :
+        "未達標 " + Math.floor(run.act / maxAct * 100) + "%",
+      "行動值 ≤ 50% 時，傷害 ×1.5；勝利不回血", active);
+    }
+    case "crucible_twin":
+      return pending(battle.crucibleUsed ? "本回合已複製" : "待首張數字牌",
+        "每回合首張數字牌複製 1 張同點卡到手牌", battle.crucibleUsed);
+    case "bulwark": {
+      const reflect = battle.roundBlock && battle.shield > 0 ? Math.floor(battle.shield / 2) : 0;
+      return pending(reflect > 0 ? "反彈 +" + reflect : "待格擋",
+        "回合格擋時保留 50% 剩餘護盾並反彈等量傷害", reflect > 0);
+    }
+    case "hourglass": {
+      if (!run.playLimit) return pending("未配置", "單回合放滿上限張牌時，額外判定融合", false);
+      const remaining = Math.max(0, (run.playLimit || 0) - (battle.placedThisRound || 0));
+      const ready = !!run.playLimit && remaining === 0 && !battle.hourglassUsed;
+      return pending(battle.hourglassUsed ? "本回合已觸發" :
+        (ready ? "達標待觸發" : "還差 " + remaining + " 張"),
+      "單回合放滿 " + (run.playLimit || 0) + " 張牌時，額外判定融合", ready || battle.hourglassUsed);
+    }
+    case "scale": {
+      const perHit = Math.min(6, Math.floor((run.gold || 0) / 50));
+      return pending("目前 +" + perHit + "／擊",
+        "每持有 50G，每擊 +1 基礎點數（上限 +6）", perHit > 0);
+    }
+    case "cube":
+      return pending("常駐 ±2／+4", "回合開始手牌隨機 ±2；熔合真傷額外 +4", true);
+    default:
+      return pending("常駐", T(relic.desc || ""), true);
+  }
+}
+
+function renderBattleSide() {
+  const relicEl = document.getElementById("side-relic-body");
+  if (!relicEl) return;
+  const T = (s) => (typeof I18N !== "undefined" && I18N ? I18N.t(s) : s);
+  const colon = typeof I18N !== "undefined" && I18N && I18N.active() ? ": " : "：";
+  const board = (battle.board || []).flat().filter(Boolean);
+  const ctx = {
+    numberCards: board.filter(c => c.type === "number").length,
+    mechCards: board.filter(c => c.type === "mech").length,
+    deckSize: (run.deck || []).length,
+    maxAct: run.maxAct || CONFIG.playerMaxAct || 50,
+    T,
+  };
+  const rows = [];
+  for (const id of (run.relics || [])) {
+    const r = (typeof RELICS !== "undefined") ? (RELICS[id] || (typeof STARTER_RELICS !== "undefined" ? STARTER_RELICS[id] : null)) : null;
+    if (!r) continue;
+    const state = _relicDisplayState(id, r, ctx);
+    rows.push(`<div class="relic-row" title="${T(r.name)}${colon}${T(r.desc)}">` +
+      `<div class="relic-top"><span class="relic-name-wrap"><span class="relic-icon px-inline-icon" aria-hidden="true">${getRelicIconSvg(id)}</span><span>${T(r.name)}</span></span>` +
+      `<span class="state-pill${state.active ? " active" : ""}">${T(state.status)}</span></div>` +
+      `<div class="sub-formula">${T(state.formula)}</div></div>`);
+  }
+  const passiveRows = [];
+  for (const g of (typeof PASSIVE_GOODS !== "undefined" ? PASSIVE_GOODS : [])) {
+    const n = (run.passives && run.passives[g.key]) || 0;
+    if (n <= 0) continue;
+    const status = g.key === "hand" ? "常駐 +" + n + " 張"
+      : (g.key === "recover" ? "常駐 +" + (n * 3) : "開局 +" + (n * 5));
+    const formula = g.key === "hand" ? "每回合多抽 1 張 ×" + n
+      : (g.key === "recover" ? "每次戰勝後恢復 +3 行動值 ×" + n
+        : "每場戰鬥開場護盾 +5 ×" + n);
+    passiveRows.push(`<div class="relic-row" title="${T(g.desc)}">` +
+      `<div class="relic-top"><span class="relic-name-wrap"><span class="relic-icon">${g.icon}</span>${T(g.name)} ×${n}</span>` +
+      `<span class="state-pill active">${T(status)}</span></div>` +
+      `<div class="sub-formula">${T(formula)}</div></div>`);
+  }
+  const all = rows.concat(passiveRows);
+  const alert = typeof getLampBattleAlert === "function" ? getLampBattleAlert() : null;
+  const animateLethalAlert = !!alert && alert.id === "lethal-attack" &&
+    lastRenderedBattleAlertId !== "lethal-attack";
+  lastRenderedBattleAlertId = alert ? alert.id : null;
+  const alertMarkup = typeof lampBattleAlertMarkup === "function"
+    ? lampBattleAlertMarkup(alert, animateLethalAlert) : "";
+  const relicRows = all.length
+    ? all.join("")
+    : `<p class="relic-row relic-none">${T("尚無聖物（精英／BOSS 掉落；商店可購永久強化）")}</p>`;
+  const expandedClass = sideRelicsExpanded ? " expanded" : " collapsed";
+  const toggleMarkup = all.length > 1
+    ? `<button type="button" class="side-relic-toggle" id="side-relic-toggle" aria-controls="side-relic-list" aria-expanded="${sideRelicsExpanded ? "true" : "false"}">${T(sideRelicsExpanded ? "▲ 收起聖物" : `▼ 展開剩餘聖物（${all.length - 1}）`)}</button>`
+    : "";
+  relicEl.innerHTML = alertMarkup + `<div class="side-relic-list${expandedClass}" id="side-relic-list">${relicRows}</div>` + toggleMarkup;
+  const toggle = relicEl.querySelector && relicEl.querySelector(".side-relic-toggle");
+  if (toggle) toggle.onclick = () => {
+    sideRelicsExpanded = !sideRelicsExpanded;
+    const list = relicEl.querySelector(".side-relic-list");
+    toggle.setAttribute("aria-expanded", sideRelicsExpanded ? "true" : "false");
+    if (list && list.classList) {
+      list.classList.toggle("expanded", sideRelicsExpanded);
+      list.classList.toggle("collapsed", !sideRelicsExpanded);
+    }
+    toggle.innerHTML = T(sideRelicsExpanded
+      ? "▲ 收起聖物"
+      : `▼ 展開剩餘聖物（${all.length - 1}）`);
+  };
+}
+
+function fitHandRow(row) {
+  if (!row || !row.style || !row.style.setProperty) return;
+  const count = row.children ? row.children.length : 0;
+  if (!count) return;
+  const MAXW = 472;
+  const w = Math.max(44, Math.min(60, Math.floor((MAXW - 4 * (count - 1)) / count)));
+  row.style.setProperty("--cw", w + "px");
+  if (row.classList) row.classList.toggle("crowded", w < 60);
+}
+
+function _renderHandCards() {
+  const blueRow = document.getElementById("hand-blue");
+  const redRow = document.getElementById("hand-red");
+  if (blueRow) blueRow.innerHTML = "";
+  if (redRow) redRow.innerHTML = "";
+  handElByIndex = {};
+  battle.hand.forEach((card, i) => {
+    const div = document.createElement("div");
+    const lv = card.level ? `<span class="lvl">★${card.level}</span>` : "";
+    if (card.type === "number") {
+      const hint = diceHintParts(card);
+      div.innerHTML = `<div class="card number ${i === battle.selectedHandIndex ? "selected" : ""} ${card.primed ? "primed" : ""}${hint.famClass}" data-desc="${cardDesc(card)}${card.primed ? " ／ 過載：打出或自動引爆時 ×3" : ""}">${numberFaceHtml(card)}${lv}${hint.iconHtml}${chargeTagHtml(card)}${card.primed ? `<span class="primed-tag">${pxInlineIcon("bolt")}</span>` : ""}</div>`;
+    } else if (card.type === "curse") {
+      div.innerHTML = `<div class="card curse ${i === battle.selectedHandIndex ? "selected" : ""}" data-desc="${cardDesc(card)}">${pxInlineIcon("curse")}${lv}</div>`;
+    } else if (card.type === "mech") {
+      const m = MECHANISMS[card.mech];
+      div.innerHTML = `<div class="card mech ${card.mech && GREEN_MECHS && GREEN_MECHS.includes(card.mech) ? "green" : ""} ${i === battle.selectedHandIndex ? "selected" : ""}" data-desc="${cardDesc(card)}">${pxSvg(m.icon)}${lv}${mechBadgeHtml(card)}<div class="card-name">${m.name}</div></div>`;
+    } else {
+      const f = FUNC_CARDS[card.func];
+      div.innerHTML = `<div class="card func ${i === battle.selectedHandIndex ? "selected" : ""}" data-desc="${cardDesc(card)}">${pxSvg(f.icon)}${lv}<div class="card-name">${f.name}</div></div>`;
+    }
+    const el = div.firstChild;
+    handElByIndex[i] = el;
+    if (battle.pendingDeal) {
+      el.classList.add("deal");
+      el.style.animationDelay = (i * 60) + "ms";
+    }
+    setupPointerDrag(el, { from: "hand", index: i }, card, () => selectHandCard(i));
+    const row = card.type === "number" ? blueRow : redRow;
+    if (row) row.appendChild(div);
+  });
+  battle.pendingDeal = false;
+  fitHandRow(blueRow);
+  fitHandRow(redRow);
+}
+
+function renderBattle(opts) {
+  const o = opts || {};
+  hideFieldFusePreview();
+  if (!battle.animating && battle.phase !== "SETTLING" && isBoardDown()) setBoardLift(true);
+  renderMonsterInfo();
+  const displayMode = (typeof OPTIONS !== "undefined" ? OPTIONS.display : "buffed");
+  const boardEl = document.getElementById("board");
+  bindMultZoneToggle();
+  if (o.handOnly) {
+    refreshTargetableCells();
+  } else {
+    truePreviewCache = computeTruePreview();
+    const preview = displayMode === "off" ? null : previewDamage();
+    const effByCell = {};
+    if (preview) preview.numbers.forEach(n => { effByCell[n.r + "," + n.c] = n; });
+    refreshFuseReadyCells();
+    const canFragment = typeof document !== "undefined" && document &&
+      typeof document.createDocumentFragment === "function";
+    const frag = canFragment ? document.createDocumentFragment() : null;
+    if (boardEl) {
+      boardEl.innerHTML = "";
+      for (let r = 0; r < CONFIG.gridSize; r++) {
+        for (let c = 0; c < CONFIG.gridSize; c++) {
+          const cellEl = buildBoardCell(r, c, effByCell, displayMode);
+          if (frag) frag.appendChild(cellEl);
+          else boardEl.appendChild(cellEl);
+        }
+      }
+      if (frag) boardEl.appendChild(frag);
+      refreshFuseArrows();
+    }
+  }
+  _renderHandCards();
+  renderBattleSide();
+  if (o.deferHints) {
+    scheduleBattlePaint();
+  } else {
+    cancelScheduledFusionHints();
+    paintBattlePreviews();
+    updateBattleBars();
+  }
+}
+
+function setBattleView(view, opts) {
+  const next = "play";
+  const changed = battle.view !== next;
+  battle.view = next;
+  const host = document.getElementById("battle-view");
+  if (host && host.classList) {
+    host.classList.remove("view-stage");
+    host.classList.add("view-play");
+  }
+  if (changed) {
+    if (!(opts && opts.silent) && typeof sfx !== "undefined") sfx.play("pickup");
+    if (typeof tutorial !== "undefined" && tutorial.active) refreshGuide();
+  }
+  if (!battle.animating) clearBattleFx();
+  if (!battle.animating) renderFusionHints();
+  renderDamagePanel();
+}
+
+function renderDamagePanel() {
+  const total = document.getElementById("damage-total");
+  const note = document.getElementById("damage-note");
+  if (total) total.textContent = String(battle.damageShown || 0);
+  if (note) {
+    note.textContent = battle.damageNote || (battle.damageShown ? "本回合累計" : "等待攻擊");
+  }
+}
+
+function addDamageShown(amount, noteText) {
+  battle.damageShown = Math.round((battle.damageShown || 0) + (amount || 0));
+  if (noteText) battle.damageNote = noteText;
+  renderDamagePanel();
+  const total = document.getElementById("damage-total");
+  if (total && total.classList) {
+    total.classList.remove("bump");
+    void total.offsetWidth;
+    total.classList.add("bump");
+  }
+}
+
+function resetDamageShown(noteText) {
+  battle.damageShown = 0;
+  battle.damageNote = noteText || "等待攻擊";
+  renderDamagePanel();
+}
+
+/* ============================================================
+ * 5. 棋盤與怪物受擊／擊破視覺輔助
+ * ============================================================ */
+let boardKillFxTimers = [];
+let boardKillFxLayers = [];
+let boardKillFxGeneration = 0;
+let boardKillFxMode = null;
+const BOARD_KILL_WAVE_CLASSES = ["board-wave-gold", "board-wave-red", "board-wave-boss-surge"];
+let monsterHudDeath = null;
+
+function clearBoardKillFx() {
+  boardKillFxGeneration++;
+  boardKillFxTimers.forEach(timer => clearTimeout(timer));
+  boardKillFxTimers = [];
+  boardKillFxLayers.forEach(({ cell, layer }) => {
+    if (cell && cell.classList) cell.classList.remove(...BOARD_KILL_WAVE_CLASSES);
+    if (layer && layer.remove) layer.remove();
+  });
+  boardKillFxLayers = [];
+  boardKillFxMode = null;
+  const board = (typeof document !== "undefined" && document) ? document.getElementById("board") : null;
+  const stage = (typeof document !== "undefined" && document) ? document.getElementById("board-stage") : null;
+  if (board && board.classList) board.classList.remove("shock-ring-outer", "shock-ring-boss");
+  if (stage && stage.classList) stage.classList.remove("board-kill-flash", "board-kill-boss");
+}
+
+function replaceBoardKillWave(cells, phase, generation) {
+  if (generation !== boardKillFxGeneration) return;
+  cells.forEach(cell => {
+    if (cell.classList) cell.classList.remove(...BOARD_KILL_WAVE_CLASSES);
+    for (let i = boardKillFxLayers.length - 1; i >= 0; i--) {
+      if (boardKillFxLayers[i].cell !== cell) continue;
+      const oldLayer = boardKillFxLayers[i].layer;
+      if (oldLayer && oldLayer.remove) oldLayer.remove();
+      boardKillFxLayers.splice(i, 1);
+    }
+    if (!phase) return;
+    if (cell.classList) cell.classList.add(phase);
+    const layer = document.createElement("div");
+    layer.className = "board-wave-layer " + phase;
+    cell.appendChild(layer);
+    boardKillFxLayers.push({ cell, layer });
+  });
+}
+
+function scheduleBoardKillFx(delay, callback, generation) {
+  const timer = setTimeout(() => {
+    if (generation === boardKillFxGeneration) callback();
+  }, delay);
+  boardKillFxTimers.push(timer);
+}
+
+function playEnemyKillBoardFx(isBoss) {
+  if (typeof feedbackMotionOff === "function" && feedbackMotionOff()) {
+    clearBoardKillFx();
+    return false;
+  }
+  const board = document.getElementById("board");
+  const stage = document.getElementById("board-stage") || (board && board.parentNode);
+  const size = CONFIG.gridSize || 5;
+  const cells = board && board.children
+    ? Array.from(board.children).filter(cell =>
+      cell.classList && cell.classList.contains("cell")).slice(0, size * size)
+    : [];
+  if (!board || !stage || cells.length < size * size) return false;
+  if (boardKillFxMode === "boss" || (boardKillFxMode === "normal" && !isBoss)) return true;
+
+  clearBoardKillFx();
+  const generation = boardKillFxGeneration;
+  const boss = !!isBoss;
+  const stepMs = boss ? 55 : 75;
+  const finishMs = boss ? 880 : 560;
+  boardKillFxMode = boss ? "boss" : "normal";
+  board.classList.add("shock-ring-outer");
+  if (boss) board.classList.add("shock-ring-boss");
+  stage.classList.add("board-kill-flash");
+  if (boss) stage.classList.add("board-kill-boss");
+
+  const center = Math.floor(size / 2);
+  const rings = new Map();
+  cells.forEach((cell, index) => {
+    const r = Math.floor(index / size);
+    const c = index % size;
+    const distance = Math.hypot(r - center, c - center);
+    const key = distance.toFixed(3);
+    if (!rings.has(key)) rings.set(key, { distance, cells: [] });
+    rings.get(key).cells.push(cell);
+  });
+  rings.forEach(ring => {
+    const delay = Math.round(ring.distance * stepMs);
+    const playGold = () => replaceBoardKillWave(ring.cells, "board-wave-gold", generation);
+    if (delay === 0) playGold();
+    else scheduleBoardKillFx(delay, playGold, generation);
+    scheduleBoardKillFx(delay + 140, () =>
+      replaceBoardKillWave(ring.cells, "board-wave-red", generation), generation);
+    if (boss) {
+      scheduleBoardKillFx(delay + 210, () =>
+        replaceBoardKillWave(ring.cells, "board-wave-boss-surge", generation), generation);
+      scheduleBoardKillFx(delay + 420, () =>
+        replaceBoardKillWave(ring.cells, null, generation), generation);
+    } else {
+      scheduleBoardKillFx(delay + 290, () =>
+        replaceBoardKillWave(ring.cells, null, generation), generation);
+    }
+  });
+  scheduleBoardKillFx(finishMs, clearBoardKillFx, generation);
+  return true;
+}
+
+function popCell(r, c) {
+  const boardEl = document.getElementById("board");
+  const cell = boardEl && boardEl.children ? boardEl.children[r * CONFIG.gridSize + c] : null;
+  if (cell && cell.classList) cell.classList.add("pop");
+}
+
+function addShieldAura() {
+  const av = document.getElementById("player-avatar");
+  if (!av || !av.appendChild) return;
+  removeShieldAura();
+  const s = document.createElement("span");
+  s.className = "shield-aura";
+  av.appendChild(s);
+}
+
+function breakShieldAura() {
+  const av = document.getElementById("player-avatar");
+  if (!av || !av.children) return removeShieldAura();
+  const aura = [...av.children].find(c => c && c.className === "shield-aura");
+  if (!aura) return;
+  if (aura.classList) aura.classList.add("shield-break");
+  setTimeout(() => { if (aura.remove) aura.remove(); }, 460);
+}
+
+function removeShieldAura() {
+  const av = document.getElementById("player-avatar");
+  if (!av || !av.children) return;
+  [...av.children].forEach(child => {
+    if (child.className === "shield-aura" && child.remove) child.remove();
+  });
+}
+
+function addExposeMark() {
+  const av = document.getElementById("monster-avatar");
+  if (av && av.appendChild) {
+    removeExposeMark();
+    const mark = document.createElement("span");
+    mark.className = "expose-mark";
+    mark.innerHTML = pxInlineIcon("ui_vuln_down");
+    av.appendChild(mark);
+  }
+  const wrap = document.getElementById("monster-hp-wrap");
+  if (wrap && wrap.classList) wrap.classList.add("exposed");
+}
+
+function removeExposeMark() {
+  const av = document.getElementById("monster-avatar");
+  if (av && av.children) {
+    [...av.children].forEach(c => {
+      if (c && c.className === "expose-mark" && c.remove) c.remove();
+    });
+  }
+  const wrap = document.getElementById("monster-hp-wrap");
+  if (wrap && wrap.classList) wrap.classList.remove("exposed");
+}
+
+function clearRoundMarks() {
+  removeExposeMark();
+}
+
+function getMonsterDeathHud() {
+  const hud = document.getElementById("monster-hp-wrap")?.closest?.(".bv-monster");
+  return hud?.classList && hud.style && typeof hud.addEventListener === "function" ? hud : null;
+}
+
+function prepareMonsterDeathHud(hud) {
+  monsterHudDeath = { hud, finish: null, playing: null };
+}
+
+function rememberLethalMonsterHud(hpBefore) {
+  if (monsterHudDeath || !(hpBefore > 0 && battle.monsterHp <= 0) || feedbackMotionOff()) return;
+  const hud = getMonsterDeathHud();
+  if (hud) prepareMonsterDeathHud(hud);
+}
+
+function clearMonsterDeathMarks() {
+  const effect = monsterHudDeath;
+  monsterHudDeath = null;
+  if (effect) {
+    effect.hud.classList.remove("hud-death-prepared", "hud-death-glitch");
+    effect.hud.style.removeProperty("--hud-death-from");
+    effect.finish?.();
+  }
+  const mWrap = document.getElementById("monster-hp-wrap");
+  mWrap?.classList?.toggle("is-zero", battle.monsterHp <= 0);
+  const avatar = document.getElementById("monster-avatar");
+  avatar?.classList?.remove("monster-death");
+  const scene = document.getElementById("stage-scene");
+  scene?.classList?.remove("stage-dark");
+}
+
+async function playMonsterDeath() {
+  if (!(battle.monsterHp <= 0)) return;
+  if (monsterHudDeath?.playing) return monsterHudDeath.playing;
+  const def = typeof MONSTER_TYPES !== "undefined" ? MONSTER_TYPES[battle.monsterType] : null;
+  if (typeof sfx !== "undefined") sfx.play("slay");
+  battle.damageNote = "擊破！";
+  renderDamagePanel();
+  log(`${def ? def.name : "怪物"} 被擊破，倒下！`);
+
+  const hud = feedbackMotionOff() ? null : getMonsterDeathHud();
+  const fill = document.getElementById("monster-hp");
+  const label = document.getElementById("monster-hp-label");
+  if (!hud || !fill || !label) { clearMonsterDeathMarks(); return; }
+  if (monsterHudDeath?.hud !== hud) {
+    clearMonsterDeathMarks();
+    const width = fill.style?.width || "";
+    const percent = width.endsWith("%") ? parseFloat(width) : 0;
+    prepareMonsterDeathHud(hud, percent || 0);
+  }
+  const scene = document.getElementById("stage-scene");
+  scene?.classList?.add("stage-dark");
+  const effect = monsterHudDeath;
+  effect.playing = new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      hud.removeEventListener("animationend", onEnd);
+      effect.finish = null;
+      resolve();
+    };
+    const onEnd = e => {
+      if (e.target === hud && e.animationName === "hudGlitchKill") finish();
+    };
+    const timer = setTimeout(finish, 550);
+    effect.finish = finish;
+    hud.addEventListener("animationend", onEnd);
+    hud.classList.add("hud-death-glitch");
+  });
+  return effect.playing;
+}
+
+function flashHpGreen() {
+  const bar = document.getElementById("player-hp");
+  if (!bar || !bar.classList) return;
+  bar.classList.remove("hp-flash-green");
+  void bar.offsetWidth;
+  bar.classList.add("hp-flash-green");
+}

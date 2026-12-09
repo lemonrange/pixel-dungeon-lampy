@@ -194,9 +194,42 @@ function pickLoadout(id) {
   paintLoadoutChoice();
 }
 
+function _mountLoadoutScenery(modal) {
+  if (!modal || typeof document === "undefined") return;
+  const old = modal.querySelector ? modal.querySelector("#loadout-stage-bg, #meta-stage-bg") : null;
+  if (old && old.remove) old.remove();
+  const deferred = document.getElementById("deferred-meta-modals");
+  const scenery = document.getElementById("meta-prep-scenery") ||
+    (deferred && deferred.content && deferred.content.querySelector ? deferred.content.querySelector("#meta-prep-scenery") : null);
+  if (!scenery || !scenery.content || typeof scenery.content.cloneNode !== "function") return;
+  const frag = scenery.content.cloneNode(true);
+  const bg = frag.querySelector ? frag.querySelector("#meta-stage-bg") : frag.firstElementChild;
+  if (bg) {
+    bg.id = "loadout-stage-bg";
+    if (bg.classList) bg.classList.add("meta-stage-bg");
+    const shape = bg.querySelector ? bg.querySelector("#meta-shaft-gear-shape") : null;
+    if (shape) shape.id = "loadout-shaft-gear-shape";
+    if (bg.querySelectorAll) {
+      bg.querySelectorAll('use[href="#meta-shaft-gear-shape"]').forEach(u => {
+        u.setAttribute("href", "#loadout-shaft-gear-shape");
+      });
+    }
+    if (typeof metaTier === "function" && typeof metaDepth === "function") {
+      bg.dataset.tier = String(metaTier(metaDepth()));
+    }
+  }
+  if (typeof modal.insertBefore === "function") modal.insertBefore(frag, modal.firstChild || null);
+}
+
+function _clearLoadoutScenery(modal) {
+  const old = modal && modal.querySelector ? modal.querySelector("#loadout-stage-bg, #meta-stage-bg") : null;
+  if (old && old.remove) old.remove();
+}
+
 function showLoadoutChoice(onPick) {
   const modal = document.getElementById("loadout-popup");
   if (!modal) { if (typeof onPick === "function") onPick(STARTER_LOADOUT_DEFAULT); return; }
+  _mountLoadoutScenery(modal);
   _loadoutChoices = rollStarterLoadouts(3);
   _loadoutPick = _loadoutChoices[0];
   paintLoadoutChoice();
@@ -205,6 +238,7 @@ function showLoadoutChoice(onPick) {
   const confirmPick = () => {
     closeDeckDrawerPopup(modal, modal.querySelector(".loadout-box"), () => {
       if (typeof onPick === "function") onPick(_loadoutPick);
+      _clearLoadoutScenery(modal);
     });
   };
   const findCard = (e) =>

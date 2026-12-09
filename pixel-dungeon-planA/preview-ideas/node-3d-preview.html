@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PIXEL DUNGEON — 流暢多層次偽 3D 路線反饋</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  * {
+    box-sizing: border-box;
+    border-radius: 0 !important;
+    image-rendering: pixelated;
+    -webkit-font-smoothing: none;
+  }
+
+  :root {
+    --ink: #0b4375;
+    --ink-dark: #062542;
+    --red: #d6253d;
+    --red-dark: #8c1324;
+    --blue: #2f88c4;
+    --ice: #a5d8ff;
+    --gold: #ffd43b;
+    --panel: #ffffff;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 14px;
+    color: var(--ink);
+    font-family: 'DotGothic16', 'MS Gothic', monospace;
+    background: #131d29;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+
+  /* ===== 3D 舞台容器 ===== */
+  .stage {
+    position: relative;
+    width: min(920px, 95vw);
+    padding: 22px 24px 28px;
+    border: 4px solid var(--ink);
+    box-shadow: 8px 8px 0 #051626;
+    background:
+      linear-gradient(180deg, rgba(11, 67, 117, 0.86) 0%, rgba(15, 36, 58, 0.94) 84%, rgba(214, 37, 61, 0.86) 84%, rgba(214, 37, 61, 0.94) 100%),
+      repeating-linear-gradient(to right, #23394d 0px, #23394d 48px, #1b2d3e 48px, #1b2d3e 96px);
+    perspective: 950px;
+    overflow: hidden;
+  }
+
+  /* 舞台受擊／啟動瞬間的空間鏡頭推拉 */
+  .camera-rig {
+    transform-style: preserve-3d;
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .stage.cam-punch .camera-rig {
+    transform: translateZ(-28px) rotateX(4deg);
+  }
+
+  .header-banner {
+    width: fit-content;
+    margin: 0 auto 22px;
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 5px 5px 0 var(--ink);
+    padding: 6px 24px;
+    color: var(--red);
+    font-size: 24px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    transform: translateZ(20px);
+  }
+
+  /* ===== 地圖空間網格 ===== */
+  .map-board {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+    align-items: center;
+    transform-style: preserve-3d;
+  }
+
+  .map-row {
+    display: flex;
+    justify-content: center;
+    gap: 32px;
+    transform-style: preserve-3d;
+  }
+
+  /* SVG 連線與脈衝光束層 */
+  .map-lines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+    overflow: visible;
+  }
+
+  .pulse-beam {
+    stroke: var(--gold);
+    stroke-width: 6;
+    stroke-linecap: square;
+    stroke-dasharray: 24 220;
+    animation: beamShoot 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes beamShoot {
+    from { stroke-dashoffset: 24; opacity: 1; }
+    to   { stroke-dashoffset: -220; opacity: 0; }
+  }
+
+  /* ===== 多層次偽 3D 節點卡片 ===== */
+  .node-card {
+    --rx: 0deg;
+    --ry: 0deg;
+    --tz: 0px;
+    --sc: 1;
+    --sx: 6px;
+    --sy: 6px;
+
+    position: relative;
+    width: 100px;
+    height: 102px;
+    cursor: pointer;
+    user-select: none;
+    transform-style: preserve-3d;
+    background: var(--ink);
+    border: 3px solid #ffffff;
+    outline: 3px solid var(--ink);
+    box-shadow: var(--sx) var(--sy) 0 rgba(165, 216, 255, 0.75);
+    transform:
+      perspective(600px)
+      rotateX(var(--rx))
+      rotateY(var(--ry))
+      translateZ(var(--tz))
+      scale(var(--sc));
+    transition:
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms ease,
+      outline-color 180ms ease,
+      opacity 300ms ease;
+    will-change: transform, box-shadow;
+  }
+
+  /* 滑鼠懸停即時傾斜時，關閉 transform 延遲達到 60fps 跟手 */
+  .node-card.tilting {
+    transition:
+      box-shadow 120ms ease,
+      border-color 150ms ease;
+  }
+
+  .node-card.selectable {
+    border-color: var(--red);
+    outline-color: var(--red);
+  }
+
+  .node-card.selectable:hover {
+    --tz: 16px;
+    --sc: 1.04;
+    box-shadow: var(--sx) var(--sy) 0 var(--gold);
+    z-index: 10;
+  }
+
+  /* 內部多層次視差元件（不同 translateZ 創造深度差） */
+  .node-face {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 6px 10px;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    overflow: hidden;
+  }
+
+  /* 動態玻璃掃光層 */
+  .card-sheen {
+    position: absolute;
+    inset: -40%;
+    pointer-events: none;
+    background: linear-gradient(
+      115deg,
+      transparent 40%,
+      rgba(255, 255, 255, 0.28) 48%,
+      rgba(255, 255, 255, 0.05) 54%,
+      transparent 60%
+    );
+    transform: translateX(-60%);
+    transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .node-card.selectable:hover .card-sheen {
+    transform: translateX(45%);
+  }
+
+  /* 圖示浮在卡片上方 +14px（視差主體） */
+  .px-icon {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translateZ(14px);
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .node-card.selectable:hover .px-icon {
+    transform: translateZ(24px) scale(1.08);
+  }
+
+  /* 文字標籤浮在 +8px（次級視差層） */
+  .node-label {
+    color: #ffffff;
+    font-size: 14px;
+    letter-spacing: 1px;
+    transform: translateZ(8px);
+    text-shadow: 2px 2px 0 var(--ink-dark);
+  }
+
+  /* 3D 翻轉背面（模式 B 使用） */
+  .node-back {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    background: var(--red);
+    color: #ffffff;
+    font-weight: bold;
+    font-size: 13px;
+    border: 3px solid var(--gold);
+    transform: rotateY(180deg) translateZ(2px);
+    backface-visibility: hidden;
+  }
+
+  /* ===== 複雜連續動畫關鍵幀 ===== */
+
+  /* 模式 A：蓄力下壓 -> 空間突進彈射 */
+  @keyframes launchSurge {
+    0%   { transform: perspective(600px) translateZ(14px) scale(1.04); }
+    24%  { transform: perspective(600px) translateZ(-22px) rotateX(14deg) scale(0.90); box-shadow: 1px 1px 0 var(--ink); }
+    62%  { transform: perspective(600px) translateZ(78px) rotateX(-8deg) rotateZ(-3deg) scale(1.20); box-shadow: 14px 18px 0 var(--red); border-color: var(--gold); }
+    82%  { transform: perspective(600px) translateZ(58px) rotateX(3deg) rotateZ(1deg) scale(1.13); box-shadow: 10px 12px 0 var(--red); }
+    100% { transform: perspective(600px) translateZ(64px) rotateX(0deg) rotateZ(0deg) scale(1.15); box-shadow: 11px 13px 0 var(--red); border-color: var(--gold); }
+  }
+  .node-card.anim-launch {
+    z-index: 30;
+    animation: launchSurge 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  /* 模式 B：3D 立方翻轉鎖定 */
+  @keyframes cubeFlipLock {
+    0%   { transform: perspective(600px) rotateY(0deg) translateZ(14px) scale(1.04); }
+    25%  { transform: perspective(600px) rotateY(-24deg) translateZ(-14px) scale(0.94); }
+    72%  { transform: perspective(600px) rotateY(196deg) translateZ(56px) scale(1.16); box-shadow: -12px 14px 0 var(--ink-dark); }
+    100% { transform: perspective(600px) rotateY(180deg) translateZ(46px) scale(1.12); box-shadow: -10px 12px 0 var(--ink-dark); }
+  }
+  .node-card.anim-flip {
+    z-index: 30;
+    animation: cubeFlipLock 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  /* 周圍節點的重力波紋震盪 */
+  @keyframes rippleWave {
+    0%   { transform: perspective(600px) translateZ(0px) rotateX(0deg); }
+    38%  { transform: perspective(600px) translateZ(-26px) rotateX(22deg) scale(0.92); box-shadow: 2px 2px 0 var(--ink); opacity: 0.72; }
+    75%  { transform: perspective(600px) translateZ(10px) rotateX(-6deg) scale(1.02); box-shadow: 8px 8px 0 var(--gold); opacity: 1; }
+    100% { transform: perspective(600px) translateZ(0px) rotateX(0deg) scale(1); }
+  }
+  .node-card.anim-ripple {
+    animation: rippleWave 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  /* 底部控制列 */
+  .ctrl-panel {
+    width: min(920px, 95vw);
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 5px 5px 0 var(--ink);
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ctrl-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: bold;
+  }
+  .btn-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  button.px-btn {
+    cursor: pointer;
+    font-family: 'DotGothic16', monospace;
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--ink);
+    background: #f7fbff;
+    border: 3px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    padding: 8px 10px;
+    transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 120ms ease;
+  }
+  button.px-btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  button.px-btn.active {
+    background: var(--ink);
+    color: #ffffff;
+  }
+</style>
+</head>
+<body>
+
+  <div class="stage" id="stage">
+    <div class="camera-rig">
+      <div class="header-banner">選擇路線</div>
+
+      <div class="map-board" id="map-board">
+        <svg class="map-lines" id="map-lines"></svg>
+
+        <!-- 第一排：紅框可選節點（支援滑鼠 3D 視差傾斜 + 點擊連鎖演出） -->
+        <div class="map-row" data-row="0">
+          <div class="node-card selectable" data-r="0" data-c="0" onclick="activateNode(this, '戰鬥 · 左翼')">
+            <div class="node-face">
+              <div class="card-sheen"></div>
+              <div class="px-icon">
+                <svg width="26" height="30" viewBox="0 0 12 14" shape-rendering="crispEdges">
+                  <rect x="5" y="1" width="2" height="7" fill="#fff"/>
+                  <rect x="3" y="8" width="6" height="2" fill="#ff922b"/>
+                  <rect x="5" y="10" width="2" height="3" fill="#ff922b"/>
+                </svg>
+              </div>
+              <span class="node-label">戰鬥</span>
+            </div>
+            <div class="node-back"><span>LOCKED</span><span>進入戰鬥</span></div>
+          </div>
+
+          <div class="node-card selectable" data-r="0" data-c="1" onclick="activateNode(this, '戰鬥 · 中路')">
+            <div class="node-face">
+              <div class="card-sheen"></div>
+              <div class="px-icon">
+                <svg width="26" height="30" viewBox="0 0 12 14" shape-rendering="crispEdges">
+                  <rect x="5" y="1" width="2" height="7" fill="#fff"/>
+                  <rect x="3" y="8" width="6" height="2" fill="#ff922b"/>
+                  <rect x="5" y="10" width="2" height="3" fill="#ff922b"/>
+                </svg>
+              </div>
+              <span class="node-label">戰鬥</span>
+            </div>
+            <div class="node-back"><span>LOCKED</span><span>進入戰鬥</span></div>
+          </div>
+
+          <div class="node-card selectable" data-r="0" data-c="2" onclick="activateNode(this, '戰鬥 · 右翼')">
+            <div class="node-face">
+              <div class="card-sheen"></div>
+              <div class="px-icon">
+                <svg width="26" height="30" viewBox="0 0 12 14" shape-rendering="crispEdges">
+                  <rect x="5" y="1" width="2" height="7" fill="#fff"/>
+                  <rect x="3" y="8" width="6" height="2" fill="#ff922b"/>
+                  <rect x="5" y="10" width="2" height="3" fill="#ff922b"/>
+                </svg>
+              </div>
+              <span class="node-label">戰鬥</span>
+            </div>
+            <div class="node-back"><span>LOCKED</span><span>進入戰鬥</span></div>
+          </div>
+        </div>
+
+        <!-- 第二排 -->
+        <div class="map-row" data-row="1">
+          <div class="node-card" data-r="1" data-c="0">
+            <div class="node-face">
+              <div class="px-icon">
+                <svg width="28" height="28" viewBox="0 0 14 14" shape-rendering="crispEdges">
+                  <rect x="6" y="1" width="2" height="2" fill="#ff922b"/>
+                  <rect x="3" y="5" width="8" height="2" fill="#a5d8ff"/>
+                  <rect x="4" y="7" width="6" height="4" fill="#74c0fc"/>
+                  <rect x="2" y="11" width="10" height="2" fill="#a5d8ff"/>
+                </svg>
+              </div>
+              <span class="node-label">鍛造爐</span>
+            </div>
+          </div>
+
+          <div class="node-card" data-r="1" data-c="1">
+            <div class="node-face">
+              <div class="px-icon">
+                <svg width="26" height="30" viewBox="0 0 12 14" shape-rendering="crispEdges">
+                  <rect x="5" y="1" width="2" height="7" fill="#fff"/>
+                  <rect x="3" y="8" width="6" height="2" fill="#ff922b"/>
+                  <rect x="5" y="10" width="2" height="3" fill="#ff922b"/>
+                </svg>
+              </div>
+              <span class="node-label">戰鬥</span>
+            </div>
+          </div>
+
+          <div class="node-card" data-r="1" data-c="2">
+            <div class="node-face">
+              <div class="px-icon">
+                <svg width="26" height="26" viewBox="0 0 12 12" shape-rendering="crispEdges">
+                  <path d="M2 2 L10 10 M10 2 L2 10" stroke="#ffffff" stroke-width="1.5"/>
+                </svg>
+              </div>
+              <span class="node-label">競技場</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 第三排 -->
+        <div class="map-row" data-row="2">
+          <div class="node-card" data-r="2" data-c="0">
+            <div class="node-face">
+              <div class="px-icon">
+                <svg width="28" height="26" viewBox="0 0 14 13" shape-rendering="crispEdges">
+                  <rect x="5" y="2" width="4" height="2" fill="#ffc9c9"/>
+                  <rect x="3" y="4" width="8" height="7" fill="#ffc9c9"/>
+                  <rect x="5" y="6" width="1" height="1" fill="#0b4375"/>
+                  <rect x="8" y="6" width="1" height="1" fill="#0b4375"/>
+                </svg>
+              </div>
+              <span class="node-label">商店</span>
+            </div>
+          </div>
+
+          <div class="node-card" data-r="2" data-c="1">
+            <div class="node-face">
+              <div class="px-icon">
+                <svg width="28" height="26" viewBox="0 0 14 13" shape-rendering="crispEdges">
+                  <rect x="3" y="2" width="2" height="2" fill="#ffc9c9"/>
+                  <rect x="6" y="2" width="2" height="2" fill="#ffc9c9"/>
+                  <rect x="9" y="2" width="2" height="2" fill="#ffc9c9"/>
+                  <rect x="2" y="4" width="10" height="6" fill="#d6253d"/>
+                  <rect x="4" y="6" width="2" height="2" fill="#fff"/>
+                  <rect x="8" y="6" width="2" height="2" fill="#fff"/>
+                </svg>
+              </div>
+              <span class="node-label">BOSS</span>
+            </div>
+          </div>
+
+          <div class="node-card" data-r="2" data-c="2">
+            <div class="node-face">
+              <div class="px-icon">
+                <svg width="28" height="24" viewBox="0 0 14 12" shape-rendering="crispEdges">
+                  <path d="M2 10 L7 3 L12 10 Z" fill="none" stroke="#a5d8ff" stroke-width="1.5"/>
+                  <rect x="6" y="7" width="2" height="3" fill="#ff922b"/>
+                </svg>
+              </div>
+              <span class="node-label">休息</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 控制面板 -->
+  <div class="ctrl-panel">
+    <div class="ctrl-top">
+      <span id="mode-desc">游標先滑過上方紅框節點感受 3D 磁吸視差，再點擊看連鎖波紋動畫</span>
+      <span id="status-tag" style="color: var(--red);">IDLE</span>
+    </div>
+    <div class="btn-row">
+      <button class="px-btn active" id="btn-launch" onclick="setMode('launch')">A. 空間蓄力突進 ＋ 全場重力波紋 ＋ 能量連線</button>
+      <button class="px-btn" id="btn-flip" onclick="setMode('flip')">B. 3D 立方翻轉鎖定 ＋ 鏡頭推拉 ＋ 能量連線</button>
+    </div>
+  </div>
+
+<script>
+  let mode = "launch";
+  let isAnimating = false;
+
+  const EDGES = [
+    [[0,0], [1,0]], [[0,0], [1,1]],
+    [[0,1], [1,1]], [[0,1], [1,2]],
+    [[0,2], [1,2]],
+    [[1,0], [2,0]], [[1,0], [2,1]],
+    [[1,1], [2,1]],
+    [[1,2], [2,1]], [[1,2], [2,2]]
+  ];
+
+  function setMode(m) {
+    mode = m;
+    document.getElementById("btn-launch").classList.toggle("active", m === "launch");
+    document.getElementById("btn-flip").classList.toggle("active", m === "flip");
+    document.getElementById("mode-desc").textContent =
+      m === "launch"
+        ? "模式 A：蓄力下壓 → 彈性突進彈射 ＋ 依距離擴散的全場 3D 重力波紋"
+        : "模式 B：連續 3D 翻轉鎖定背面 ＋ 舞台鏡頭後拉推力 ＋ 連線能量脈衝";
+  }
+
+  function getCard(r, c) {
+    return document.querySelector(`.node-card[data-r="${r}"][data-c="${c}"]`);
+  }
+
+  function drawLines() {
+    const svg = document.getElementById("map-lines");
+    const board = document.getElementById("map-board").getBoundingClientRect();
+
+    const getCenter = (el) => {
+      const rect = el.getBoundingClientRect();
+      return {
+        x: rect.left - board.left + rect.width / 2,
+        y: rect.top - board.top + rect.height / 2
+      };
+    };
+
+    svg.innerHTML = EDGES.map(([from, to]) => {
+      const a = getCenter(getCard(from[0], from[1]));
+      const b = getCenter(getCard(to[0], to[1]));
+      return `<line data-from="${from[0]}-${from[1]}" data-to="${to[0]}-${to[1]}"
+        x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"
+        stroke="#74c0fc" stroke-width="4" stroke-opacity="0.55" />`;
+    }).join("");
+  }
+
+  /* 1. 滑鼠懸停即時 3D 磁吸傾斜 + 動態陰影位移 */
+  document.querySelectorAll(".node-card.selectable").forEach((card) => {
+    card.addEventListener("mousemove", (e) => {
+      if (isAnimating) return;
+      card.classList.add("tilting");
+      const rect = card.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / rect.width - 0.5;  // -0.5 ~ +0.5
+      const ny = (e.clientY - rect.top) / rect.height - 0.5;
+
+      const rx = (-ny * 26).toFixed(1) + "deg";
+      const ry = (nx * 28).toFixed(1) + "deg";
+      const sx = Math.round(6 - nx * 10) + "px";
+      const sy = Math.round(6 - ny * 10) + "px";
+
+      card.style.setProperty("--rx", rx);
+      card.style.setProperty("--ry", ry);
+      card.style.setProperty("--sx", sx);
+      card.style.setProperty("--sy", sy);
+    });
+
+    card.addEventListener("mouseleave", () => {
+      card.classList.remove("tilting");
+      card.style.setProperty("--rx", "0deg");
+      card.style.setProperty("--ry", "0deg");
+      card.style.setProperty("--sx", "6px");
+      card.style.setProperty("--sy", "6px");
+    });
+  });
+
+  /* 2. 點擊多階段連鎖演出 */
+  function activateNode(targetCard, label) {
+    if (isAnimating) return;
+    isAnimating = true;
+
+    const stage = document.getElementById("stage");
+    const status = document.getElementById("status-tag");
+    const svg = document.getElementById("map-lines");
+    const r0 = Number(targetCard.dataset.r);
+    const c0 = Number(targetCard.dataset.c);
+
+    // 清除滑鼠暫態傾斜
+    targetCard.classList.remove("tilting");
+    targetCard.style.removeProperty("--rx");
+    targetCard.style.removeProperty("--ry");
+
+    status.textContent = `ENGAGED → ${label}`;
+    stage.classList.add("cam-punch");
+
+    // 啟動主卡片動畫
+    targetCard.classList.add(mode === "launch" ? "anim-launch" : "anim-flip");
+
+    // 從該節點往下一排發射黃金能量光束
+    const outLines = Array.from(svg.querySelectorAll(`line[data-from="${r0}-${c0}"]`));
+    const beams = outLines.map((line) => {
+      const beam = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      beam.setAttribute("x1", line.getAttribute("x1"));
+      beam.setAttribute("y1", line.getAttribute("y1"));
+      beam.setAttribute("x2", line.getAttribute("x2"));
+      beam.setAttribute("y2", line.getAttribute("y2"));
+      beam.setAttribute("class", "pulse-beam");
+      svg.appendChild(beam);
+      return beam;
+    });
+
+    // 全場其餘節點依歐幾里得距離產生延遲重力波紋
+    document.querySelectorAll(".node-card").forEach((card) => {
+      if (card === targetCard) return;
+      const dr = Number(card.dataset.r) - r0;
+      const dc = Number(card.dataset.c) - c0;
+      const dist = Math.hypot(dr, dc);
+      const delay = Math.round(dist * 75);
+
+      setTimeout(() => {
+        card.classList.add("anim-ripple");
+        setTimeout(() => card.classList.remove("anim-ripple"), 480);
+      }, delay);
+    });
+
+    // 復原預覽狀態（實際遊戲中此處即接續雙閘門轉場與電梯加速）
+    setTimeout(() => {
+      stage.classList.remove("cam-punch");
+      targetCard.classList.remove("anim-launch", "anim-flip");
+      beams.forEach((b) => b.remove());
+      status.textContent = "IDLE";
+      isAnimating = false;
+    }, 780);
+  }
+
+  window.addEventListener("load", drawLines);
+  window.addEventListener("resize", drawLines);
+</script>
+</body>
+</html>

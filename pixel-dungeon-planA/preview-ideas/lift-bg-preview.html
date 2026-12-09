@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PIXEL DUNGEON — 電梯巨塔玻璃窗背景 4 選 1（電腦寬螢幕版）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  /* ===== 全域硬規則 ===== */
+  * {
+    box-sizing: border-box;
+    border-radius: 0 !important;
+    image-rendering: pixelated;
+    -webkit-font-smoothing: none;
+  }
+
+  :root {
+    --ink: #0b4375;
+    --red: #d6253d;
+    --blue: #2f88c4;
+    --gold: #f59f00;
+    --cyan: #00d2ff;
+    --magenta: #ff2a85;
+    --panel: #ffffff;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 16px;
+    color: var(--ink);
+    font-family: 'DotGothic16', 'MS Gothic', monospace;
+    background: #e6effa;
+    background-image:
+      linear-gradient(to right, rgba(11, 67, 117, 0.08) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(11, 67, 117, 0.08) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+
+  /* CRT 掃描線 */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(11, 67, 117, 0.04) 0px,
+      rgba(11, 67, 117, 0.04) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+  }
+
+  /* ===== 模擬遊戲主框 (#app — 16:9 電腦比例) ===== */
+  #app {
+    position: relative;
+    width: min(1120px, 96vw);
+    aspect-ratio: 16 / 9;
+    border: 4px solid var(--ink);
+    box-shadow: 8px 8px 0 var(--ink);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: #ffe8cc;
+  }
+
+  /* ===== 4 種主題天光底色（黃昏明亮像素感） ===== */
+  #app[data-theme="gear"] {
+    background: linear-gradient(180deg, #ffd8a8 0%, #ffc078 45%, #ffa94d 78%, #d9480f 100%);
+  }
+  #app[data-theme="neon"] {
+    background: linear-gradient(180deg, #eebefa 0%, #fcc2d7 42%, #ffd8a8 78%, #ff6b6b 100%);
+  }
+  #app[data-theme="atrium"] {
+    background: linear-gradient(180deg, #fff3bf 0%, #ffd8a8 48%, #ffa8a8 82%, #e03131 100%);
+  }
+  #app[data-theme="forge"] {
+    background: linear-gradient(180deg, #ffc9c9 0%, #ffa94d 45%, #f76707 80%, #c92a2a 100%);
+  }
+
+  /* ===== 巨塔背景視差層（JS 驅動連續速度與煞車回彈） ===== */
+  .tower-viewport {
+    position: absolute;
+    inset: 16px 22px;
+    overflow: hidden;
+    z-index: 1;
+  }
+
+  .parallax-layer {
+    position: absolute;
+    inset: 0;
+    background-repeat: repeat;
+    background-position: center 0px;
+    will-change: background-position;
+  }
+
+  .layer-far { opacity: 0.94; }
+  .layer-mid { opacity: 1; }
+  .layer-near { opacity: 1; }
+
+  /* 主題 1：齒輪鐘樓豎井（寬螢幕 800px 寬幅巨塔結構） */
+  #app[data-theme="gear"] .layer-far {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='260' shape-rendering='crispEdges'><rect x='40' y='0' width='64' height='260' fill='%230b4375' fill-opacity='0.2'/><rect x='696' y='0' width='64' height='260' fill='%230b4375' fill-opacity='0.2'/><rect x='368' y='0' width='64' height='260' fill='%230b4375' fill-opacity='0.14'/><rect x='0' y='124' width='800' height='14' fill='%230b4375' fill-opacity='0.28'/><rect x='140' y='24' width='190' height='76' fill='%23fff9db' fill-opacity='0.45'/><rect x='140' y='24' width='190' height='4' fill='%230b4375' fill-opacity='0.4'/><rect x='470' y='24' width='190' height='76' fill='%23fff9db' fill-opacity='0.45'/><rect x='470' y='24' width='190' height='4' fill='%230b4375' fill-opacity='0.4'/></svg>");
+    background-size: 800px 260px;
+  }
+  #app[data-theme="gear"] .layer-mid {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='300' shape-rendering='crispEdges'><g fill='%230b4375'><rect x='110' y='48' width='68' height='68'/><rect x='134' y='32' width='20' height='100'/><rect x='94' y='72' width='100' height='20'/></g><rect x='126' y='64' width='36' height='36' fill='%23f59f00'/><rect x='138' y='76' width='12' height='12' fill='%230b4375'/><g fill='%230b4375'><rect x='606' y='162' width='80' height='80'/><rect x='634' y='144' width='24' height='116'/><rect x='588' y='190' width='116' height='24'/></g><rect x='624' y='180' width='44' height='44' fill='%23ff922b'/><rect x='640' y='196' width='12' height='12' fill='%230b4375'/><rect x='28' y='0' width='16' height='300' fill='%230b4375'/><rect x='32' y='0' width='4' height='300' fill='%23ffd43b'/><rect x='756' y='0' width='16' height='300' fill='%230b4375'/><rect x='760' y='0' width='4' height='300' fill='%23d6253d'/></svg>");
+    background-size: 800px 300px;
+  }
+  #app[data-theme="gear"] .layer-near {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='340' shape-rendering='crispEdges'><rect x='0' y='0' width='800' height='14' fill='%230b4375'/><rect x='0' y='14' width='800' height='3' fill='%23f59f00'/><rect x='160' y='14' width='4' height='44' fill='%230b4375'/><rect x='148' y='58' width='28' height='30' fill='%230b4375'/><rect x='152' y='62' width='20' height='22' fill='%23fff3bf'/><rect x='158' y='68' width='8' height='10' fill='%23f59f00'/><rect x='636' y='14' width='4' height='62' fill='%230b4375'/><rect x='624' y='76' width='28' height='30' fill='%230b4375'/><rect x='628' y='80' width='20' height='22' fill='%23ffe3e3'/><rect x='634' y='86' width='8' height='10' fill='%23d6253d'/></svg>");
+    background-size: 800px 340px;
+  }
+
+  /* 主題 2：霓虹煉金導管 */
+  #app[data-theme="neon"] .layer-far {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='240' shape-rendering='crispEdges'><rect x='70' y='0' width='120' height='240' fill='%230b4375' fill-opacity='0.16'/><rect x='610' y='0' width='120' height='240' fill='%230b4375' fill-opacity='0.16'/><rect x='0' y='108' width='800' height='18' fill='%230b4375' fill-opacity='0.28'/></svg>");
+    background-size: 800px 240px;
+  }
+  #app[data-theme="neon"] .layer-mid {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='280' shape-rendering='crispEdges'><rect x='90' y='0' width='22' height='280' fill='%230b4375'/><rect x='95' y='0' width='12' height='280' fill='%2300d2ff'/><rect x='97' y='34' width='4' height='48' fill='%23ffffff'/><rect x='688' y='0' width='22' height='280' fill='%230b4375'/><rect x='693' y='0' width='12' height='280' fill='%23ff2a85'/><rect x='695' y='130' width='4' height='56' fill='%23ffffff'/><rect x='180' y='78' width='440' height='14' fill='%230b4375'/><rect x='184' y='82' width='432' height='6' fill='%2300d2ff'/></svg>");
+    background-size: 800px 280px;
+  }
+  #app[data-theme="neon"] .layer-near {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='320' shape-rendering='crispEdges'><rect x='0' y='0' width='800' height='14' fill='%230b4375'/><rect x='48' y='4' width='72' height='6' fill='%23ff2a85'/><rect x='680' y='4' width='72' height='6' fill='%2300d2ff'/><rect x='240' y='14' width='4' height='40' fill='%230b4375'/><rect x='224' y='54' width='36' height='16' fill='%230b4375'/><rect x='228' y='58' width='28' height='8' fill='%2300d2ff'/><rect x='556' y='14' width='4' height='40' fill='%230b4375'/><rect x='540' y='54' width='36' height='16' fill='%230b4375'/><rect x='544' y='58' width='28' height='8' fill='%23ff2a85'/></svg>");
+    background-size: 800px 320px;
+  }
+
+  /* 主題 3：懸燈回廊中庭 */
+  #app[data-theme="atrium"] .layer-far {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='260' shape-rendering='crispEdges'><rect x='130' y='28' width='220' height='190' fill='%230b4375' fill-opacity='0.15'/><rect x='154' y='48' width='172' height='170' fill='%23fff9db' fill-opacity='0.5'/><rect x='450' y='28' width='220' height='190' fill='%230b4375' fill-opacity='0.15'/><rect x='474' y='48' width='172' height='170' fill='%23fff9db' fill-opacity='0.5'/><rect x='0' y='224' width='800' height='16' fill='%230b4375' fill-opacity='0.34'/></svg>");
+    background-size: 800px 260px;
+  }
+  #app[data-theme="atrium"] .layer-mid {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='280' shape-rendering='crispEdges'><rect x='44' y='0' width='36' height='280' fill='%230b4375'/><rect x='52' y='0' width='10' height='280' fill='%232f88c4'/><rect x='720' y='0' width='36' height='280' fill='%230b4375'/><rect x='728' y='0' width='10' height='280' fill='%232f88c4'/><rect x='80' y='126' width='640' height='16' fill='%230b4375'/><rect x='80' y='122' width='640' height='4' fill='%23f59f00'/></svg>");
+    background-size: 800px 280px;
+  }
+  #app[data-theme="atrium"] .layer-near {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='320' shape-rendering='crispEdges'><rect x='180' y='0' width='4' height='48' fill='%230b4375'/><rect x='166' y='48' width='32' height='36' fill='%230b4375'/><rect x='170' y='52' width='24' height='28' fill='%23ffd43b'/><rect x='176' y='58' width='12' height='16' fill='%23fff9db'/><rect x='616' y='0' width='4' height='64' fill='%230b4375'/><rect x='602' y='64' width='32' height='36' fill='%230b4375'/><rect x='606' y='68' width='24' height='28' fill='%23ff922b'/><rect x='612' y='74' width='12' height='16' fill='%23fff9db'/></svg>");
+    background-size: 800px 320px;
+  }
+
+  /* 主題 4：熔爐動力核心 */
+  #app[data-theme="forge"] .layer-far {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='240' shape-rendering='crispEdges'><rect x='330' y='0' width='140' height='240' fill='%23fff3bf' fill-opacity='0.52'/><rect x='358' y='0' width='84' height='240' fill='%23ff922b' fill-opacity='0.5'/></svg>");
+    background-size: 800px 240px;
+  }
+  #app[data-theme="forge"] .layer-mid {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='280' shape-rendering='crispEdges'><rect x='56' y='0' width='32' height='280' fill='%230b4375'/><rect x='64' y='0' width='10' height='280' fill='%23d6253d'/><rect x='712' y='0' width='32' height='280' fill='%230b4375'/><rect x='720' y='0' width='10' height='280' fill='%23d6253d'/><rect x='88' y='84' width='128' height='32' fill='%230b4375'/><rect x='96' y='92' width='112' height='16' fill='%23f59f00'/><rect x='584' y='168' width='128' height='32' fill='%230b4375'/><rect x='592' y='176' width='112' height='16' fill='%23f59f00'/></svg>");
+    background-size: 800px 280px;
+  }
+  #app[data-theme="forge"] .layer-near {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='300' shape-rendering='crispEdges'><rect x='0' y='0' width='800' height='16' fill='%230b4375'/><rect x='0' y='4' width='800' height='8' fill='%23d6253d'/><rect x='60' y='4' width='32' height='8' fill='%23ffd43b'/><rect x='180' y='4' width='32' height='8' fill='%23ffd43b'/><rect x='300' y='4' width='32' height='8' fill='%23ffd43b'/><rect x='468' y='4' width='32' height='8' fill='%23ffd43b'/><rect x='588' y='4' width='32' height='8' fill='%23ffd43b'/><rect x='708' y='4' width='32' height='8' fill='%23ffd43b'/></svg>");
+    background-size: 800px 300px;
+  }
+
+  /* ===== 玻璃反光斜線與浮塵微粒 ===== */
+  .glass-sheen {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      118deg,
+      rgba(255, 255, 255, 0) 14%,
+      rgba(255, 255, 255, 0.22) 14%,
+      rgba(255, 255, 255, 0.22) 18%,
+      rgba(255, 255, 255, 0) 18%,
+      rgba(255, 255, 255, 0) 21%,
+      rgba(255, 255, 255, 0.13) 21%,
+      rgba(255, 255, 255, 0.13) 23%,
+      rgba(255, 255, 255, 0) 23%,
+      rgba(255, 255, 255, 0) 76%,
+      rgba(255, 255, 255, 0.16) 76%,
+      rgba(255, 255, 255, 0.16) 79%,
+      rgba(255, 255, 255, 0) 79%
+    );
+  }
+
+  .dust-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='220' shape-rendering='crispEdges'><rect x='32' y='34' width='3' height='3' fill='%23ffffff' fill-opacity='0.85'/><rect x='190' y='68' width='4' height='4' fill='%23fff3bf' fill-opacity='0.9'/><rect x='110' y='140' width='3' height='3' fill='%23ffffff' fill-opacity='0.75'/><rect x='230' y='180' width='3' height='3' fill='%2300d2ff' fill-opacity='0.8'/><rect x='64' y='194' width='2' height='2' fill='%23ffffff' fill-opacity='0.8'/></svg>");
+    background-size: 260px 220px;
+  }
+
+  /* ===== 電梯門框與三段式全景玻璃窗格柵 ===== */
+  .elevator-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    border-top: 16px solid var(--ink);
+    border-bottom: 16px solid var(--ink);
+    border-left: 22px solid var(--ink);
+    border-right: 22px solid var(--ink);
+    box-shadow:
+      inset 4px 4px 0 #2f88c4,
+      inset -4px -4px 0 #062644;
+  }
+
+  .elevator-frame::before,
+  .elevator-frame::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    background: repeating-linear-gradient(
+      to bottom,
+      #e6effa 0px,
+      #e6effa 14px,
+      var(--ink) 14px,
+      var(--ink) 18px
+    );
+  }
+  .elevator-frame::before { left: 0; border-right: 2px solid var(--ink); }
+  .elevator-frame::after { right: 0; border-left: 2px solid var(--ink); }
+
+  /* 寬螢幕三等分直向窗框 + 上方橫樑隔柵 */
+  .window-mullions {
+    position: absolute;
+    inset: 16px 22px;
+    z-index: 2;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right,
+        transparent calc(33.33% - 3px),
+        var(--ink) calc(33.33% - 3px),
+        var(--ink) calc(33.33% + 3px),
+        rgba(255,255,255,0.35) calc(33.33% + 3px),
+        rgba(255,255,255,0.35) calc(33.33% + 5px),
+        transparent calc(33.33% + 5px),
+        transparent calc(66.66% - 3px),
+        var(--ink) calc(66.66% - 3px),
+        var(--ink) calc(66.66% + 3px),
+        rgba(255,255,255,0.35) calc(66.66% + 3px),
+        rgba(255,255,255,0.35) calc(66.66% + 5px),
+        transparent calc(66.66% + 5px)
+      ),
+      linear-gradient(to bottom,
+        transparent calc(30% - 3px),
+        var(--ink) calc(30% - 3px),
+        var(--ink) calc(30% + 3px),
+        rgba(255,255,255,0.35) calc(30% + 3px),
+        rgba(255,255,255,0.35) calc(30% + 5px),
+        transparent calc(30% + 5px)
+      );
+  }
+
+  /* ===== 前景模擬遊戲 HUD（對齊電腦版頂部與左右側布局） ===== */
+  .ui-overlay {
+    position: relative;
+    z-index: 5;
+    flex: 1;
+    padding: 26px 36px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .hud-top {
+    align-self: center;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+    padding: 8px 16px;
+  }
+  .hud-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 12px;
+  }
+  .hud-state {
+    background: var(--red);
+    color: #fff;
+    border: 2px solid var(--ink);
+    padding: 3px 8px;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+  }
+
+  .mid-stage {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .side-card {
+    width: 230px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .center-tip {
+    background: rgba(255, 255, 255, 0.95);
+    border: 3px solid var(--ink);
+    box-shadow: 5px 5px 0 var(--ink);
+    padding: 12px 18px;
+    text-align: center;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .hud-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  /* ===== 外部橫向控制面板（對齊桌面寬度） ===== */
+  .panel-wrap {
+    width: min(1120px, 96vw);
+    background: var(--panel);
+    border: 3px solid var(--ink);
+    box-shadow: 5px 5px 0 var(--ink);
+    padding: 10px 14px;
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 14px;
+    align-items: center;
+  }
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .row-label {
+    font-size: 12px;
+    font-weight: bold;
+    display: flex;
+    justify-content: space-between;
+  }
+  .btn-row-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .btn-row-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  button.px-btn {
+    cursor: pointer;
+    font-family: 'DotGothic16', monospace;
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--ink);
+    background: #f7fbff;
+    border: 3px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    padding: 7px 6px;
+    transition: transform 60ms steps(2), box-shadow 60ms steps(2);
+  }
+  button.px-btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  button.px-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
+  }
+  button.px-btn.active {
+    background: var(--ink);
+    color: #fff;
+  }
+  button.px-btn.accent {
+    background: var(--red);
+    color: #fff;
+  }
+
+  @media (max-width: 860px) {
+    .panel-wrap { grid-template-columns: 1fr; }
+    .btn-row-4 { grid-template-columns: repeat(2, 1fr); }
+    .side-card { display: none; }
+  }
+</style>
+</head>
+<body>
+
+  <div id="app" data-theme="gear">
+    <!-- 玻璃窗外巨塔視差景觀 -->
+    <div class="tower-viewport" id="viewport">
+      <div class="parallax-layer layer-far" id="layer-far"></div>
+      <div class="parallax-layer layer-mid" id="layer-mid"></div>
+      <div class="parallax-layer layer-near" id="layer-near"></div>
+      <div class="dust-layer" id="layer-dust"></div>
+      <div class="glass-sheen"></div>
+    </div>
+
+    <!-- 電梯門框與玻璃隔柵 -->
+    <div class="window-mullions"></div>
+    <div class="elevator-frame"></div>
+
+    <!-- 前景 UI 對比示意（模擬桌面戰鬥／地圖視角） -->
+    <div class="ui-overlay">
+      <div class="hud-top">
+        <span class="hud-title">◆ PIXEL DUNGEON ◆</span>
+        <span>GOLD 11 · DECK 8 張</span>
+        <span class="hud-state" id="floor-indicator">FLOOR 01 · CRUISE</span>
+      </div>
+
+      <div class="mid-stage">
+        <div class="side-card">
+          <strong>▲ 電梯狀態</strong><br/>
+          窗外為巨塔內部豎井，三格全景玻璃與左右鋼軌隨樓層推進產生視差。
+        </div>
+
+        <div class="center-tip" id="theme-desc">
+          <strong>1. 齒輪鐘樓豎井</strong><br/>
+          黃昏琥珀天光＋咬合齒輪與懸吊鐵燈
+        </div>
+
+        <div class="side-card">
+          <strong>⚙ 節奏回饋</strong><br/>
+          換層時觸發加速衝刺，抵達目標層瞬間帶有微幅回彈煞車感。
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <span>行動值 88 / 100 · 16:9 桌面視窗比例</span>
+        <span style="color: var(--red); font-weight: bold;">▲ 巨塔上升中</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部橫向控制列 -->
+  <div class="panel-wrap">
+    <div class="ctrl-group">
+      <div class="row-label">
+        <span>選擇巨塔背景（4 種方案）</span>
+        <span id="speed-readout">速度：1.0x</span>
+      </div>
+      <div class="btn-row-4">
+        <button class="px-btn active" data-theme-btn="gear" onclick="setTheme('gear')">1. 齒輪鐘樓豎井</button>
+        <button class="px-btn" data-theme-btn="neon" onclick="setTheme('neon')">2. 霓虹煉金導管</button>
+        <button class="px-btn" data-theme-btn="atrium" onclick="setTheme('atrium')">3. 懸燈回廊中庭</button>
+        <button class="px-btn" data-theme-btn="forge" onclick="setTheme('forge')">4. 熔爐動力核心</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="row-label">
+        <span>測試電梯節奏切換</span>
+        <span>加速 → 到站微煞車</span>
+      </div>
+      <div class="btn-row-3">
+        <button class="px-btn" onclick="triggerCruise()">平穩上升</button>
+        <button class="px-btn accent" onclick="triggerFloorAdvance()">樓層推進</button>
+        <button class="px-btn" onclick="triggerBrakeStop()">到站微煞車</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const THEMES = {
+    gear: {
+      title: "1. 齒輪鐘樓豎井",
+      desc: "黃昏琥珀天光＋咬合齒輪與懸吊鐵燈"
+    },
+    neon: {
+      title: "2. 霓虹煉金導管",
+      desc: "黃昏紫橘天色＋青藍／洋紅發光導管"
+    },
+    atrium: {
+      title: "3. 懸燈回廊中庭",
+      desc: "多層拱橋石砌＋暖橘懸燈與塔井縱深"
+    },
+    forge: {
+      title: "4. 熔爐動力核心",
+      desc: "黃昏紅金光帶＋重型排氣管與警戒燈條"
+    }
+  };
+
+  let floor = 1;
+  let modeLabel = "CRUISE";
+
+  let posFar = 0;
+  let posMid = 0;
+  let posNear = 0;
+  let posDust = 0;
+
+  let currentSpeed = 1.0;
+  let targetSpeed = 1.0;
+  let shakeY = 0;
+  let phaseTimer = null;
+
+  const appEl = document.getElementById("app");
+  const viewportEl = document.getElementById("viewport");
+  const farEl = document.getElementById("layer-far");
+  const midEl = document.getElementById("layer-mid");
+  const nearEl = document.getElementById("layer-near");
+  const dustEl = document.getElementById("layer-dust");
+  const floorBadge = document.getElementById("floor-indicator");
+  const speedReadout = document.getElementById("speed-readout");
+
+  function updateBadge() {
+    const f = String(floor).padStart(2, "0");
+    floorBadge.textContent = `FLOOR ${f} · ${modeLabel}`;
+  }
+
+  function setTheme(key) {
+    appEl.setAttribute("data-theme", key);
+    document.querySelectorAll("[data-theme-btn]").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-theme-btn") === key);
+    });
+    const info = THEMES[key];
+    document.getElementById("theme-desc").innerHTML = `<strong>${info.title}</strong><br/>${info.desc}`;
+  }
+
+  function triggerCruise() {
+    clearTimeout(phaseTimer);
+    targetSpeed = 1.0;
+    modeLabel = "CRUISE";
+    updateBadge();
+  }
+
+  function triggerFloorAdvance() {
+    clearTimeout(phaseTimer);
+    floor = (floor % 12) + 1;
+    targetSpeed = 5.4;
+    modeLabel = "BOOST ▲";
+    updateBadge();
+
+    phaseTimer = setTimeout(() => {
+      targetSpeed = -0.35;
+      shakeY = 5;
+      modeLabel = "BRAKE";
+      updateBadge();
+
+      phaseTimer = setTimeout(() => {
+        targetSpeed = 1.0;
+        modeLabel = "CRUISE";
+        updateBadge();
+      }, 340);
+    }, 680);
+  }
+
+  function triggerBrakeStop() {
+    clearTimeout(phaseTimer);
+    targetSpeed = -0.45;
+    shakeY = 6;
+    modeLabel = "STOPPING";
+    updateBadge();
+
+    phaseTimer = setTimeout(() => {
+      targetSpeed = 0.15;
+      modeLabel = "DOCKED";
+      updateBadge();
+    }, 320);
+  }
+
+  let lastTs = performance.now();
+  function tick(now) {
+    const dt = Math.min((now - lastTs) / 1000, 0.05);
+    lastTs = now;
+
+    currentSpeed += (targetSpeed - currentSpeed) * Math.min(1, dt * 8.5);
+    speedReadout.textContent = `速度：${currentSpeed.toFixed(1)}x`;
+
+    posFar = (posFar + 18 * currentSpeed * dt) % 260;
+    posMid = (posMid + 46 * currentSpeed * dt) % 300;
+    posNear = (posNear + 92 * currentSpeed * dt) % 340;
+    posDust = (posDust + 64 * currentSpeed * dt) % 220;
+
+    farEl.style.backgroundPositionY = `${Math.round(posFar)}px`;
+    midEl.style.backgroundPositionY = `${Math.round(posMid)}px`;
+    nearEl.style.backgroundPositionY = `${Math.round(posNear)}px`;
+    dustEl.style.backgroundPositionY = `${Math.round(posDust)}px`;
+
+    if (Math.abs(shakeY) > 0.1) {
+      viewportEl.style.transform = `translateY(${Math.round(shakeY)}px)`;
+      shakeY *= -0.62;
+    } else {
+      shakeY = 0;
+      viewportEl.style.transform = "translateY(0px)";
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  requestAnimationFrame(tick);
+</script>
+</body>
+</html>

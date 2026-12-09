@@ -1,0 +1,28 @@
+<div id="monster-hp-scaling">
+  <h1>已套用：怪物血量隨戒律深度上升</h1>
+  <div class="text-muted">目前曲線：倍率 = 1 + 0.02 × 深度</div>
+  <svg viewBox="0 0 680 390" role="img" aria-labelledby="hp-title hp-desc" style="width:100%;height:auto;color:var(--foreground)">
+    <title id="hp-title">戒律深度與一般怪物血量倍率</title>
+    <desc id="hp-desc">倍率從深度 0 的 1 倍，線性增加至深度 33 的 1.66 倍。水平參考線代表標準難度 1 倍。</desc>
+    <g fill="none" stroke="var(--border)" stroke-width="1">
+      <line x1="76" y1="320" x2="630" y2="320"/><line x1="76" y1="260" x2="630" y2="260"/><line x1="76" y1="200" x2="630" y2="200"/><line x1="76" y1="140" x2="630" y2="140"/><line x1="76" y1="80" x2="630" y2="80"/>
+      <line x1="76" y1="50" x2="76" y2="320"/><line x1="76" y1="320" x2="630" y2="320"/>
+    </g>
+    <g fill="var(--muted-foreground)" font-size="13" text-anchor="end">
+      <text x="66" y="324">0.8×</text><text x="66" y="264">1.0×</text><text x="66" y="204">1.2×</text><text x="66" y="144">1.4×</text><text x="66" y="84">1.6×</text>
+    </g>
+    <g fill="var(--muted-foreground)" font-size="13" text-anchor="middle">
+      <text x="76" y="344">0</text><text x="244" y="344">10</text><text x="412" y="344">20</text><text x="580" y="344">30</text><text x="630" y="344">33</text>
+      <text x="352" y="378">戒律深度</text>
+    </g>
+    <text x="18" y="190" fill="var(--muted-foreground)" font-size="13" text-anchor="middle" transform="rotate(-90 18 190)">血量倍率</text>
+    <line x1="76" y1="260" x2="630" y2="260" stroke="var(--muted-foreground)" stroke-width="1.5" stroke-dasharray="5 5"/>
+    <text x="88" y="251" fill="var(--muted-foreground)" font-size="12">標準難度 ×1.00</text>
+    <polyline points="76,260 126.4,248 176.7,236 227.1,224 277.5,212 327.8,200 378.2,188 428.5,176 478.9,164 529.3,152 579.6,140 630,122" fill="none" stroke="var(--viz-series-1)" stroke-width="3"/>
+    <circle cx="76" cy="260" r="5" fill="var(--viz-series-1)"/>
+    <circle cx="630" cy="122" r="5" fill="var(--viz-series-1)"/>
+    <text x="86" y="282" fill="var(--foreground)" font-size="13">×1.00</text>
+    <text x="621" y="108" fill="var(--foreground)" font-size="13" text-anchor="end">深度 33：×1.66</text>
+  </svg>
+</div>
+
