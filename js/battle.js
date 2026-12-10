@@ -212,6 +212,7 @@ function _resetBattleStateForStart(nodeType, cfg, maxHp, shrine) {
   battle.monsterHp = maxHp;
   battle.frozenCells = new Set();
   battle.placedThisRound = 0; battle.crucibleUsed = false; battle.hourglassUsed = false;
+  battle.wardenPlacedUids = [];
   battle.techMulligansUsed = 0;
   battle.techOpeningClosed = false;
   battle.techFusionUsed = false;
@@ -525,7 +526,7 @@ function sameOnceMechOnBoard(card) {
 // 檢查能不能放（回傳 { ok, msg }）
 function isWardenCardLimitReached() {
   return hasMonsterTrait("warden") &&
-    (battle.placedThisRound || 0) >= MONSTER_TYPES.warden.cardLimit;
+    (battle.wardenPlacedUids?.length ?? (battle.placedThisRound || 0)) >= MONSTER_TYPES.warden.cardLimit;
 }
 
 function canPlaceAt(card, r, c) {
@@ -655,6 +656,11 @@ function placeCardAt(card, r, c) {
     const safeBest = (best != null && Number.isFinite(best)) ? best : 1;
     card.value = Math.round(safeBest) + (DICE_TRAITS.dimension_mirror.addPerLevel || 5) * (card.level || 0) + (card.level || 0);
     log(`🪞 次元魔鏡：複製全場最高 ${safeBest} → ${card.value}`);
+  }
+  if (hasMonsterTrait("warden")) {
+    // 舊存檔沒有放牌明細時，先保留既有額度；只退還能辨識的本回合卡片。
+    battle.wardenPlacedUids ??= Array(battle.placedThisRound || 0).fill(null);
+    battle.wardenPlacedUids.push(card.uid);
   }
   // 累計本回合打出張數；收回手牌不退計數，供裂隙沙漏判定使用。
   battle.placedThisRound = (battle.placedThisRound || 0) + 1;
@@ -806,11 +812,19 @@ function placeOnCell(r, c) {
   tutorialEvent("place", card);
 }
 
+function returnBoardCardToHand(r, c) {
+  const card = clearCardAt(r, c);
+  if (!card) return null;
+  const placedIndex = battle.wardenPlacedUids?.indexOf(card.uid) ?? -1;
+  if (placedIndex >= 0) battle.wardenPlacedUids.splice(placedIndex, 1);
+  battle.hand.push(card);
+  return card;
+}
+
 function removeFromCell(r, c) {
   if (battle.animating) return;
-  const card = clearCardAt(r, c);
+  const card = returnBoardCardToHand(r, c);
   if (!card) return;
-  battle.hand.push(card);
   if (typeof tutorial !== "undefined" && tutorial.active && tutorial.stage === 2 &&
       !tutorial.confirmed && card && card.min === 7 && card.max === 7) {
     tutorial.s2Placed = Math.max(0, (tutorial.s2Placed || 0) - 1);
@@ -881,9 +895,8 @@ function onDropCell(r, c, src) {
 
 function onDropHand(src) {
   if (!src || src.from !== "board") return;
-  const card = clearCardAt(src.r, src.c);
+  const card = returnBoardCardToHand(src.r, src.c);
   if (card) {
-    battle.hand.push(card);
     renderBattle({ deferHints: true });
     if (typeof checkpointBattle === "function") checkpointBattle();
   }

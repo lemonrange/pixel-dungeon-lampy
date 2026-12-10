@@ -308,6 +308,10 @@
           <!-- v1.7.25：真傷濺射拆解（嵌在面板底部，無真傷時整列隱藏） -->
           <div class="splash-breakdown hidden" id="splash-breakdown"></div>
         </div>
+        <div class="side-card" id="side-relic-card">
+          <p class="side-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_relic_gem"></span> 聖物</p>
+          <div id="side-relic-body"></div>
+        </div>
       </div>
       <div class="bv-side bv-monster">
         <div class="label">
@@ -327,9 +331,9 @@
       </div>
     </div>
 
-    <!-- 右側戰情面板（v1.3.6 排版整修）：戰報鈕在最上方，往下依序是怪物特性卡、聖物欄，
+    <!-- 右側戰情面板（v1.3.6 排版整修）：乘區與戰報在上方，怪物特性卡在下方；
          各區塊等寬同欄，形成一整條垂直面板；日誌展開時往下推，不蓋住卡片。
-         v1.5.3：DAMAGE 總傷害框是面板最底的第 5 塊（僅結算期間出現，見下方註解） -->
+         v1.5.3：DAMAGE 總傷害框位於面板最底（僅結算期間出現，見下方註解） -->
     <div id="battle-side">
       <!-- v1.7.25：純乘區狀態徽章（只亮燈，不顯示最終傷害算式）＋開關（localStorage 記憶） -->
       <div id="mult-zone-bar">
@@ -356,11 +360,7 @@
           <p class="monster-trait" id="monster-trait"></p>
         </div>
       </div>
-      <div class="side-card" id="side-relic-card">
-        <p class="side-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_relic_gem"></span> 聖物</p>
-        <div id="side-relic-body"></div>
-      </div>
-      <!-- v1.5.3：DAMAGE 總傷害框從怪物血條下方搬到聖物卡下方（側欄最底，出現時不推擠其他卡片）。
+      <!-- v1.5.3：DAMAGE 總傷害框位於怪物特性卡下方（側欄最底，出現時不推擠其他卡片）。
            平時（佈陣／手動放下棋盤檢視）display:none，只有「確認攻擊」結算演出期間
            （#battle-view.is-resolving）才浮現，詳見 CSS「DAMAGE 總傷害框」段。 -->
       <div class="damage-panel" id="damage-panel">

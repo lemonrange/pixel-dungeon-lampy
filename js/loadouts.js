@@ -142,9 +142,6 @@ function miniCardTileHtml(card, variant) {
 }
 
 function loadoutCardHtml(lo) {
-  const english = typeof I18N !== "undefined" && I18N.active();
-  const relicOpen = english ? "(" : "（";
-  const relicClose = english ? ")" : "）";
   return '<div class="loadout-card" data-loadout="' + lo.id + '">' +
     '<div class="loadout-name">' + lo.id + ". " + lo.name +
       (lo.id === _loadoutPick ? '<span class="loadout-picked-tag">✔ 已選定</span>' : "") + "</div>" +
@@ -153,10 +150,18 @@ function loadoutCardHtml(lo) {
       '<span class="loadout-stat">手牌 ' + lo.handBase + " · 不限放牌數</span>" +
       '<span class="loadout-stat">初始 ' + lo.gold + "G</span>" +
     "</div>" +
-    `<div class="loadout-relic"><span class="px-inline-icon" aria-hidden="true">${getRelicIconSvg(lo.relic.id || lo.relic.icon)}</span> <span>${lo.relic.name}</span>${relicOpen}<span>${lo.relic.desc}</span>${relicClose}</div>` +
-    '<div class="loadout-deck-label">起始牌組（共 ' + lo.deck.length + " 張）</div>" +
-    '<div class="loadout-deck">' + loadoutDeckTilesHtml(lo) + "</div>" +
-    "</div>";
+    '<div class="loadout-split">' +
+      '<div class="loadout-relic">' +
+        `<span class="loadout-relic-pedestal" aria-hidden="true">${getRelicIconSvg(lo.relic.id || lo.relic.icon)}</span>` +
+        '<div class="loadout-relic-name">' + lo.relic.name + "</div>" +
+        '<div class="loadout-relic-passive">' + lo.relic.desc + "</div>" +
+      "</div>" +
+      '<div class="loadout-deck-pane">' +
+        '<div class="loadout-deck-label">起始牌組（共 ' + lo.deck.length + " 張）</div>" +
+        '<div class="loadout-deck">' + loadoutDeckTilesHtml(lo) + "</div>" +
+      "</div>" +
+    "</div>" +
+  "</div>";
 }
 
 function paintLoadoutChoice() {

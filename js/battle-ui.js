@@ -1133,28 +1133,81 @@ function fuseHintCostHtml(cost) {
   return parts.length ? `<span class="fh-cost">${parts.join(" ")}</span>` : "";
 }
 
-function clearFuseHintGlow() {
+const fuseHintReticles = new Map();
+let fuseHintLeaveFrame = 0;
+
+function cancelFuseHintLeave() {
+  if (fuseHintLeaveFrame) cancelAnimationFrame(fuseHintLeaveFrame);
+  fuseHintLeaveFrame = 0;
+}
+
+function clearFuseHintBoardGlow() {
   fuseHintGlowEls.forEach(el => {
-    if (el && el.classList) {
-      el.classList.remove("fuse-hint-glow");
-      el.classList.remove("fuse-land-glow");
-    }
+    if (el && el.classList) el.classList.remove("fuse-hint-glow", "fuse-land-glow");
   });
   fuseHintGlowEls = [];
   fuseHintPinEls.forEach(pin => { if (pin && typeof pin.remove === "function") pin.remove(); });
   fuseHintPinEls = [];
 }
 
+function syncFuseHintReticles(matches, animate) {
+  const motion = animate && (typeof feedbackMotionOff !== "function" || !feedbackMotionOff()) &&
+    (typeof matchMedia !== "function" || !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  for (const [card, layer] of fuseHintReticles) {
+    const matched = matches.has(card);
+    const exiting = layer.classList.contains("reticle-exiting");
+    if (matched && !exiting) {
+      if (!motion) layer.classList.remove("reticle-entering");
+      continue;
+    }
+    card.classList.remove("fusion-mat-highlight");
+    if (!motion || matched) {
+      layer.remove();
+      fuseHintReticles.delete(card);
+    } else if (!exiting) {
+      const finish = event => {
+        if (event.animationName !== "reticleExpandOut" || fuseHintReticles.get(card) !== layer) return;
+        layer.remove();
+        fuseHintReticles.delete(card);
+      };
+      layer.addEventListener("animationend", finish);
+      layer.addEventListener("animationcancel", finish);
+      layer.className = "reticle-corners reticle-exiting";
+    }
+  }
+  for (const card of matches) {
+    if (fuseHintReticles.has(card)) continue;
+    const layer = document.createElement("span");
+    layer.className = motion ? "reticle-corners reticle-entering" : "reticle-corners";
+    layer.setAttribute("aria-hidden", "true");
+    card.classList.add("fusion-mat-highlight");
+    card.appendChild(layer);
+    fuseHintReticles.set(card, layer);
+  }
+}
+
+function clearFuseHintGlow(animate = false) {
+  cancelFuseHintLeave();
+  clearFuseHintBoardGlow();
+  syncFuseHintReticles(new Set(), animate);
+}
+
 function highlightFuseHint(entry) {
-  clearFuseHintGlow();
+  cancelFuseHintLeave();
+  clearFuseHintBoardGlow();
+  const matches = new Set();
   [entry.aRef, entry.bRef].forEach(ref => {
     if (!ref) return;
     const el = ref.src === "board" ? cellEl(ref.r, ref.c) : handElByIndex[ref.index];
-    if (el && el.classList) {
+    if (!el || !el.classList) return;
+    if (ref.src === "board") {
       el.classList.add("fuse-hint-glow");
       fuseHintGlowEls.push(el);
+    } else {
+      matches.add(el);
     }
   });
+  syncFuseHintReticles(matches, true);
   if (!entry.auto || !entry.landing) return;
   const land = entry.landing;
   const el = cellEl(land.r, land.c);
@@ -1209,14 +1262,18 @@ function renderFusionHints() {
       (entry.affordable === false ? `<span class="fh-lack">${fuseHintLackText(entry.cost)}</span>` : "") +
       (fromHand ? `<span class="fh-hand-tag">${pxInlineIcon("ui_hand_plus")} 手牌</span>` : "");
     row.addEventListener("mouseenter", () => highlightFuseHint(entry));
-    row.addEventListener("mouseleave", clearFuseHintGlow);
+    row.addEventListener("mouseleave", () => {
+      clearFuseHintBoardGlow();
+      cancelFuseHintLeave();
+      fuseHintLeaveFrame = requestAnimationFrame(() => clearFuseHintGlow(true));
+    });
     row.addEventListener("click", () => {
       const wasActive = !!(row.classList && row.classList.contains("active"));
       const kids = list.children || [];
       for (let i = 0; i < kids.length; i++) {
         if (kids[i] && kids[i].classList) kids[i].classList.remove("active");
       }
-      if (wasActive) { clearFuseHintGlow(); return; }
+      if (wasActive) { clearFuseHintGlow(true); return; }
       if (row.classList) row.classList.add("active");
       highlightFuseHint(entry);
     });
@@ -1228,28 +1285,114 @@ function renderFusionHints() {
 /* ============================================================
  * 4. 戰鬥主畫面、戰情側欄、手牌與傷害面板
  * ============================================================ */
+const MONSTER_TRAIT_CARD_COPY = {
+  slime: ["無特殊機制", "按一般流程安排輸出與格擋。", ""],
+  frost: ["每回合凍結 1 格", "凍結格不能放牌；為熔合或連鎖預留備用落點。", "frost"],
+  curse: ["每回合塞入 1 張詛咒卡", "詛咒會佔用手牌且不造成傷害；優先安排主力牌。", "curse"],
+  gargoyle: ["全卡傷害 -3（最低 1）", "優先用高點數與倍率加成，少依賴低點數骰子。", "nerf"],
+  warden: ["每回合最多放 3 張牌", "優先打出高收益的牌或可以組成連鎖的組合。", "warden"],
+  swarm: ["攻擊分成 3 段", "格擋只擋一段；其餘攻擊用護盾吸收。", "swarm"],
+  poison: ["每回合 3 點毒傷", "毒傷無視格擋與護盾，宜速戰或保留行動值。", "poison"],
+  void: ["每回合隨機減半 1 張骰子牌", "預留第二張輸出牌，別把傷害全押在一張骰子。", "void"],
+};
+
+function renderMonsterTraitBoard(preview) {
+  const boards = {
+    nerf: [["4", "number"], ["1", "nerf"], ["5", "number"], ["2", "nerf"]],
+    frost: [["4", "number"], ["", "frost"], ["", ""], ["5", "number"]],
+    poison: [["", "poison-mist"], ["-3", "poison-damage"], ["", ""], ["", "poison-mist"]],
+    void: [["6", "number"], ['<span class="trait-void-full">6</span><span class="trait-void-half">3</span>', "void"], ["", ""], ["", ""]],
+    warden: [["4", "warden-filled"], ["5", "warden-filled"], ["6", "warden-filled"], ["×", "warden-blocked"]],
+    swarm: [["", "swarm"], ["", "swarm"], ["", "swarm"], ["", ""]],
+  };
+  const tiles = preview === "curse"
+    ? [["6", "number"], [pxSvg("curse"), "curse"], ["", ""], ["", ""]]
+    : boards[preview] || [["4", "number"], ["", ""], ["", ""], ["5", "number"]];
+  return tiles.map(([content, state]) => '<span class="trait-mini-cell' +
+    (state ? ' trait-mini-' + state : '') + '">' + content + '</span>').join("");
+}
+
+function renderMonsterTrait(el, types) {
+  el.classList.toggle("trait-motion-off", typeof feedbackMotionOff === "function" && feedbackMotionOff());
+  const signature = [run.cycle, run.layer, ...types].join("/");
+  const current = el._monsterTraitLayout;
+  if (current && current.run === run && current.battle === battle && current.signature === signature) return;
+
+  const content = document.createDocumentFragment();
+  if (types.some(type => MONSTER_TRAIT_CARD_COPY[type])) {
+    const hint = document.createElement("span");
+    hint.className = "trait-tap-hint";
+    hint.textContent = "[點擊展開對策]";
+    content.appendChild(hint);
+  }
+  types.forEach((type, index) => {
+    const [rule, advice, preview] = MONSTER_TRAIT_CARD_COPY[type] || [MONSTER_TYPES[type].desc, "", ""];
+    const row = document.createElement("span");
+    row.className = "trait-board-row";
+    const head = document.createElement(advice ? "button" : "span");
+    head.className = "trait-row-head";
+    head.innerHTML = '<span class="trait-mini-board" aria-hidden="true">' + renderMonsterTraitBoard(preview) +
+      '</span><span class="trait-head-line"></span>';
+    head.lastElementChild.textContent = rule;
+    row.appendChild(head);
+    if (advice) {
+      const tip = document.createElement("span");
+      tip.className = "trait-tip-line";
+      tip.id = "monster-trait-tip-" + index;
+      tip.textContent = advice;
+      tip.hidden = true;
+      const caret = document.createElement("span");
+      caret.className = "trait-caret";
+      caret.setAttribute("aria-hidden", "true");
+      caret.textContent = "▸";
+      head.appendChild(caret);
+      head.type = "button";
+      head.setAttribute("aria-expanded", "false");
+      head.setAttribute("aria-controls", tip.id);
+      row.appendChild(tip);
+      row.onclick = () => {
+        const expanded = row.classList.toggle("expanded");
+        head.setAttribute("aria-expanded", String(expanded));
+        caret.textContent = expanded ? "▾" : "▸";
+        tip.hidden = !expanded;
+      };
+    }
+    content.appendChild(row);
+  });
+  el.replaceChildren(content);
+  el._monsterTraitLayout = { run, battle, signature };
+  if (typeof I18N !== "undefined" && I18N.apply) I18N.apply(el);
+}
+
 function renderMonsterInfo() {
   if (battle.monsterHp > 0 && monsterHudDeath) clearMonsterDeathMarks();
   const def = MONSTER_TYPES[battle.monsterType];
   if (!def) return;
-  const extraKey = battle.monsterExtraTrait || null;
-  const extraDef = extraKey
-    ? Object.keys(MONSTER_TYPES).find(k => MONSTER_TYPES[k].trait === extraKey && k !== battle.monsterType)
-    : null;
-  const shownName = extraDef ? `${def.name} × ${MONSTER_TYPES[extraDef].name}` : def.name;
-  const shownDesc = extraDef ? `${def.desc}／${MONSTER_TYPES[extraDef].desc}` : def.desc;
+  const types = [battle.monsterType];
+  const seen = new Set([def.trait]);
+  const extra = battle.monsterExtraTrait;
+  for (const entry of Array.isArray(extra) ? extra : [extra]) {
+    for (const part of String(entry || "").split(/[／/]/)) {
+      const key = part.trim();
+      if (!key || seen.has(key)) continue;
+      const type = Object.keys(MONSTER_TYPES).find(k => MONSTER_TYPES[k].trait === key);
+      if (!type) continue;
+      seen.add(key);
+      types.push(type);
+    }
+  }
+  const shown = types.map(type => MONSTER_TYPES[type]);
   const nameEl = document.getElementById("monster-name");
   if (nameEl) {
+    const shownName = shown.map(d => d.name).join(" × ");
+    const shownDesc = shown.map(d => d.desc).join("／");
     nameEl.textContent = shownName;
     nameEl.setAttribute("data-desc", shownDesc);
   }
   const av = document.getElementById("monster-avatar");
   if (av) av.innerHTML = pxSvg(def.icon);
   const traitEl = document.getElementById("monster-trait");
-  if (traitEl) {
-    traitEl.textContent = shownDesc;
-    traitEl.setAttribute("data-desc", `${shownName}：${shownDesc}`);
-  }
+  if (traitEl) renderMonsterTrait(traitEl, types);
 }
 
 function _relicDisplayState(id, relic, ctx) {

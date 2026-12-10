@@ -362,6 +362,24 @@ const LANG_EN = {
     "本回合可熔合": "Fusions Available This Turn",
     "乘區": "Multipliers",
     "怪物特性": "Monster Trait",
+    /* 怪物特性分卡：精簡規則、破局對策與操作提示 */
+    "無特殊機制": "No Special Mechanic",
+    "按一般流程安排輸出與格擋。": "Plan damage and Block as usual.",
+    "每回合凍結 1 格": "Freezes 1 Cell per Turn",
+    "凍結格不能放牌；為熔合或連鎖預留備用落點。": "Frozen cells cannot hold cards. Keep a backup placement for fusion or chains.",
+    "每回合塞入 1 張詛咒卡": "Adds 1 Curse Card per Turn",
+    "詛咒會佔用手牌且不造成傷害；優先安排主力牌。": "Curses take up a hand slot and deal no damage. Prioritize your key cards.",
+    "全卡傷害 -3（最低 1）": "All Cards: −3 Damage (Min 1)",
+    "優先用高點數與倍率加成，少依賴低點數骰子。": "Favor high-value dice and multipliers over small dice.",
+    "每回合最多放 3 張牌": "Play at Most 3 Cards per Turn",
+    "優先打出高收益的牌或可以組成連鎖的組合。": "Prioritize high-impact cards or plays that form a chain.",
+    "攻擊分成 3 段": "Attack Split into 3 Hits",
+    "格擋只擋一段；其餘攻擊用護盾吸收。": "Block stops only one hit; use Shield for the rest.",
+    "每回合 3 點毒傷": "3 Poison Damage per Turn",
+    "毒傷無視格擋與護盾，宜速戰或保留行動值。": "Poison bypasses Block and Shield. Finish quickly or conserve AP.",
+    "每回合隨機減半 1 張骰子牌": "Halves 1 Random Die per Turn",
+    "預留第二張輸出牌，別把傷害全押在一張骰子。": "Keep a backup damage card instead of relying on one die.",
+    "[點擊展開對策]": "[Click for Tip]",
     "戰報": "Battle Log",
     "戰後商店": "Post-Battle Shop",
     "重新進貨": "Restock",
@@ -922,6 +940,20 @@ const LANG_EN = {
     "下一層就是 BOSS！先整頓牌組，留好格擋和治療再出發。": "The Boss is on the next floor! Tune up your deck and save some Block and healing before you go.",
     "首領就在前面，檢查行動值與金幣，別忘了準備應對。": "The Boss is just ahead. Check your AP and gold, and make sure you're ready.",
     "今天也一起探險吧；每一步選擇都可能變成新的好故事。": "Let's explore together today. Every choice could lead to a new story.",
+
+    /* 互動按鈕、商店與結算的補充文案 */
+    "確定": "Confirm",
+    "機關卡包每店限購 1 包，下間店再進貨": "Limit 1 Contraption Pack per shop — try the next shop.",
+    "物品卡包每店限購 1 包，下間店再補貨": "Limit 1 Item Pack per shop — try the next shop.",
+    "最高通關深度紀錄將刷新並解鎖高階戒律": "Updates your best clear depth and unlocks higher-tier Edicts.",
+    "行動值耗盡…": "Out of AP…",
+    "燈燈換物：交出 1 張非核心牌，獲得 22 金幣": "Lampy's Trade: traded one non-core card for 22 gold.",
+    "經濟戒律踩雷": "Economy Edict Pitfall",
+    "燈燈復盤：賞金或黑市戒律正在擠壓資源，先保留金幣給必要補給，再挑戰高階戒律。": "Lampy's Debrief: Bounty or Black Market Edicts are stretching your resources. Save gold for essential supplies before taking on higher-tier Edicts.",
+    "牌庫臃腫": "Bloated Deck",
+    "燈燈復盤：牌庫太厚會讓核心牌更難上手，休息點優先淨化低效卡，讓戰術更集中。": "Lampy's Debrief: A large deck makes it harder to draw your key cards. Purge low-impact cards at rest stops to keep your strategy focused.",
+    "防禦空窗": "Defense Gap",
+    "燈燈復盤：這次倒下時缺少有效格擋；留意敵方攻勢提示，預留防禦牌處理重擊。": "Lampy's Debrief: You went down without enough Block. Watch enemy attack forecasts and save defensive cards for heavy hits.",
   },
 
   /* ── 動態句模板：數字用 $1、$2 代入 ──────────────────────── */
@@ -956,7 +988,7 @@ const LANG_EN = {
         `${id}. ${LANG_EN.ui[name] || name} (HP ${hp} · Hand ${hand} · Plays per turn ${plays} · Start ${gold}G)`],
     [/^目前選定：(\d{2})\. (.+)$/, (_, id, name) =>
       `Selected: ${id}. ${LANG_EN.ui[name] || name}`],
-    [/^No class selected · 聖物 (\d+)\/(\d+)$/, "No class selected · Relics $1/$2"],
+    [/^(?:未選流派|No class selected) · 聖物 (\d+)\/(\d+)$/, "No class selected · Relics $1/$2"],
     [/^(\d{2})\. (.+)$/, (_, id, name) =>
       `${id}. ${LANG_EN.ui[name] || name}`],
     [/^手牌 (\d+) · 不限放牌數$/, "Hand $1 · Unlimited plays"],
@@ -1075,6 +1107,29 @@ const LANG_EN = {
     [/^(?:⚗️ )?戰地熔合：(.+)＋(.+) → (.+)$/, "Field fusion: $1 + $2 → $3"],
     [/^(?:⚗️ )?戰地熔合完成（(\d+\/\d+)）：(.+)$/, "Field fusion done ($1): $2"],
     [/^(?:⚗️ )?戰地熔合完成：(.+)$/, "Field fusion done: $1"],
+    /* 聖物選擇副標：裝備數、上限與實際候選數 */
+    [/^已裝備聖物 (\d+\/\d+) · 先點選 1 個聖物，再按下方確認（也可跳過）$/, "Relics Equipped $1 · Select 1 relic below, then confirm (or skip)"],
+    [/^已裝備聖物 (\d+\/\d+) · 可用聖物剩 (\d+) 個——點選後按下方確認（也可跳過）$/, (_, equipped, count) =>
+      "Relics Equipped " + equipped + " · " + count + (count === "1" ? " relic" : " relics") + " available. Select 1, then confirm (or skip)"],
+    [/^已裝備聖物 (\d+\/\d+) · 沒有可選聖物，請跳過$/, "Relics Equipped $1 · No relics available. Select Skip to continue."],
+
+    /* 商店結帳與結算摘要 */
+    [/^([\s\S]+) ／ 點擊結帳購買$/, (_, desc) => I18N.t(desc) + " / Click to buy"],
+    [/^已達成第 (\d+) 層標準通關（深淵 (\d+) 階）$/, "Standard clear on Floor $1 (Abyss Depth $2)"],
+    [/^榮耀凱旋！(\d+) 層標準通關勝利$/, "Glorious Victory! Standard clear on Floor $1"],
+    [/^通關第 (\d+) 輪（深淵 (\d+) 階） ／ 獲得 \+(\d+)$/, "Cleared Cycle $1 (Abyss Depth $2) / Earned +$3"],
+    [/^餘燼碎晶 ／ 金幣 (\S+) ／ 牌組 (\d+) 張$/, "Ember Shards / Gold $1 / Deck $2 cards"],
+    [/^第 (\d+) 輪完成（無盡深淵）！$/, "Cycle $1 Complete (Endless Abyss)!"],
+    [/^第 (\d+) 輪完成！$/, "Cycle $1 Complete!"],
+    [/^行動值 (\S+) ／ 金幣 (\S+) ／ 牌組 (\d+) 張 ／ 下一輪血量：普怪／菁英固定成長，首領依輪次與 RDI；攻擊力 \+0\.55 倍／輪、骰子 \+(\d+)(?: ／ 第 (\d+) 輪起怪物帶雙特性)?$/,
+      (_, ap, gold, deck, dice, traitCycle) => "AP " + ap + " / Gold " + gold + " / Deck " + deck +
+        " cards / Next cycle HP: fixed growth for normal enemies and elites; bosses scale by cycle and RDI. " +
+        "Attack multiplier +0.55 per cycle; dice +" + dice + (traitCycle ? " / Two enemy traits from Cycle " + traitCycle : "")],
+    [/^存活到第 (\d+) 輪第 (\d+) 層 ／ 金幣 (\S+) ／ 牌組 (\d+) 張(?: ／ 獲得 \+(\d+))?$/,
+      (_, cycle, floor, gold, deck, shards) => "Survived to Cycle " + cycle + ", Floor " + floor + " / Gold " + gold +
+        " / Deck " + deck + " cards" + (shards ? " / Earned +" + shards : "")],
+    [/^燈燈戰術復盤｜(.+)$/, (_, title) => "Lampy's Tactical Debrief | " + I18N.t(title)],
+
     /* 聖物三選一（v1.6.1）：剩餘不足 3 個時的優雅降級副標＋領取日誌 */
     [/^可用聖物剩 (\d+) 個——挑 1 個帶走（也可跳過）$/, "Only $1 relic(s) left — pick 1 (or skip)"],
     [/^(?:💎 )?拾獲聖物：(?:\p{Extended_Pictographic}\uFE0F? )?(.+?)——(.+)$/u, (_, name, desc) =>
@@ -1226,3 +1281,24 @@ const LANG_EN = {
     },
   },
 };
+
+/* 選牌確認與懸停動作 */
+Object.assign(LANG_EN.ui, {
+  "點擊加入牌組": "Click to add to deck",
+  "點擊購買": "Click to buy",
+  "點擊淨化": "Click to purify",
+  "點擊升級": "Click to upgrade",
+  "點擊選取要刪除的卡": "Click to select a card to remove",
+  "再點一次確認刪除！": "Click again to confirm removal!",
+  "🛡 核心底牌（不可移除：數字牌已達保底數量）": "🛡 Core card (locked: minimum dice card count reached)",
+  "點擊選為熔合材料": "Click to select as fusion material",
+  "已選為主材料，再點一張當副材料": "Primary material selected; click another card as the secondary material",
+});
+LANG_EN.patterns.unshift(
+  [/^確定將「(.+)」加入牌組？$/, 'Add "$1" to your deck?'],
+  [/^確定購買「(.+)」（(\d+) 金幣）？效果永久保留，之後回購會漲價。$/, 'Buy "$1" for $2 gold? The effect is permanent; future purchases cost more.'],
+  [/^確定購買「(.+)」（(\d+) 金幣）？$/, 'Buy "$1" for $2 gold?'],
+  [/^確定升級「(.+)」？$/, 'Upgrade "$1"?'],
+  [/^確定把「(.+)」直升 ★\+2？（一次跳兩級）$/, 'Upgrade "$1" by 2 stars at once?'],
+  [/^已選取「(.+)」——再點一次確認刪除$/, 'Selected "$1" — click again to confirm removal.'],
+);

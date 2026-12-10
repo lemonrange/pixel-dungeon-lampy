@@ -22,7 +22,7 @@ const ACTIVE_BATTLE_FIELDS = [
   "nodeType", "board", "hand", "drawPile", "discardPile", "enemyPieces", "monsterHp", "monsterMaxHp", "monsterDmg",
   "monsterType", "monsterExtraTrait", "monsterConfig", "monsterIntent", "round", "view", "damageShown", "damageNote",
   "roundPierceMult", "roundItemDouble", "roundBlock", "roundReflect", "roundShieldOverflow", "roundLifesteal",
-  "roundExpose", "roundBerserkStack", "warpActive", "warpAdd", "placedThisRound", "lastStandUsed", "lastStand",
+  "roundExpose", "roundBerserkStack", "warpActive", "warpAdd", "placedThisRound", "wardenPlacedUids", "lastStandUsed", "lastStand",
   "fieldMergeUsed", "fusionMult", "shrineRetainedFusions", "shrineFusionJump", "shrineFusionJumpUsed",
   "shrineTrialReward", "twinSpawnsThisRound", "kaleidoSpawnsThisRound", "relicAdrenalineUsed", "chaosDrawPending",
   "crucibleUsed", "hourglassUsed",

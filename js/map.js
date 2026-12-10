@@ -358,6 +358,7 @@ function activateScreen(name) {
     if (typeof cleanupReturnToTitle === "function") cleanupReturnToTitle();
     if (typeof renderContinueAdventure === "function") renderContinueAdventure();
   }
+  updateHudGold();
   closeHudDiffDropdown();
   if (!wasActive && ["shop", "rest", "reward", "deck", "cycle"].includes(name)) {
     openDeckDrawerPopup(target, target, { backdrop: false, force: true });
@@ -967,12 +968,18 @@ function updateHudDeck(overrideFieldCount, opts) {
   }
 }
 
+function updateHudGold() {
+  const el = document.getElementById("hud-gold");
+  if (!el) return;
+  const gold = Number(run?.gold);
+  el.textContent = Number.isFinite(gold) ? String(Math.max(0, Math.floor(gold))) : "0";
+}
+
 function updateHud() {
-  const T = (text) => (typeof I18N !== "undefined" && I18N ? I18N.t(text) : text);
   // v1.3.5 去冗余：頂部 HUD 不再顯示 AP——行動值以戰鬥畫面左緣的直式條為準
   const hpEl = document.getElementById("hud-hp");
   if (hpEl) hpEl.textContent = `${run.act}`;
-  document.getElementById("hud-gold").textContent = run.gold;
+  updateHudGold();
   updateHudDeck();
   const hudLayerEl = document.getElementById("hud-layer");
   if (hudLayerEl) {
@@ -988,7 +995,8 @@ function updateHud() {
     const lo = (typeof starterLoadoutById === "function") ? starterLoadoutById(run.loadoutId) : null;
     const rel = getRunRelics().length;
     const cap = (typeof MAX_RELICS !== "undefined") ? MAX_RELICS : 5;
-    loEl.textContent = T((lo ? lo.id + " " + T(lo.name) : T("未選流派")) + " · 聖物 " + rel + "/" + cap);
+    loEl.textContent = (lo ? lo.id + " " + lo.name : "未選流派") + " · 聖物 " + rel + "/" + cap;
+    if (typeof I18N !== "undefined" && I18N.apply) I18N.apply(loEl);
   }
   bindHudDiffControls();
   updateHudDifficulty();

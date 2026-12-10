@@ -34,7 +34,24 @@ function showConfirm(message, onConfirm, okText) {
   no.onclick = () => closeDeckDrawerPopup(bar, bar, null, { remove: true });
   bar.appendChild(no);
   document.body.appendChild(bar);
+  if (typeof I18N !== "undefined") I18N.apply(bar);
   openDeckDrawerPopup(bar, bar, { backdrop: false });
+}
+
+function setChoiceCardTip(el, card, action = "") {
+  const desc = cardDesc(card);
+  let badgeVal = "★" + (card.level || 0);
+  if (card.type === "number") {
+    const min = card.min ?? card.value;
+    const max = card.max ?? min;
+    badgeVal = card.dice === "mirror" ? "🪞" : min === max ? String(min ?? "") : min + "~" + max;
+  }
+  const lines = [{ v: desc }];
+  if (action) lines.push({ v: action, action: true });
+  el.setAttribute("data-desc", desc);
+  el.setAttribute("data-tip-grid", JSON.stringify({
+    spec: true, cardChoice: true, titleName: cardName(card), badgeVal, lines,
+  }));
 }
 
 /* ============================================================
@@ -526,7 +543,10 @@ function renderShopItems() {
       (disabled && !item.sold ? " is-unaffordable" : "");
     div.innerHTML = shopItemHtml(item);
     const itemEl = div.firstChild;
-    if (itemEl && itemEl.setAttribute) itemEl.setAttribute("data-desc", shopItemDesc(item));
+    if (itemEl && itemEl.setAttribute) {
+      if (item.kind === "card") setChoiceCardTip(itemEl, makeCard({ ...item.tpl }), disabled ? "" : "點擊購買");
+      else itemEl.setAttribute("data-desc", shopItemDesc(item));
+    }
     const price = document.createElement("div");
     price.className = "price";
     price.innerHTML = item.sold ? `${pxInlineIcon("ui_sold_tag")} 已售出` : pxPrice(item.price);
@@ -788,7 +808,7 @@ function showPostPackChoice(pack, picks, trigger) {
     const wrap = document.createElement("div");
     wrap.innerHTML = cardHtml(card);
     const el = wrap.firstChild;
-    el.setAttribute("data-desc", cardDesc(card) + " ／ 點擊結帳購買");
+    setChoiceCardTip(el, card, "點擊購買");
     const buy = (e) => {
       e.preventDefault();
       if (run.gold < pack.price) {
@@ -1214,17 +1234,18 @@ function renderDeckList() {
       value: card.type !== "number" ? undefined : (card.dice === "mirror" ? "🪞" : `${card.min}~${card.max}`),
     });
     const el = div.firstChild;
-    let desc = cardDesc(card);
     const coreLocked = lockNumbers && card.type === "number";
+    let action;
     if (isRemoveMode(mode)) {
-      desc += coreLocked ? " ／ 🛡 核心底牌（不可移除：數字牌已達保底數量）"
-        : deckPickIndex === i ? " ／ 再點一次確認刪除！" : " ／ 點擊選取要刪除的卡";
+      action = coreLocked ? "🛡 核心底牌（不可移除：數字牌已達保底數量）"
+        : deckPickIndex === i ? "再點一次確認刪除！"
+        : mode === "rest-remove" ? "點擊淨化" : "點擊選取要刪除的卡";
     } else if (isMergeMode(mode)) {
-      desc += deckPickIndex === i ? " ／ 已選為主材料，再點一張當副材料" : " ／ 點擊選為熔合材料";
+      action = deckPickIndex === i ? "已選為主材料，再點一張當副材料" : "點擊選為熔合材料";
     } else {
-      desc += " ／ 點擊升級";
+      action = "點擊升級";
     }
-    el.setAttribute("data-desc", desc);
+    setChoiceCardTip(el, card, action);
     if (coreLocked && el.classList) el.classList.add("core-locked");
     if (isRemoveMode(mode) && deckPickIndex === i && el.classList) el.classList.add("remove-pick");
     if (isMergeMode(mode) && deckPickIndex === i && el.classList) el.classList.add("merge-pick");
@@ -1646,6 +1667,7 @@ function showCardPopup(cards, title, onClose, btnText) {
   list.forEach(card => {
     const div = document.createElement("div");
     div.innerHTML = cardHtml(card);
+    setChoiceCardTip(div.firstChild, card);
     host.appendChild(div.firstChild);
   });
   const desc = document.getElementById("card-popup-desc");
@@ -1662,15 +1684,17 @@ function showRelicChoice(ids, onDone) {
   const modal = document.getElementById("relic-popup");
   if (!modal) { if (typeof onDone === "function") onDone(); return; }
   const list = document.getElementById("relic-popup-cards");
-  if (list) list.innerHTML = "";
+  const choices = list ? (ids || []).map(id => ({ id, relic: RELICS[id] || STARTER_RELICS[id] }))
+    .filter(choice => choice.relic) : [];
   const sub = document.getElementById("relic-popup-sub");
   if (sub) {
     const owned = typeof getRunRelics === "function" ? getRunRelics().length : 0;
     const cap = typeof MAX_RELICS !== "undefined" ? MAX_RELICS : 5;
-    const countText = (ids || []).length >= 3
+    const count = choices.length;
+    const countText = count >= 3
       ? "先點選 1 個聖物，再按下方確認（也可跳過）"
-      : `可用聖物剩 ${(ids || []).length} 個——點選後按下方確認（也可跳過）`;
-    sub.textContent = `已裝備聖物 ${owned}/${cap} · ${countText}`;
+      : count ? "可用聖物剩 " + count + " 個——點選後按下方確認（也可跳過）" : "沒有可選聖物，請跳過";
+    sub.textContent = "已裝備聖物 " + owned + "/" + cap + " · " + countText;
   }
   let selectedId = null;
   const confirmBtn = document.getElementById("relic-popup-confirm");
@@ -1680,38 +1704,48 @@ function showRelicChoice(ids, onDone) {
       if (selectedId) pickRelicChoice(selectedId, onDone);
     };
   }
-  const selectRelicCard = (id, targetEl) => {
-    selectedId = id;
-    if (list && list.children) {
-      Array.prototype.forEach.call(list.children, el => {
-        const active = el === targetEl;
-        if (el.classList) el.classList.toggle("selected", active);
-        if (el.setAttribute) el.setAttribute("aria-pressed", active ? "true" : "false");
-      });
+  if (list) {
+    list.textContent = "";
+    modal.querySelector(".relic-detail-panel")?.remove();
+    const detail = document.createElement("div");
+    detail.className = "relic-detail-panel";
+    detail.hidden = true;
+    detail.setAttribute("aria-live", "polite");
+    detail.setAttribute("aria-atomic", "true");
+    detail.innerHTML = '<strong class="relic-detail-name"></strong><div class="relic-detail-desc"></div>';
+    list.after(detail);
+    const name = detail.firstElementChild;
+    const desc = detail.lastElementChild;
+    const selectRelic = (id, relic, target) => {
+      selectedId = id;
+      for (const badge of list.children) {
+        const active = badge === target;
+        badge.classList.toggle("selected", active);
+        badge.setAttribute("aria-pressed", String(active));
+      }
+      name.textContent = relic.name;
+      desc.textContent = relic.desc;
+      detail.hidden = false;
+      if (typeof I18N !== "undefined" && I18N.apply) I18N.apply(detail);
+      if (confirmBtn) confirmBtn.disabled = false;
+    };
+    for (const { id, relic } of choices) {
+      const badge = document.createElement("button");
+      badge.type = "button";
+      badge.className = "relic-choice";
+      badge.setAttribute("aria-pressed", "false");
+      badge.setAttribute("data-relic", id);
+      badge.innerHTML = '<span class="relic-choice-icon" aria-hidden="true"><span class="px-inline-icon">' +
+        getRelicIconSvg(id) + '</span></span><span class="relic-choice-name"></span>';
+      badge.lastElementChild.textContent = relic.name;
+      badge.onclick = () => selectRelic(id, relic, badge);
+      list.appendChild(badge);
+      if (!selectedId) selectRelic(id, relic, badge);
     }
-    if (confirmBtn) confirmBtn.disabled = false;
-  };
-  (ids || []).forEach(id => {
-    const r = RELICS[id] || STARTER_RELICS[id];
-    if (!r) return;
-    const div = document.createElement("div");
-    div.className = "relic-choice";
-    div.setAttribute("role", "button");
-    div.setAttribute("tabindex", "0");
-    div.setAttribute("aria-pressed", "false");
-    div.setAttribute("data-relic", id);
-    div.setAttribute("data-desc", `${r.name}：${r.desc} ／ 點擊選取`);
-    div.innerHTML = `<div class="relic-choice-icon"><span class="px-inline-icon" aria-hidden="true">${getRelicIconSvg(id)}</span></div>` +
-      `<div class="relic-choice-name">${r.name}</div>` +
-      `<div class="relic-choice-desc">${r.desc}</div>`;
-    div.addEventListener("pointerdown", (e) => { e.preventDefault(); selectRelicCard(id, div); });
-    div.addEventListener("keydown", (e) => {
-      if (e && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); selectRelicCard(id, div); }
-    });
-    if (list) list.appendChild(div);
-  });
+  }
   const skip = document.getElementById("relic-popup-skip");
   if (skip) skip.onclick = () => skipRelicChoice(onDone);
+  if (typeof I18N !== "undefined" && I18N.apply) I18N.apply(modal);
   openDeckDrawerPopup(modal, modal.querySelector(".card-popup-box"));
 }
 
@@ -1840,7 +1874,7 @@ function chooseVictoryExit() {
     if (titleEl) titleEl.innerHTML = `${pxInlineIcon("ui_trophy")} 榮耀凱旋！5 層標準通關勝利`;
     if (detailEl) {
       detailEl.innerHTML =
-        `通關第 ${run.cycle} 輪（深淵 ${run.metaDepth || 0} 階） ／ 獲得 +${gained} ${pxInlineIcon("ui_shard_badge")} 餘燼碎晶 ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張`;
+        `<span>通關第 ${run.cycle} 輪（深淵 ${run.metaDepth || 0} 階） ／ 獲得 +${gained}</span> ${pxInlineIcon("ui_shard_badge")} <span>餘燼碎晶 ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張</span>`;
     }
     if (typeof renderLampRunReport === "function") renderLampRunReport("end", true);
     showScreen("end");

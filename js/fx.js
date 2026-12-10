@@ -331,7 +331,7 @@ if (typeof document !== "undefined" && document.addEventListener) {
       const data = JSON.parse(raw);
       if (data && data.spec && Array.isArray(data.lines)) {
         box.innerHTML = "";
-        box.className = "is-spec";
+        box.className = data.cardChoice ? "is-spec is-card-choice" : "is-spec";
         const wrap = document.createElement("div");
         wrap.className = "tip-spec";
         const head = document.createElement("div");
@@ -356,11 +356,11 @@ if (typeof document !== "undefined" && document.addEventListener) {
             kEl.className = "tip-spec-k";
             kEl.textContent = "▸ " + fxText(line.k) + "：";
             li.appendChild(kEl);
-          } else {
+          } else if (!data.cardChoice || line.action) {
             li.appendChild(document.createTextNode("▸ "));
           }
           const vEl = document.createElement("span");
-          vEl.className = "tip-spec-v";
+          vEl.className = data.cardChoice && !line.action ? "tip-spec-k" : "tip-spec-v";
           vEl.textContent = fxText(line.v || "");
           li.appendChild(vEl);
           ul.appendChild(li);

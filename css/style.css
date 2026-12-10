@@ -1240,6 +1240,10 @@ h1, h2, .hint, .log-title, .title-sub, .title-hint,
   background: repeating-linear-gradient(180deg, #fdfefe 0 5px, #eef4fb 5px 6px);
   box-shadow: 4px 4px 0 #072948;
 }
+#tipbox.is-spec.is-card-choice {
+  border-color: var(--gold);
+  border-radius: 0;
+}
 .tip-spec-head {
   display: flex;
   align-items: center;
@@ -4826,6 +4830,7 @@ body.is-tut-tap #guide-skip { cursor: pointer; }
   left: 6px;
   top: 0;
   width: 274px;
+  height: 416px;      /* 596px 戰鬥舞台底部保留 180px 給手牌及邊距 */
   display: flex;
   flex-direction: column;
   gap: 10px;          /* 回合橫幅 ↔ 熔合面板的固定間距，零重疊 */
@@ -4833,7 +4838,7 @@ body.is-tut-tap #guide-skip { cursor: pointer; }
 #battle-fusion-hints {
   width: auto;        /* 由 .bv-player 撐開＝與回合橫幅等寬 */
   margin-left: 34px;  /* 與回合橫幅同左緣：避開行動值長條與數字膠囊 */
-  max-height: 340px;  /* 下界仍離手牌提示列（約 y 425）很遠 */
+  max-height: min(340px, 55%); /* 為下方聖物留出空間 */
   box-sizing: border-box;
   padding: 5px 6px 6px;
   display: flex;
@@ -4952,8 +4957,8 @@ body.is-tut-tap #guide-skip { cursor: pointer; }
   font-size: calc(11px * var(--font-scale, 1));
 }
 .fh-empty.hidden, .fh-row.hidden { display: none; }
-/* 高亮聯動：滑過提示條目 → 對應材料卡（手牌）／棋盤格脈動發光 */
-.card.fuse-hint-glow, .cell.fuse-hint-glow {
+/* 滑過配方：棋盤保留脈動，手牌以固定金邊及四角準星提示。 */
+.cell.fuse-hint-glow {
   outline: 3px solid var(--gold);
   outline-offset: -3px;
   animation: fuseHintPulse .7s ease-in-out infinite;
@@ -4961,6 +4966,47 @@ body.is-tut-tap #guide-skip { cursor: pointer; }
 @keyframes fuseHintPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(255, 212, 121, .85); }
   50%      { box-shadow: 0 0 12px 4px rgba(255, 212, 121, .55); }
+}
+#hand .card.fusion-mat-highlight {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+  box-shadow: 0 0 0 1px #ac781c;
+}
+#hand .card:has(> .reticle-corners) {
+  overflow: visible; /* 避免貼框準星在進出場時被裁切 */
+}
+#hand .reticle-corners {
+  --reticle-stroke: linear-gradient(#ffe600, #ffe600);
+  position: absolute;
+  inset: -3px; /* 對齊卡片 3px 外框 */
+  z-index: 1;
+  pointer-events: none;
+  background:
+    var(--reticle-stroke) top left / 10px 4px no-repeat,
+    var(--reticle-stroke) top left / 4px 10px no-repeat,
+    var(--reticle-stroke) top right / 10px 4px no-repeat,
+    var(--reticle-stroke) top right / 4px 10px no-repeat,
+    var(--reticle-stroke) bottom left / 10px 4px no-repeat,
+    var(--reticle-stroke) bottom left / 4px 10px no-repeat,
+    var(--reticle-stroke) bottom right / 10px 4px no-repeat,
+    var(--reticle-stroke) bottom right / 4px 10px no-repeat;
+}
+@keyframes reticleSnapIn {
+  0% { transform: scale(1.32); opacity: 0; }
+  70% { transform: scale(.95); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes reticleExpandOut {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(1.36); opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #hand .reticle-corners.reticle-entering {
+    animation: reticleSnapIn 220ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+  #hand .reticle-corners.reticle-exiting {
+    animation: reticleExpandOut 170ms cubic-bezier(.4, 0, 1, 1) both;
+  }
 }
 
 /* ===== v1.5.1 敵方棋子（AI 3 敵我共用 5×5 棋盤）：暗紅像素框＋深紅微光＋攻擊徽章 =====
@@ -5830,19 +5876,32 @@ h2, #end-title, #cycle-title { text-shadow: 4px 4px 0 #a9c6e2; }
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 16px min(16px, 3vw);
   background: rgba(6, 24, 43, .76);
 }
 #relic-popup.hidden { display: none; }
 #relic-popup .card-popup-box {
-  width: min(640px, 95vw);
+  width: min(520px, 94vw);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   max-height: 90vh;
   overflow-y: auto;
-  padding: 16px 18px;
+  padding: clamp(10px, 3vw, 16px) clamp(10px, 3.5vw, 18px);
+  border-radius: 0;
   background: #ffffff;
   border: 3px solid var(--ink);
   box-shadow: 6px 6px 0 #06263f;
   text-align: center;
+}
+@keyframes relicDrawerRise {
+  0% { opacity: 0; transform: translate3d(0, 32px, 0); }
+  75% { opacity: 1; transform: translate3d(0, -3px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+#relic-popup .card-popup-box.is-entering {
+  animation-name: relicDrawerRise;
+  animation-timing-function: cubic-bezier(.22, 1, .36, 1);
 }
 #relic-popup .card-popup-title {
   margin: 0 0 6px;
@@ -5861,64 +5920,86 @@ h2, #end-title, #cycle-title { text-shadow: 4px 4px 0 #a9c6e2; }
 .relic-choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  align-items: stretch;
-  margin: 0 0 16px;
+  gap: 8px;
+  margin: 0 0 12px;
 }
 .relic-choice {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  min-height: 220px;
-  padding: 18px 12px 16px;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 68px;
+  margin: 0;
+  padding: 6px 4px;
   box-sizing: border-box;
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 0;
   background: #fffdf5;
-  box-shadow: 4px 4px 0 #0b4375;
+  box-shadow: 3px 3px 0 #0b4375;
   cursor: pointer;
   text-align: center;
-  transition: background-color .12s ease, border-color .12s ease, box-shadow .12s ease;
+  font-family: inherit;
+  white-space: normal;
 }
 .relic-choice:hover,
 .relic-choice:focus-visible {
   background: #fff7db;
   border-color: #d6253d;
-  box-shadow: 5px 5px 0 #0b4375;
-  outline: none;
+}
+.relic-choice:focus-visible {
+  outline: 2px dashed var(--ink);
+  outline-offset: 1px;
 }
 .relic-choice.selected {
   background: #fff3c4;
   border-color: #d6253d;
-  box-shadow: 0 0 0 2px #ffd43b, 4px 4px 0 #d6253d;
+  box-shadow: 0 0 0 1px #ffd43b, 3px 3px 0 #d6253d;
 }
 .relic-choice-icon {
-  width: 52px;
-  height: 52px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
   background: #eef4fb;
   border: 2px solid #b9cfe4;
-  font-size: 32px;
-  line-height: 1;
 }
 .relic-choice-icon .px-inline-icon {
-  width: 34px;
-  height: 34px;
+  width: 23px;
+  height: 23px;
 }
 .relic-choice-name {
-  margin-top: 12px;
-  font-size: 14px;
-  font-weight: bold;
-  color: var(--ink);
-}
-.relic-choice-desc {
-  flex: 1;
-  margin-top: 8px;
+  max-width: 100%;
   font-size: 12px;
+  font-weight: bold;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.relic-detail-panel {
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  background: #eef4fb;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-left: 4px solid #2f88c4;
+  border-radius: 0;
+  box-shadow: 3px 3px 0 #0b4375;
+  text-align: start;
   line-height: 1.55;
-  color: #24486b;
+  overflow-wrap: anywhere;
+}
+.relic-detail-name {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 14px;
+}
+.relic-detail-desc {
+  font-size: 12px;
+  white-space: pre-wrap;
 }
 .relic-popup-actions {
   display: flex;
@@ -5959,12 +6040,6 @@ h2, #end-title, #cycle-title { text-shadow: 4px 4px 0 #a9c6e2; }
   background: #dfe9f4;
   border-color: #d6253d;
   color: #d6253d;
-}
-@media (max-width: 560px) {
-  .relic-choices {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
 }
 
 /* 商店「已售出」商品：留在貨架、灰化、不可再買（v1.6.1） */
@@ -6242,6 +6317,9 @@ h2, #end-title, #cycle-title { text-shadow: 4px 4px 0 #a9c6e2; }
 }
 /* 全畫面唯一的怪物特性文字節點（原本舞台紫框底部那條長框已移除） */
 .monster-trait {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
   flex: 1 1 auto;
   min-width: 0;
   margin: 1px 0 0;
@@ -6249,6 +6327,231 @@ h2, #end-title, #cycle-title { text-shadow: 4px 4px 0 #a9c6e2; }
   line-height: 1.45;
   letter-spacing: .3px;
   color: #2a5c8a;
+}
+.trait-tap-hint {
+  text-align: end;
+  font-size: 10px;
+  color: #355d86;
+}
+.trait-board-row {
+  display: block;
+  min-width: 0;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: #0b4375;
+  box-shadow: 2px 2px 0 #06263f;
+  color: #edf6ff;
+}
+.trait-board-row.expanded { border-color: #ffd43b; }
+.trait-row-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  text-align: start;
+}
+button.trait-row-head { cursor: pointer; }
+button.trait-row-head:hover { background: #155386; }
+button.trait-row-head:focus-visible {
+  outline: 2px solid #ffd43b;
+  outline-offset: -2px;
+}
+.trait-head-line {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trait-caret { color: #ffd43b; }
+.trait-mini-board {
+  display: grid;
+  grid-template-columns: repeat(2, 14px);
+  grid-auto-rows: 14px;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid #8fb9df;
+  background: #06263f;
+}
+.trait-mini-cell {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px solid #638bb0;
+  background: #20486e;
+  color: #edf6ff;
+  font-size: 10px;
+  line-height: 1;
+}
+.trait-mini-number { background: #407bb0; }
+.trait-mini-nerf {
+  border: 2px solid #d6253d;
+  background: #ffdbe1;
+  color: #731626;
+}
+.trait-mini-curse {
+  border-color: #ffdbe1;
+  background: #d6253d;
+}
+.trait-mini-curse svg { display: block; width: 11px; height: 11px; }
+.trait-mini-frost {
+  position: relative;
+  border-color: #effaff;
+  background: #80d4ff;
+}
+.trait-mini-frost::after {
+  position: absolute;
+  inset: 2px;
+  background: #e2f8ff;
+  box-shadow: 0 0 0 1px #a8ebff;
+  opacity: .65;
+  content: "";
+}
+.trait-mini-poison-mist,
+.trait-mini-warden-blocked,
+.trait-mini-swarm { position: relative; }
+.trait-mini-poison-mist::after,
+.trait-mini-warden-blocked::after,
+.trait-mini-swarm::after {
+  position: absolute;
+  pointer-events: none;
+  content: "";
+}
+.trait-mini-poison-mist {
+  border-color: #a563bc;
+  background: #4c2863;
+}
+.trait-mini-poison-mist::after {
+  inset: 2px;
+  background: linear-gradient(135deg, #ba77dc 50%, #a3e96b 50%);
+  box-shadow: 0 0 0 1px #78964d;
+  opacity: .85;
+}
+.trait-mini-poison-damage {
+  border-color: #a3e96b;
+  background: #364b20;
+  color: #eaffce;
+  font-size: 9px;
+}
+.trait-mini-void {
+  border-color: #c59cfa;
+  background: #382565;
+  color: #f4eaff;
+}
+.trait-mini-void > span { grid-area: 1 / 1; }
+.trait-void-full { opacity: 0; }
+.trait-mini-warden-filled {
+  border-color: #a3e4ff;
+  background: #327db9;
+  color: #effaff;
+}
+.trait-mini-warden-blocked {
+  border-color: #d6253d;
+  background: #541929;
+  color: #ffe4eb;
+}
+.trait-mini-warden-blocked::after {
+  inset: -1px;
+  border: 1px solid #ff667f;
+  opacity: .85;
+}
+.trait-mini-swarm {
+  border-color: #d6253d;
+  background: #752337;
+}
+.trait-mini-swarm::after {
+  inset: 2px;
+  background: #ff647c;
+  box-shadow: 0 0 0 1px #ff9aac;
+  opacity: .55;
+}
+.trait-tip-line:not([hidden]) {
+  display: block;
+  margin: 0 5px 4px;
+  padding-top: 3px;
+  border-top: 1px dashed #83abd0;
+  color: #ffd43b;
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+@keyframes traitTilePulse {
+  0%, 100% { transform: scale(.92); opacity: .72; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+@keyframes traitCurseDrop {
+  0%, 8% { transform: translate3d(0, -5px, 0); opacity: 0; }
+  27%, 100% { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+@keyframes traitTipReveal {
+  from { transform: translate3d(0, -3px, 0); opacity: 0; }
+  to { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+@keyframes traitPoisonHop {
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 1; }
+  45% { transform: translate3d(0, -2px, 0); opacity: .8; }
+}
+@keyframes traitVoidShrink {
+  0%, 26% { transform: scale(1); opacity: 1; }
+  34% { transform: scale(.94); opacity: .25; }
+  42% { transform: scale(.9); opacity: .9; }
+  48%, 100% { transform: scale(.58); opacity: 0; }
+}
+@keyframes traitVoidHalf {
+  0%, 44% { transform: scale(.6); opacity: 0; }
+  55%, 100% { transform: scale(1); opacity: 1; }
+}
+@keyframes traitWardenFlash {
+  0%, 100% { opacity: .22; }
+  45% { opacity: 1; }
+}
+@keyframes traitSwarmStrike {
+  0%, 13%, 100% { transform: scale(.74); opacity: .22; }
+  6% { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .monster-trait:not(.trait-motion-off) .trait-mini-nerf,
+  .monster-trait:not(.trait-motion-off) .trait-mini-frost::after {
+    animation: traitTilePulse 1.6s ease-in-out infinite;
+  }
+  .monster-trait:not(.trait-motion-off) .trait-mini-curse {
+    animation: traitCurseDrop 2.4s cubic-bezier(.22, 1, .36, 1) infinite;
+  }
+  .monster-trait:not(.trait-motion-off) .trait-tip-line:not([hidden]) {
+    animation: traitTipReveal .15s ease-out both;
+  }
+  .monster-trait:not(.trait-motion-off) .trait-mini-poison-mist::after {
+    animation: traitTilePulse 1.45s ease-in-out infinite;
+  }
+  .monster-trait:not(.trait-motion-off) .trait-mini-poison-damage {
+    animation: traitPoisonHop 1.45s ease-in-out infinite;
+  }
+  .monster-trait:not(.trait-motion-off) .trait-void-full {
+    animation: traitVoidShrink 1.8s ease-in-out infinite;
+  }
+  .monster-trait:not(.trait-motion-off) .trait-void-half {
+    animation: traitVoidHalf 1.8s ease-in-out infinite;
+  }
+  .monster-trait:not(.trait-motion-off) .trait-mini-warden-blocked::after {
+    animation: traitWardenFlash .95s ease-in-out infinite;
+  }
+  .monster-trait:not(.trait-motion-off) .trait-mini-swarm::after {
+    animation: traitSwarmStrike 1.5s ease-out infinite;
+  }
+  .monster-trait:not(.trait-motion-off) .trait-mini-swarm:nth-child(2)::after { animation-delay: .2s; }
+  .monster-trait:not(.trait-motion-off) .trait-mini-swarm:nth-child(3)::after { animation-delay: .4s; }
 }
 .relic-row {
   margin: 0;
@@ -6259,8 +6562,16 @@ h2, #end-title, #cycle-title { text-shadow: 4px 4px 0 #a9c6e2; }
   color: #2a5c8a;
 }
 .relic-row.relic-none { color: #7f97b0; }
+#side-relic-card {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin-left: 34px; /* 與回合資訊及熔合面板對齊 */
+}
 #side-relic-body {
-  max-height: 250px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   padding-right: 2px;
@@ -7411,14 +7722,67 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
   border: 2px solid #0b4375;
   padding: 0 4px;
 }
-.loadout-relic {
-  margin-bottom: 6px;
-  padding: 3px 4px;
-  font-size: 11px;
-  line-height: 1.3;
-  color: #d6253d;
-  background: #fff6d2;
+.loadout-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.loadout-relic,
+.loadout-deck-pane {
+  min-width: 0;
+  padding: 5px;
   border: 2px solid #0b4375;
+  border-radius: 0;
+}
+.loadout-relic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: #5e401c;
+  text-align: center;
+  background: #fff6d2;
+}
+.loadout-relic-pedestal {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 46px;
+  height: 46px;
+  border: 2px solid #865b1c;
+  border-radius: 0;
+  background: linear-gradient(#fff6c9, #ffc65c);
+  box-shadow: inset 0 0 0 2px #fff2b3, 2px 2px 0 #865b1c;
+}
+.loadout-relic-pedestal svg {
+  display: block;
+  width: 30px;
+  height: 30px;
+}
+.loadout-card.picked .loadout-relic-pedestal {
+  border-color: #d6253d;
+  box-shadow: inset 0 0 0 2px #fff2b3, 2px 2px 0 #d6253d;
+}
+.loadout-relic-name,
+.loadout-relic-passive {
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.loadout-relic-name { color: #d6253d; font-weight: bold; }
+.loadout-deck-pane { background: #e7f2fc; }
+@keyframes loadoutRelicFloat {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -2px, 0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loadout-card.picked .loadout-relic-pedestal {
+    animation: loadoutRelicFloat 1.6s ease-in-out infinite;
+  }
 }
 .loadout-deck-label { margin-bottom: 3px; font-size: 10px; color: #0b4375; }
 .loadout-deck {
@@ -7426,6 +7790,25 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
   justify-content: start;
+}
+.loadout-deck-pane .loadout-deck {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.loadout-deck-pane .compact-card-tile {
+  height: auto;
+  min-height: 44px;
+  padding-inline: 1px;
+}
+.loadout-deck-pane .compact-card-name,
+.loadout-deck-pane .compact-card-tag {
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.loadout-deck-pane .compact-card-tag {
+  padding-inline: 1px;
+  font-size: 9px;
 }
 .compact-card-tile {
   display: flex;

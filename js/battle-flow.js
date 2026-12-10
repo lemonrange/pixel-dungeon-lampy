@@ -2172,6 +2172,7 @@ function abyssReducedReward(value, index) {
 
 function applyMonsterRoundStart() {
   battle.placedThisRound = 0;
+  battle.wardenPlacedUids = [];
   battle.hourglassUsed = false;
   if (battle.round === 0) {
     if (battleTechHas("draw-base")) drawCards(1);
@@ -2323,7 +2324,7 @@ function openEliteBossReward(savedPool = null, goldEarned = 0) {
     const div = document.createElement("div");
     div.innerHTML = cardHtml(card);
     const el = div.firstChild;
-    el.setAttribute("data-desc", cardDesc(card) + " ／ 點擊加入牌組");
+    setChoiceCardTip(el, card, "點擊加入牌組");
     el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       showConfirm(`確定將「${cardName(card)}」加入牌組？`, () => pickRewardCard(tpl), "確定加入");
