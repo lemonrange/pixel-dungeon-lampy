@@ -306,19 +306,34 @@ function syncMonsterHpFromPieces() {
   return battle.monsterHp;
 }
 
+// 只記錄把 HP 打到 0 的來源，供延後播放的擊倒演出使用。
+const enemyTrueDamageFinishers = new WeakSet();
+
+function applyEnemyHpLoss(piece, damage, isTrueDamage = false) {
+  const before = piece.hp || 0;
+  piece.hp = Math.max(0, before - damage);
+  if (before > 0 && piece.hp === 0) {
+    if (isTrueDamage) enemyTrueDamageFinishers.add(piece);
+    else enemyTrueDamageFinishers.delete(piece);
+  }
+}
+
 // 棋子陣亡：標記＋清空佔格（格子立即變回可放置的空格——打倒敵棋會騰出空間）
 function killEnemyPiece(piece) {
   const newlyKilled = piece.alive !== false;
+  const trueDamageFinisher = newlyKilled && piece.hp === 0 && enemyTrueDamageFinishers.delete(piece);
   piece.alive = false;
   piece.hp = 0;
   piece.cleared = true;   // v1.5.1：佔位已從棋盤陣列釋放（演出層據此移除棋子圖示）
   syncMonsterHpFromPieces();
-  if (newlyKilled && typeof playEnemyKillBoardFx === "function") {
+  const crystalPlayed = trueDamageFinisher && typeof playEnemyCrystalShatter === "function" && playEnemyCrystalShatter(piece);
+  if (newlyKilled && !crystalPlayed && typeof playEnemyKillBoardFx === "function") {
     playEnemyKillBoardFx(battle.nodeType === "boss");
   }
-  if (typeof floatBoardBadge === "function") {
+  if (!crystalPlayed && typeof floatBoardBadge === "function") {
     floatBoardBadge(piece.r, piece.c, "💀", "debuff");
   }
+  if (trueDamageFinisher) log("◆ 真傷擊倒！");
   const alive = aliveEnemyPieces().length;
   if (alive > 0) {
     log(`💀 敵方棋子碎裂！剩 ${alive} 顆（怪物總血量 ${battle.monsterHp}）`);
@@ -631,7 +646,7 @@ function applyPieceHits(hits) {
   for (const h of hits) {
     const piece = (battle.enemyPieces || []).find(p => p.id === h.pieceId);
     if (!piece || !piece.alive) continue;
-    piece.hp = Math.max(0, piece.hp - h.dmg);
+    applyEnemyHpLoss(piece, h.dmg);
     if (piece.hp <= 0) {
       killEnemyPiece(piece);
       fallen.push(piece);

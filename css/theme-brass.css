@@ -594,22 +594,18 @@
 /* 1. 半透明井道藍圖視窗（左右對稱留白 66px，確保節點幾何置中、濾掉背景橘粉雜訊） */
 #map {
   width: 580px;
+  max-width: 680px;
   padding: 14px 66px;
-  background: rgba(7, 16, 34, .78);
-  border: 3px solid var(--brass-gold);
-  box-shadow:
-    inset 0 0 0 2px rgba(255, 255, 255, .05),
-    0 8px 0 rgba(0, 0, 0, .58);
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
-/* 補償 #map 3px 外框，讓動態 SVG 連線座標與 getBoundingClientRect() 逐像素對齊 */
+/* 無外框後，SVG 直接鋪滿 #map，連線座標由 syncMapWirePositions() 對齊 */
 #map .map-wires {
-  left: -3px;
-  top: -3px;
-  right: auto;
-  bottom: auto;
-  width: calc(100% + 6px);
-  height: calc(100% + 6px);
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 /* 左側垂直虛線導軌（電梯樓層刻度分隔線） */
@@ -791,6 +787,7 @@
   min-height: 58px;
   margin-top: 8px;
   padding: 8px 12px;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: flex-start;
   gap: 12px;

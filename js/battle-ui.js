@@ -156,10 +156,18 @@ function cardHtml(card) {
   if (card.type === "mech") {
     const m = MECHANISMS[card.mech];
     const green = typeof GREEN_MECHS !== "undefined" && GREEN_MECHS.includes(card.mech) ? " green" : "";
-    return `<div class="card mech big${green}">${pxSvg(m.icon)}${lv}${mechBadgeHtml(card)}<div class="card-name">${m.name}</div></div>`;
+    return `<div class="card mech big${green}">${pxSvg(m.icon)}${lv}${mechBadgeHtml(card)}<div class="card-name">${cardName(card, { source: true })}</div></div>`;
   }
   const f = FUNC_CARDS[card.func];
-  return `<div class="card func big">${pxSvg(f.icon)}${lv}<div class="card-name">${f.name}</div></div>`;
+  return `<div class="card func big">${pxSvg(f.icon)}${lv}<div class="card-name">${cardName(card, { source: true })}</div></div>`;
+}
+
+// 戰鬥外展示印刷區間，而不是還沒擲出的本回合點數。
+function cardPreviewHtml(card) {
+  if (card.type !== "number") return cardHtml(card);
+  const low = card.min ?? card.value ?? "?";
+  const high = card.max ?? card.value ?? "?";
+  return cardHtml({ ...card, value: low === high ? low : `${low}~${high}` });
 }
 
 /* ============================================================

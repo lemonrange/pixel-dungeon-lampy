@@ -113,55 +113,80 @@ function applyStarterLoadout(id) {
   return lo;
 }
 
-/* ---- 三選一彈窗 ---- */
-let _loadoutChoices = [];
-let _loadoutPick = "";
-
-function loadoutDeckTilesHtml(lo) {
-  return lo.deck.map(t => {
-    const card = makeCard(Object.assign({}, t), t.level || 0);
-    return miniCardTileHtml(card, "loadout-tile");
-  }).join("");
+function loadoutEscapeHtml(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
-function miniCardTileHtml(card, variant) {
+// ---- 三選一彈窗 ----
+let _loadoutChoices = [];
+let _loadoutPick = "";
+let _loadoutCardPick = {};
+
+function loadoutCardIndex(lo) {
+  return _loadoutCardPick[lo.id] ?? Math.max(0, lo.deck.findIndex(card => card.type !== "number"));
+}
+
+function loadoutDeckTilesHtml(lo) {
+  const selectedIndex = loadoutCardIndex(lo);
+  return lo.deck.map((card, index) => miniCardTileHtml(card, "loadout-tile", index, selectedIndex === index)).join("");
+}
+
+function miniCardTileHtml(card, variant, cardIndex, selected) {
   const tileVariant = variant || "loadout-tile";
+  const low = card.min ?? card.value ?? "?";
+  const high = card.max ?? card.value ?? "?";
   const name = card.type === "number"
-    ? String(card.value != null ? card.value : card.min)
-    : String(cardName(card));
+    ? (numberFace(card) === "🪞" ? pxInlineIcon("mirror") : (low === high ? String(low) : `${low}~${high}`))
+    : loadoutEscapeHtml(cardName(card, { source: true }));
   const badge = card.type === "mech" && typeof mechBadgeText === "function"
     ? mechBadgeText(card).replace(/×/g, "x")
     : (card.level ? "★" + card.level : "");
   const green = card.type === "mech" && typeof GREEN_MECHS !== "undefined" && GREEN_MECHS.includes(card.mech)
     ? " green"
     : "";
-  return '<div class="compact-card-tile ' + tileVariant + ' compact-card-tile-' + card.type + green + '">' +
-    '<span class="compact-card-name">' + name + "</span>" +
-    (badge ? '<span class="compact-card-tag">' + badge + "</span>" : "") +
-    "</div>";
+  const interactive = Number.isInteger(cardIndex);
+  const tag = interactive ? "button" : "div";
+  const desc = cardPreviewDesc(card);
+  const attrs = interactive
+    ? ` type="button" data-card-index="${cardIndex}" aria-pressed="${selected}" aria-label="${loadoutEscapeHtml(desc.split(" ／ ")[0])}"`
+    : ` data-desc="${loadoutEscapeHtml(desc)}"`;
+  return `<${tag} class="compact-card-tile ${tileVariant} compact-card-tile-${card.type}${green}"${attrs}>` +
+    `<span class="compact-card-name">${name}</span>` +
+    (badge ? `<span class="compact-card-tag">${loadoutEscapeHtml(badge)}</span>` : "") + `</${tag}>`;
+}
+
+function loadoutCardDetailsHtml(card) {
+  const description = cardPreviewDesc(card);
+  const [heading, ...details] = description.split(" ／ ");
+  const name = details.length ? heading : cardPreviewName(card);
+  return `<strong>${loadoutEscapeHtml(name)}</strong><p>${loadoutEscapeHtml(details.length ? details.join(" ／ ") : description)}</p>`;
 }
 
 function loadoutCardHtml(lo) {
-  return '<div class="loadout-card" data-loadout="' + lo.id + '">' +
-    '<div class="loadout-name">' + lo.id + ". " + lo.name +
-      (lo.id === _loadoutPick ? '<span class="loadout-picked-tag">✔ 已選定</span>' : "") + "</div>" +
-    '<div class="loadout-stats">' +
-      '<span class="loadout-stat">HP ' + lo.hp + " / " + lo.hp + "</span>" +
-      '<span class="loadout-stat">手牌 ' + lo.handBase + " · 不限放牌數</span>" +
-      '<span class="loadout-stat">初始 ' + lo.gold + "G</span>" +
-    "</div>" +
-    '<div class="loadout-split">' +
-      '<div class="loadout-relic">' +
-        `<span class="loadout-relic-pedestal" aria-hidden="true">${getRelicIconSvg(lo.relic.id || lo.relic.icon)}</span>` +
-        '<div class="loadout-relic-name">' + lo.relic.name + "</div>" +
-        '<div class="loadout-relic-passive">' + lo.relic.desc + "</div>" +
-      "</div>" +
-      '<div class="loadout-deck-pane">' +
-        '<div class="loadout-deck-label">起始牌組（共 ' + lo.deck.length + " 張）</div>" +
-        '<div class="loadout-deck">' + loadoutDeckTilesHtml(lo) + "</div>" +
-      "</div>" +
-    "</div>" +
-  "</div>";
+  const picked = lo.id === _loadoutPick;
+  const card = lo.deck[loadoutCardIndex(lo)];
+  return `<div class="loadout-card${picked ? " picked selected" : ""}" data-loadout="${lo.id}">
+    <button type="button" class="loadout-name" aria-pressed="${picked}"><span>${lo.id}. ${loadoutEscapeHtml(lo.name)}</span><span class="loadout-picked-tag">✔ 已選定</span></button>
+    <div class="loadout-stats"><span class="loadout-stat">HP ${lo.hp} / ${lo.hp}</span><span class="loadout-stat">手牌 ${lo.handBase} · 不限放牌數</span><span class="loadout-stat">初始 ${lo.gold}G</span></div>
+    <div class="loadout-deck-label">起始牌組（共 ${lo.deck.length} 張）</div>
+    <div class="loadout-deck">${loadoutDeckTilesHtml(lo)}</div>
+    <div class="loadout-inspection" aria-label="卡牌與聖物說明各佔一半">
+      <article class="loadout-inspect-half loadout-inspect-card">
+        <div class="loadout-inspect-strip"><span>卡牌說明</span><span aria-hidden="true">½</span></div>
+        <div class="loadout-inspect-main" aria-live="polite">${loadoutCardDetailsHtml(card)}</div>
+      </article>
+      <article class="loadout-inspect-half loadout-inspect-relic">
+        <div class="loadout-inspect-strip"><span>起手聖物</span><span aria-hidden="true">½</span></div>
+        <div class="loadout-inspect-main"><span class="px-inline-icon loadout-relic-glyph" aria-hidden="true">${getRelicIconSvg(lo.relic.id || lo.relic.icon)}</span>
+          <strong>${loadoutEscapeHtml(lo.relic.name)}</strong><p>${loadoutEscapeHtml(lo.relic.desc)}</p></div>
+      </article>
+    </div>
+  </div>`;
 }
 
 function paintLoadoutChoice() {
@@ -170,24 +195,9 @@ function paintLoadoutChoice() {
   if (grid) {
     grid.innerHTML = _loadoutChoices.map(id => loadoutCardHtml(starterLoadoutById(id))).join("");
   }
-  if (grid && grid.children && grid.children.length) {
-    for (let i = 0; i < grid.children.length; i++) {
-      const el = grid.children[i];
-      if (!el) continue;
-      const id = _loadoutChoices[i];
-      if (el.setAttribute) el.setAttribute("data-loadout", id);
-      // v1.8.x：直接點大方格選取，選中格以金框＋紅框＋「已選定」標籤標示
-      if (el.classList) el.classList.toggle("picked", id === _loadoutPick);
-    }
-  }
-  if (title) {
-    const lo = starterLoadoutById(_loadoutPick);
-    delete title.__zh;
-    title.textContent = "目前選定：" + lo.id + ". " + lo.name;
-  }
-  if (typeof renderLampLoadoutComment === "function") {
-    renderLampLoadoutComment(starterLoadoutById(_loadoutPick));
-  }
+  const lo = starterLoadoutById(_loadoutPick);
+  if (title && lo) title.textContent = "目前選定：" + lo.id + ". " + lo.name;
+  if (lo && typeof renderLampLoadoutComment === "function") renderLampLoadoutComment(lo);
   const modal = document.getElementById("loadout-popup");
   if (modal && typeof I18N !== "undefined" && typeof I18N.apply === "function") {
     I18N.apply(modal);
@@ -195,8 +205,27 @@ function paintLoadoutChoice() {
 }
 
 function pickLoadout(id) {
-  if (starterLoadoutById(id)) _loadoutPick = id;
-  paintLoadoutChoice();
+  if (!starterLoadoutById(id)) return;
+  _loadoutPick = id;
+  // 只切換節點狀態，不重建 DOM，讓 CSS transition 完整播放。
+  const grid = document.getElementById("loadout-grid");
+  if (grid && grid.children) {
+    Array.prototype.forEach.call(grid.children, el => {
+      const on = el.getAttribute("data-loadout") === id;
+      if (el.classList) {
+        el.classList.toggle("selected", on);
+        el.classList.toggle("picked", on);
+      }
+      const nameBtn = el.querySelector && el.querySelector(".loadout-name");
+      if (nameBtn) nameBtn.setAttribute("aria-pressed", String(on));
+    });
+  }
+  const lo = starterLoadoutById(id);
+  const title = document.getElementById("loadout-title");
+  if (title && lo) title.textContent = "目前選定：" + lo.id + ". " + lo.name;
+  if (lo && typeof renderLampLoadoutComment === "function") renderLampLoadoutComment(lo);
+  const modal = document.getElementById("loadout-popup");
+  if (modal && typeof I18N !== "undefined" && typeof I18N.apply === "function") I18N.apply(modal);
 }
 
 function _mountLoadoutScenery(modal) {
@@ -237,31 +266,52 @@ function showLoadoutChoice(onPick) {
   _mountLoadoutScenery(modal);
   _loadoutChoices = rollStarterLoadouts(3);
   _loadoutPick = _loadoutChoices[0];
+  _loadoutCardPick = {};
   paintLoadoutChoice();
   const grid = document.getElementById("loadout-grid");
   const btn = document.getElementById("loadout-confirm");
-  const confirmPick = () => {
+  if (btn) btn.onclick = () => {
+    const id = _loadoutPick;
     closeDeckDrawerPopup(modal, modal.querySelector(".loadout-box"), () => {
-      if (typeof onPick === "function") onPick(_loadoutPick);
+      if (typeof onPick === "function") onPick(id);
       _clearLoadoutScenery(modal);
     });
   };
-  const findCard = (e) =>
-    (e && e.target && e.target.closest) ? e.target.closest("[data-loadout]") : null;
-  if (grid && grid.addEventListener) {
-    grid.addEventListener("click", (e) => {
-      const t = findCard(e);
-      if (t && t.getAttribute) pickLoadout(t.getAttribute("data-loadout"));
-    });
-    // 雙擊大方格＝直接開局（等同按「確認出發」）
-    grid.addEventListener("dblclick", (e) => {
-      const t = findCard(e);
-      if (t && t.getAttribute) {
-        pickLoadout(t.getAttribute("data-loadout"));
-        confirmPick();
+  // 原生按鈕會將 Enter 和 Space 轉成 click；每次開啟只保留一組事件。
+  if (grid) grid.onclick = (event) => {
+    const target = event.target;
+    const option = target.closest?.(".loadout-card");
+    if (!option) return;
+    const id = option.getAttribute("data-loadout");
+    const tile = target.closest?.("[data-card-index]");
+    if (tile) {
+      const index = Number(tile.getAttribute("data-card-index"));
+      const card = starterLoadoutById(id)?.deck[index];
+      if (!card) return;
+      const wasSelected = _loadoutPick === id;
+      const same = _loadoutCardPick[id] === index;
+      _loadoutCardPick[id] = index;
+      // 尚未選定：點卡牌也優先選定流派（不重建 DOM，保留過渡動畫）。
+      if (!wasSelected) pickLoadout(id);
+      if (same && wasSelected) return;
+      option.querySelectorAll("[data-card-index]").forEach(button => {
+        button.setAttribute("aria-pressed", String(button === tile));
+      });
+      const detail = option.querySelector(".loadout-inspect-card .loadout-inspect-main");
+      if (detail) {
+        detail.innerHTML = loadoutCardDetailsHtml(card);
+        if (typeof I18N !== "undefined") I18N.apply(detail);
+        // 重播說明內容的微上浮淡入動畫。
+        detail.classList.remove("is-detail-in");
+        void detail.offsetWidth;
+        detail.classList.add("is-detail-in");
       }
-    });
-  }
-  if (btn) btn.onclick = confirmPick;
+      return;
+    }
+    if (_loadoutPick === id) return;
+    const focus = !!target.closest?.(".loadout-name");
+    pickLoadout(id);
+    if (focus) grid.querySelector(`.loadout-card[data-loadout="${id}"] .loadout-name`)?.focus({ preventScroll: true });
+  };
   openDeckDrawerPopup(modal, modal.querySelector(".loadout-box"));
 }

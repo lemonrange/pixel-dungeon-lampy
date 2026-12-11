@@ -11,6 +11,7 @@
  * 若 lang-en.js 不存在，本引擎全部 no-op，遊戲維持中文。
  * 想移除英文：刪 js/lang-en.js ＋ index.html 的兩行 script（lang-en.js、i18n.js）。
  * ============================================================ */
+const I18N_ATTRS = ["title", "placeholder", "data-desc", "aria-label"];
 const I18N = {
   dict: (typeof LANG_EN !== "undefined") ? LANG_EN : null,
   _obs: null,
@@ -31,15 +32,25 @@ const I18N = {
   t(str) {
     if (typeof str !== "string" || !str) return str;
     const text = str.trim();
+    if (!text) return str;
     const ui = (this.dict && this.dict.ui) || {};
     if (this.active()) {
       if (Object.prototype.hasOwnProperty.call(ui, str)) return ui[str];
-      if (text && Object.prototype.hasOwnProperty.call(ui, text)) return text === str ? ui[text] : str.replace(text, ui[text]);
+      if (Object.prototype.hasOwnProperty.call(ui, text)) return text === str ? ui[text] : str.replace(text, () => ui[text]);
       for (const [re, rep] of (this.dict && this.dict.patterns) || []) {
-        if (re.test(text)) return str.replace(text, text.replace(re, rep));
+        if (re.test(text)) return str.replace(text, () => text.replace(re, rep));
       }
       const translated = this._translations && this._translations.zhToEn.get(text);
-      return translated ? (text === str ? translated : str.replace(text, translated)) : str;
+      if (translated) return text === str ? translated : str.replace(text, () => translated);
+      // 卡牌簡介等組合文字由多個獨立片段組成，不需要為每種排列新增整句規則。
+      const parts = text.split(" ／ ");
+      if (parts.length > 1) {
+        const localized = parts.map(part => this.t(part));
+        if (localized.some((part, index) => part !== parts[index])) {
+          return str.replace(text, () => localized.join(" / "));
+        }
+      }
+      return str;
     }
     const translated = this._translations && (
       this._translations.enToZh.get(text) || this._translations.uiToZh.get(text)
@@ -48,6 +59,11 @@ const I18N = {
   },
 
   /* ---------- 資料層：config 名稱／描述 ---------- */
+  sourceData(group, key) {
+    const source = this._snap?.[group];
+    return group === "packs" ? source?.find(pack => pack.kind === key) : source?.[key];
+  },
+
   _takeSnap() {
     const snap = { cards: {}, funcs: {}, dice: {}, monsters: {}, nodes: {}, packs: [] };
     for (const k in MECHANISMS) {
@@ -156,71 +172,68 @@ const I18N = {
   apply(root) {
     if (!root) return;
     const isEn = this.active();
-    // 文字節點（瀏覽器）：涵蓋 innerHTML 拼出的文字、日誌、卡面等
+    let walkedText = false;
+    // 文字節點（瀏覽器）：保留原文，不再用元素的 textContent 重複翻譯。
     if (typeof document !== "undefined" && typeof document.createTreeWalker === "function" && root.childNodes) {
       try {
         const walker = document.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */, null);
         const texts = [];
         while (walker.nextNode()) texts.push(walker.currentNode);
-        for (const nd of texts) {
-          if (isEn) {
-            if (nd.__zh == null || (nd.__en != null && nd.nodeValue !== nd.__en)) {
-              nd.__zh = nd.nodeValue;
-            }
-            const en = this.t(nd.__zh);
-            nd.__en = en;
-            if (en !== nd.nodeValue) nd.nodeValue = en;
-          } else {
-            if (nd.__zh != null && nd.nodeValue !== nd.__zh) nd.nodeValue = nd.__zh;
-            delete nd.__en;
-          }
-        }
+        for (const nd of texts) this._applyText(nd, "nodeValue", isEn);
+        walkedText = true;
       } catch (e) { /* 退回元素掃描 */ }
     }
-    this._walkEl(root);
+    this._walkEl(root, isEn, !walkedText);
   },
 
-  _walkEl(el) {
-    if (!el) return;
-    const isEn = this.active();
-    const ATTRS = ["title", "placeholder", "data-desc", "aria-label"];
-    const names = (typeof el.getAttributeNames === "function") ? el.getAttributeNames() : Object.keys(el.attributes || {});
-    for (const a of ATTRS) {
-      if (names.indexOf(a) < 0) continue;
-      const v = el.getAttribute(a);
-      if (!v) continue;
+  _applyText(node, key, isEn) {
+    const value = node[key];
+    if (isEn) {
+      if (node.__zh == null || value !== node.__en) node.__zh = value;
+      const en = this.t(node.__zh);
+      node.__en = en;
+      if (value !== en) node[key] = en;
+    } else if (node.__en != null) {
+      if (value === node.__en && node.__zh != null && value !== node.__zh) node[key] = node.__zh;
+      delete node.__en;
+      delete node.__zh;
+    }
+  },
+
+  sourceAttribute(el, attr) {
+    const value = el.getAttribute(attr);
+    return value === el.__enAttr?.[attr] ? (el.__zhAttr?.[attr] ?? value) : value;
+  },
+
+  _applyAttr(el, attr, isEn) {
+    const value = el.getAttribute(attr);
+    const prevEn = el.__enAttr?.[attr];
+    const source = el.__zhAttr?.[attr];
+    if (isEn && value) {
       if (!el.__zhAttr) el.__zhAttr = {};
       if (!el.__enAttr) el.__enAttr = {};
-      if (isEn) {
-        if (el.__zhAttr[a] == null || (el.__enAttr[a] != null && v !== el.__enAttr[a])) {
-          el.__zhAttr[a] = v;
-        }
-        const en = this.t(el.__zhAttr[a]);
-        el.__enAttr[a] = en;
-        if (el.getAttribute(a) !== en) el.setAttribute(a, en);
-      } else {
-        if (el.__zhAttr[a] != null && v !== el.__zhAttr[a]) el.setAttribute(a, el.__zhAttr[a]);
-        delete el.__enAttr[a];
-      }
+      if (source == null || value !== prevEn) el.__zhAttr[attr] = value;
+      const en = this.t(el.__zhAttr[attr]);
+      el.__enAttr[attr] = en;
+      if (value !== en) el.setAttribute(attr, en);
+    } else {
+      if (value && value === prevEn && source != null && value !== source) el.setAttribute(attr, source);
+      if (el.__enAttr) delete el.__enAttr[attr];
+      if (el.__zhAttr) delete el.__zhAttr[attr];
+    }
+  },
+
+  _walkEl(el, isEn, scanLeafText) {
+    if (!el) return;
+    if (typeof el.getAttribute === "function") {
+      for (const attr of I18N_ATTRS) this._applyAttr(el, attr, isEn);
     }
     const kids = el.children || [];
-    for (let i = 0; i < kids.length; i++) this._walkEl(kids[i]);
-    // 無子元素的葉節點：mock DOM 沒有文字節點，用 textContent 近似
-    // （瀏覽器環境文字節點已由 TreeWalker 處理，這裡多半已是英文 → 不再變動）
-    if (!kids.length && typeof el.textContent === "string" && el.textContent) {
+    for (let i = 0; i < kids.length; i++) this._walkEl(kids[i], isEn, scanLeafText);
+    // 無 TreeWalker 的環境才以葉節點的 textContent 代替文字節點。
+    if (scanLeafText && !kids.length && typeof el.textContent === "string") {
       const tag = (el.tagName || "").toLowerCase();
-      if (tag === "script" || tag === "style") return;
-      if (isEn) {
-        if (el.__zh == null || (el.__en != null && el.textContent !== el.__en)) {
-          el.__zh = el.textContent;
-        }
-        const en = this.t(el.__zh);
-        el.__en = en;
-        if (el.textContent !== en) el.textContent = en;
-      } else {
-        if (el.__zh != null && el.textContent !== el.__zh) el.textContent = el.__zh;
-        delete el.__en;
-      }
+      if (tag !== "script" && tag !== "style") this._applyText(el, "textContent", isEn);
     }
   },
 
@@ -233,6 +246,10 @@ const I18N = {
       this._busy = true;
       try {
         for (const m of muts) {
+          if (m.type === "attributes") {
+            this._applyAttr(m.target, m.attributeName, this.active());
+            continue;
+          }
           for (const n of (m.addedNodes || [])) {
             if (n.nodeType === 1) this.apply(n);
             else if (n.parentNode) this.apply(n.parentNode);
@@ -245,7 +262,9 @@ const I18N = {
         this._busy = false;
       }
     });
-    this._obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+    this._obs.observe(document.body, {
+      childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: I18N_ATTRS,
+    });
   },
 
   /* ---------- 切換語言 ---------- */
@@ -264,6 +283,8 @@ const I18N = {
     if (typeof battle !== "undefined" && battle.active && typeof renderBattleSide === "function") {
       renderBattleSide();
     }
+    if (typeof updateHudDifficulty === "function") updateHudDifficulty();
+    if (typeof renderGuideText === "function") renderGuideText();
     if (typeof document !== "undefined" && document.body) this.apply(document.body);
     this.updateLanguageToggles();
     this.observe();

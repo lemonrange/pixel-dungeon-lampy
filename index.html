@@ -65,53 +65,61 @@
 <div class="screen active" id="screen-title">
   <div class="title-embers-layer" id="title-embers" aria-hidden="true"></div>
   <div class="title-command" id="title-command" data-panel="stats">
-    <div class="title-top-tools">
-      <button type="button" id="title-options-btn" class="options-trigger title-options-btn" data-open-options title="選項" aria-label="選項"><span class="px-inline-icon" aria-hidden="true" data-px-icon="gear"></span></button>
-      <button type="button" id="title-language-toggle" class="language-toggle title-language-toggle" data-language-toggle aria-label="切換為英文">EN</button>
-    </div>
-    <div class="title-command-main">
+    <header class="title-topbar">
       <div class="meta-title-hud"><span><span class="px-inline-icon" aria-hidden="true" data-px-icon="shard"></span> 餘燼碎晶 <b id="meta-shard-count">0</b></span></div>
-      <div class="title-logo-kicker">ROGUELIKE TACTICAL DECKBUILDER</div>
-      <h1 class="title-logo">◆ PIXEL DUNGEON ◆</h1>
-      <p class="title-sub">肉鴿卡牌 · 無盡深淵</p>
-      <div class="title-scene">
-        <span class="avatar" id="title-player"></span>
-        <span class="avatar" id="title-mascot"></span>
+      <div class="title-top-tools">
+        <button type="button" id="title-options-btn" class="options-trigger title-options-btn" data-open-options title="選項" aria-label="選項"><span class="px-inline-icon" aria-hidden="true" data-px-icon="gear"></span></button>
+        <button type="button" id="title-language-toggle" class="language-toggle title-language-toggle" data-language-toggle aria-label="切換為英文">EN</button>
       </div>
-      <button id="title-continue-btn" hidden>繼續冒險</button>
-      <button id="title-start-btn">開始冒險</button>
-      <p class="title-save-notice" id="active-save-notice" role="status" hidden></p>
-      <p class="title-save-notice" id="meta-save-notice" role="status" hidden></p>
-      <div class="meta-home-actions">
-        <button id="meta-workshop-btn"><span class="px-inline-icon" aria-hidden="true" data-px-icon="shard"></span> 餘燼工坊</button>
-        <button id="meta-codex-btn">地城圖鑑</button>
-        <button id="meta-tech-btn">餘燼科技樹</button>
-      </div>
-      <div class="title-guide">
-        <p class="title-guide-text" id="meta-lamp-line">我是燈燈！點擊「開始冒險」選擇難度，準備好再出發。</p>
-      </div>
-      <p class="title-hint">選擇路線、佈置陣型、擊敗怪物</p>
+    </header>
+    <div class="title-layout">
+      <section class="title-stage">
+        <h1 class="title-logo">◆ PIXEL DUNGEON ◆</h1>
+        <div class="title-scene">
+          <span class="avatar" id="title-player"></span>
+          <span class="avatar" id="title-mascot"></span>
+        </div>
+        <div class="title-guide">
+          <p class="title-guide-text" id="meta-lamp-line">我是燈燈！點擊「開始冒險」選擇難度，準備好再出發。</p>
+        </div>
+        <p class="title-save-notice" id="active-save-notice" role="status" hidden></p>
+        <p class="title-save-notice" id="meta-save-notice" role="status" hidden></p>
+        <div class="title-actions">
+          <button id="title-continue-btn" hidden>▶ 繼續冒險</button>
+          <button id="title-start-btn">⚔ 開始冒險</button>
+        </div>
+        <div class="meta-home-actions">
+          <button id="meta-workshop-btn"><span class="px-inline-icon" aria-hidden="true" data-px-icon="shard"></span> 餘燼工坊</button>
+          <button id="meta-codex-btn">📖 地城圖鑑</button>
+          <button id="meta-tech-btn">⚡ 餘燼科技樹</button>
+        </div>
+      </section>
+      <aside class="title-intel">
+        <div class="title-snapshot" id="title-run-snapshot" aria-live="polite"></div>
+        <div class="title-command-tabs" role="tablist" aria-label="戰術指揮所">
+          <button type="button" id="title-stats-tab" role="tab" aria-controls="title-stats" aria-selected="true">■ 戰績</button>
+          <button type="button" id="title-bounty-tab" role="tab" aria-controls="title-bounty" aria-selected="false" tabindex="-1">◆ 懸賞</button>
+        </div>
+        <div class="title-intel-panels">
+          <section class="title-command-panel" id="title-stats" aria-labelledby="title-stats-heading">
+            <h2 id="title-stats-heading">■ 冒險者戰績紀錄</h2>
+            <p>最高通關深度 <b id="meta-best-depth">0 / 33</b></p>
+            <p>標準五層通關 <b id="meta-title-clears">0 次</b></p>
+            <p>無盡最高樓層 <b id="meta-title-endless">尚無紀錄</b></p>
+            <p id="meta-career">通關 0 · 擊殺 0 · 單次熔合 0</p>
+            <p>最高深淵烙印 <b id="meta-title-crest">尚無烙印</b></p>
+            <div id="meta-lane-wall" class="meta-lane-wall" aria-live="polite"></div>
+          </section>
+          <section class="title-command-panel" id="title-bounty" aria-labelledby="title-bounty-heading">
+            <h2 id="title-bounty-heading">◆ 燈燈的地城懸賞</h2>
+            <p>目前配置戒律深度 <b id="meta-title-bounty-depth">0 / 33</b></p>
+            <p>已領戒律首通懸賞 <b id="meta-title-bounty">0 / 55 碎晶</b></p>
+            <p>目前深度首通可領 <b id="meta-title-bounty-due">+0 碎晶</b></p>
+            <p>階梯規則 <b id="meta-title-bounty-tiers">Ⅰ +20／Ⅱ +35／Ⅲ +55</b></p>
+          </section>
+        </div>
+      </aside>
     </div>
-    <div class="title-command-tabs" role="tablist" aria-label="戰術指揮所">
-      <button type="button" id="title-stats-tab" role="tab" aria-controls="title-stats" aria-selected="true">■ 戰績</button>
-      <button type="button" id="title-bounty-tab" role="tab" aria-controls="title-bounty" aria-selected="false" tabindex="-1">◆ 懸賞</button>
-    </div>
-    <section class="title-command-panel" id="title-stats" aria-labelledby="title-stats-heading">
-      <h2 id="title-stats-heading">■ 冒險者戰績紀錄</h2>
-      <p>最高通關深度 <b id="meta-best-depth">0 / 33</b></p>
-      <p>標準五層通關 <b id="meta-title-clears">0 次</b></p>
-      <p>無盡最高樓層 <b id="meta-title-endless">尚無紀錄</b></p>
-      <p id="meta-career">通關 0 · 擊殺 0 · 單次熔合 0</p>
-      <p>最高深淵烙印 <b id="meta-title-crest">尚無烙印</b></p>
-      <div id="meta-lane-wall" class="meta-lane-wall" aria-live="polite"></div>
-    </section>
-    <section class="title-command-panel" id="title-bounty" aria-labelledby="title-bounty-heading">
-      <h2 id="title-bounty-heading">◆ 燈燈的地城懸賞</h2>
-      <p>目前配置戒律深度 <b id="meta-title-bounty-depth">0 / 33</b></p>
-      <p>已領戒律首通懸賞 <b id="meta-title-bounty">0 / 55 碎晶</b></p>
-      <p>目前深度首通可領 <b id="meta-title-bounty-due">+0 碎晶</b></p>
-      <p>階梯規則 <b id="meta-title-bounty-tiers">Ⅰ +20／Ⅱ +35／Ⅲ +55</b></p>
-    </section>
   </div>
 </div>
 
@@ -265,7 +273,9 @@
 
 <!-- ===== 地圖（置中無外框＋由底層往上＋90° 折線＋兩段式點擊） ===== -->
 <div class="screen" id="screen-map">
-  <div id="map"></div>
+  <div class="map-route-scroll">
+    <div id="map"></div>
+  </div>
   <div class="lamp-map-dock" id="lamp-map-dock">
     <button class="lamp-sprite-button" id="lamp-map-sprite" type="button" aria-label="點擊燈燈切換陪伴台詞"></button>
     <div class="lamp-speech-bubble" id="lamp-map-message" role="status" aria-live="polite"></div>
@@ -308,10 +318,6 @@
           <!-- v1.7.25：真傷濺射拆解（嵌在面板底部，無真傷時整列隱藏） -->
           <div class="splash-breakdown hidden" id="splash-breakdown"></div>
         </div>
-        <div class="side-card" id="side-relic-card">
-          <p class="side-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_relic_gem"></span> 聖物</p>
-          <div id="side-relic-body"></div>
-        </div>
       </div>
       <div class="bv-side bv-monster">
         <div class="label">
@@ -328,12 +334,30 @@
           <!-- v1.7.27：真傷預扣文字標（硬邊紅牌，貼在血條右上） -->
           <div class="hp-true-tag hidden" id="monster-hp-true-tag"></div>
         </div>
+        <!-- 敵我對比：玩家行動值＋護盾橫條，緊貼怪物血條正下方 -->
+        <div class="bv-dual-hp" id="bv-dual-hp" aria-hidden="true">
+          <span class="dual-hp-tag">你</span>
+          <div class="dual-hp-track">
+            <div class="dual-hp-fill" id="dual-player-hp-fill"></div>
+            <div class="dual-hp-shield" id="dual-player-shield-fill"></div>
+          </div>
+          <span class="dual-hp-num" id="dual-player-hp-num">0</span>
+        </div>
       </div>
     </div>
 
-    <!-- 右側戰情面板（v1.3.6 排版整修）：乘區與戰報在上方，怪物特性卡在下方；
+    <!-- 小螢幕情報分頁膠囊（<1024 顯示；桌面隱藏） -->
+    <div class="battle-mobile-tabs" id="battle-mobile-tabs" role="tablist" aria-label="戰鬥情報">
+      <button type="button" data-mtab="fuse" aria-selected="true">熔合</button>
+      <button type="button" data-mtab="trait">特性</button>
+      <button type="button" data-mtab="relic">聖物</button>
+      <button type="button" data-mtab="mult">乘區·戰報</button>
+      <div class="battle-mobile-drawer" id="battle-mobile-drawer"></div>
+    </div>
+
+    <!-- 右側戰情面板（v1.3.6 排版整修）：戰報鈕在最上方，往下依序是怪物特性卡、聖物欄，
          各區塊等寬同欄，形成一整條垂直面板；日誌展開時往下推，不蓋住卡片。
-         v1.5.3：DAMAGE 總傷害框位於面板最底（僅結算期間出現，見下方註解） -->
+         v1.5.3：DAMAGE 總傷害框是面板最底的第 5 塊（僅結算期間出現，見下方註解） -->
     <div id="battle-side">
       <!-- v1.7.25：純乘區狀態徽章（只亮燈，不顯示最終傷害算式）＋開關（localStorage 記憶） -->
       <div id="mult-zone-bar">
@@ -360,7 +384,11 @@
           <p class="monster-trait" id="monster-trait"></p>
         </div>
       </div>
-      <!-- v1.5.3：DAMAGE 總傷害框位於怪物特性卡下方（側欄最底，出現時不推擠其他卡片）。
+      <div class="side-card" id="side-relic-card">
+        <p class="side-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_relic_gem"></span> 聖物</p>
+        <div id="side-relic-body"></div>
+      </div>
+      <!-- v1.5.3：DAMAGE 總傷害框從怪物血條下方搬到聖物卡下方（側欄最底，出現時不推擠其他卡片）。
            平時（佈陣／手動放下棋盤檢視）display:none，只有「確認攻擊」結算演出期間
            （#battle-view.is-resolving）才浮現，詳見 CSS「DAMAGE 總傷害框」段。 -->
       <div class="damage-panel" id="damage-panel">
@@ -425,15 +453,33 @@
 <!-- ===== 商店 ===== -->
 <div class="screen" id="screen-shop">
   <h2>商店</h2>
-  <p class="hint">購買卡牌／服務／永久強化；錢太多就重新進貨或 ★+2 直升</p>
-  <div class="shop-shelf-heads" aria-hidden="true">
-    <span class="shop-head-supply">補給與戰鬥卡牌</span>
-    <span class="shop-head-service">卡組強化與改造服務</span>
+  <div class="shop-tabs" id="shop-tabs" role="tablist" aria-label="商店分類">
+    <button type="button" id="shop-tab-supply" role="tab" aria-controls="shop-panel-supply" aria-selected="true"><span>🃏 補給卡牌</span><span class="shop-tab-count">0</span></button>
+    <button type="button" id="shop-tab-relics" role="tab" aria-controls="shop-panel-relics" aria-selected="false" tabindex="-1"><span>💎 聖物專櫃</span><span class="shop-tab-count">0</span></button>
+    <button type="button" id="shop-tab-services" role="tab" aria-controls="shop-panel-services" aria-selected="false" tabindex="-1"><span>⚒️ 改造與換物</span><span class="shop-tab-count">0</span></button>
   </div>
-  <div class="card-row" id="shop-items"></div>
-  <div class="passive-row" id="shop-passives"></div>
+  <div class="shop-rail">
+    <section class="shop-counter" id="shop-panel-supply" role="tabpanel" aria-labelledby="shop-tab-supply" tabindex="0">
+      <div class="shop-counter-body">
+        <div class="card-row" id="shop-items"></div>
+      </div>
+    </section>
+    <section class="shop-counter" id="shop-panel-relics" role="tabpanel" aria-labelledby="shop-tab-relics" tabindex="0" hidden>
+      <div class="shop-counter-body">
+        <section class="shop-shelf shop-relic-shelf">
+          <h3 class="shop-shelf-heading">聖物專櫃</h3>
+          <div class="passive-row" id="shop-passives"></div>
+        </section>
+      </div>
+    </section>
+    <section class="shop-counter" id="shop-panel-services" role="tabpanel" aria-labelledby="shop-tab-services" tabindex="0" hidden>
+      <div class="shop-counter-body">
+        <div class="card-row" id="shop-service-items"></div>
+      </div>
+    </section>
+  </div>
   <div class="shop-actions" id="shop-actions">
-    <button id="shop-refresh-btn"><span>重新進貨</span> <span class="px-price"><span class="px-inline-icon" aria-hidden="true" data-px-icon="coin"></span><span>15</span><span class="px-price-unit">金幣</span></span></button>
+    <button id="shop-refresh-btn"><span aria-hidden="true">🔄</span> <span>重新進貨</span> <span class="px-price"><span class="px-inline-icon" aria-hidden="true" data-px-icon="coin"></span><span>15</span><span class="px-price-unit">金幣</span></span></button>
     <button id="shop-leave-btn">離開商店</button>
   </div>
 </div>
@@ -444,9 +490,16 @@
   <p class="rest-ap" id="rest-ap"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_ember_flame"></span> 營火燒得正旺：本次休息只能擇一行動</p>
   <p class="hint">每個行動消耗 1 行動點；用完或按「出發」離開</p>
   <div class="rest-choices">
-    <button id="rest-heal-btn" data-desc="休整：回復 40% 最大行動值；若行動值已滿，改為最大行動值 +5"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_ember_flame"></span> 休整（回復行動值）</button>
-    <button id="rest-forge-btn" data-desc="鍛造：從牌組挑一張卡直接 ★+1 升星">鍛造（★+1 一張卡）</button>
-    <button id="rest-purify-btn" data-desc="淨化：永久移除一張卡並獲得 10 金幣（牌組至少保留 4 張）">淨化（刪 1 張＋10 金幣）</button>
+    <button id="rest-heal-btn" data-desc="休整：回復 40% 最大行動值；若行動值已滿，改為最大行動值 +5">
+      <strong><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_ember_flame"></span> 休整</strong>
+      <span class="rest-choice-detail" id="rest-heal-detail">回復行動值</span>
+    </button>
+    <button id="rest-forge-btn" data-desc="鍛造：從牌組挑一張卡直接 ★+1 升星">
+      <strong>鍛造</strong><span class="rest-choice-detail">★+1 一張卡</span>
+    </button>
+    <button id="rest-purify-btn" data-desc="淨化：永久移除一張卡並獲得 10 金幣（牌組至少保留 4 張）">
+      <strong>淨化</strong><span class="rest-choice-detail">刪 1 張＋10 金幣</span>
+    </button>
   </div>
   <button id="rest-depart-btn"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_depart_boot"></span> 出發（結束休息）</button>
 </div>
@@ -456,7 +509,24 @@
   <h2 id="deck-title">選擇要升級的卡</h2>
   <p class="hint" id="deck-msg"></p>
   <div id="deck-list"></div>
-  <button id="deck-cancel-btn">取消</button>
+  <div class="forge-slip">
+    <h3 class="forge-slip-title">鍛造效果預覽</h3>
+    <section id="forge-preview" hidden aria-live="polite">
+      <h4 class="forge-preview-name"></h4>
+      <div class="forge-preview-step">
+        <h5>目前效果</h5><strong class="forge-stat-before"></strong>
+        <div class="forge-effect-values"></div>
+        <p class="forge-effect-desc"></p>
+      </div>
+      <div class="forge-preview-step forge-preview-result">
+        <h5>升級後效果</h5><strong class="forge-stat-after"></strong>
+        <div class="forge-effect-values"></div>
+        <p class="forge-effect-desc"></p>
+      </div>
+    </section>
+    <div id="forge-confirm"></div>
+    <button id="deck-cancel-btn">取消</button>
+  </div>
 </div>
 
 <!-- ===== 輪次結算（無盡模式） ===== -->

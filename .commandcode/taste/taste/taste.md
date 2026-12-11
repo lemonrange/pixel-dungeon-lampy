@@ -1,0 +1,11 @@
+# Taste
+- Treats `pixel-dungeon-main/` and other variant/archive folders as off-limits: read and modify only files under the workspace root, and never touch those copies. Confidence: 0.7
+- Writes in Traditional Chinese (繁體中文) and expects replies in the same language. Confidence: 0.75
+- Wants terse reporting: go straight to locating and fixing code, skip defensive disclaimers and long analysis, and summarize with a few lines (he caps it explicitly, e.g. 3–4 lines) listing changed files + line numbers + function names. Confidence: 0.9
+- Expects edits to modified JS to be syntax-verified (`node --check`) before reporting, with the check result stated in the report. Confidence: 0.7
+- Refactors must be non-breaking: keep every existing DOM ID, event binding, and behavior intact while restructuring markup/CSS, and verify element IDs still appear exactly once. Confidence: 0.7
+- When handing over a structure/spec (layout sketches, size values, breakpoint tables), treats it as reference only: expects the work to be adapted to the project's real HTML/DOM classes and rendering logic, never copied verbatim with placeholder or fake data. Confidence: 0.6
+- Insists every screen fit inside one viewport with no scrolling (`100dvh`-based, `flex:1` + stretched rows instead of fixed heights, dock/action bar pinned to the bottom) on desktop, tablet and mobile alike — clipping text, horizontal overflow, hidden controls, or large vertical dead space counts as a bug. Confidence: 0.7
+- Panels expanded from a tab/button row must appear as a floating drawer anchored directly under that row (`position: absolute` under a `position: relative` wrapper) instead of being reflowed elsewhere or pushing surrounding layout (e.g. the game board) around; clicking the already-active tab must collapse it again. Confidence: 0.55
+- Treats low-contrast text as a bug: labels/titles must be legible, so dark panel backgrounds with bright accent text (`#0d1f36` bg + `#facc15` text or similar) rather than light backgrounds with pale yellow/orange text. Confidence: 0.5
+- For animations, restricts CSS to GPU-composited properties only: `transform` and `opacity`; explicitly forbids animating `box-shadow`, `width`/`height`, or `top`/`left` (fake borders/outlines via pseudo-elements instead). Confidence: 0.8

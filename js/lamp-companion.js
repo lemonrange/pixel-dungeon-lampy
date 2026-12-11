@@ -220,7 +220,7 @@ function renderLampTradeOffer(screen) {
   const place = screen === "rest" ? "rest" : "shop";
   let view = lampTradeViews[place];
   if (!view) {
-    const anchor = document.getElementById(place === "rest" ? "rest-ap" : "shop-items");
+    const anchor = document.getElementById(place === "rest" ? "rest-ap" : "shop-service-items");
     if (!anchor) return null;
     const host = document.createElement("section");
     host.id = "lamp-trade-" + place;
@@ -280,7 +280,7 @@ function renderLampTradeOffer(screen) {
   }
 
   if (typeof __test === "undefined") {
-    const anchor = document.getElementById(place === "rest" ? "rest-ap" : "shop-items");
+    const anchor = document.getElementById(place === "rest" ? "rest-ap" : "shop-service-items");
     const parent = anchor && (anchor.parentNode || anchor);
     if (parent && parent.children && Array.prototype.indexOf.call(parent.children, view.host) < 0) {
       if (parent !== anchor && typeof parent.insertBefore === "function") {
@@ -460,6 +460,7 @@ function openLampCampfire() {
   const panel = document.createElement("section");
   panel.className = "lamp-campfire-panel";
   const mascot = document.createElement("div");
+  mascot.className = "lamp-campfire-mascot";
   mascot.innerHTML = createLampSvg(48);
   const title = document.createElement("h2");
   title.textContent = "燈燈營火奇遇";
@@ -475,7 +476,12 @@ function openLampCampfire() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "lamp-campfire-choice";
-    button.textContent = option.title + "｜" + option.detail;
+    const name = document.createElement("strong");
+    name.textContent = option.title;
+    const detail = document.createElement("span");
+    detail.textContent = option.detail;
+    button.appendChild(name);
+    button.appendChild(detail);
     button.onclick = () => chooseLampCampfireBlessing(option.key);
     choices.appendChild(button);
   });

@@ -243,7 +243,7 @@ function closeDeckDrawerPopup(overlay, content, onClosed, options) {
   return true;
 }
 
-function discardDeckDrawerPopup(overlay) {
+function discardDeckDrawerPopup(overlay, remove = true) {
   if (!overlay) return;
   const state = overlay.__deckDrawerState;
   if (state && state.timer) clearTimeout(state.timer);
@@ -257,7 +257,7 @@ function discardDeckDrawerPopup(overlay) {
     overlay.classList.remove("deck-drawer-open", "is-entering", "is-leaving");
     overlay.classList.add("hidden");
   }
-  if (overlay.remove) overlay.remove();
+  if (remove && overlay.remove) overlay.remove();
 }
 
 function cleanupReturnToTitle() {
@@ -352,8 +352,9 @@ function activateScreen(name) {
     else syncMapWirePositions();
   }
   if (name !== "shop") { clearEl("shop-items"); clearEl("shop-passives"); }
-  if (name !== "reward") clearEl("reward-cards");
-  if (name !== "deck") clearEl("deck-list");
+  // 返回勝利畫面時沿用同一組獎勵，離開升級流程後才清除。
+  if (name !== "reward" && !(name === "deck" && run.deckScreenMode === "reward")) clearEl("reward-cards");
+  if (name !== "deck") { clearEl("deck-list"); clearEl("forge-confirm"); }
   if (name === "title") {
     if (typeof cleanupReturnToTitle === "function") cleanupReturnToTitle();
     if (typeof renderContinueAdventure === "function") renderContinueAdventure();
@@ -1019,10 +1020,8 @@ function getRunRelics() {
  *   頂列 DECK 與「流派 · 聖物 X/5」點擊開啟；遮罩或關閉鈕返回地圖。
  * ============================================================ */
 function hudDeckTileHtml(card) {
-  const view = Object.assign({}, card);
-  if (view.type === "number" && view.value == null && view.min != null) view.value = view.min;
-  if (typeof miniCardTileHtml === "function") return miniCardTileHtml(view, "hud-tile");
-  let html = (typeof cardHtml === "function") ? cardHtml(view) : String(cardName(view));
+  if (typeof miniCardTileHtml === "function") return miniCardTileHtml(card, "hud-tile");
+  let html = (typeof cardPreviewHtml === "function") ? cardPreviewHtml(card) : String(cardName(card, { source: true }));
   html = String(html).replace(/(class="card [a-z]+) big/, "$1");
   return '<div class="hud-tile">' + html + "</div>";
 }
@@ -1066,8 +1065,8 @@ function openLoadoutDetails() {
   const lo = (typeof starterLoadoutById === "function") ? starterLoadoutById(run.loadoutId) : null;
   rows.push('<p class="hud-detail-h">起手配置</p>');
   if (lo) {
-    rows.push('<p class="hud-detail-row">' + lo.id + ". " + lo.name + "（HP " + lo.hp + " · 手牌 " + lo.handBase +
-      " · 每回合放 " + lo.playLimit + " · 初始 " + lo.gold + 'G）</p>');
+    rows.push(`<p class="hud-detail-row"><span>${lo.id}. ${lo.name}</span>（HP ${lo.hp} · <span>手牌 ${lo.handBase}</span>` +
+      ` · <span>不限放牌數</span> · <span>初始 ${lo.gold}G</span>）</p>`);
     rows.push(`<p class="hud-detail-row"><span>起手聖物：</span><span class="px-inline-icon" aria-hidden="true">${getRelicIconSvg(lo.relic.id || lo.relic.icon)}</span> <span>${lo.relic.name}</span>（<span>${lo.relic.desc}</span>）</p>`);
   } else {
     rows.push('<p class="hud-detail-row hud-detail-none">本局未選擇起手配置</p>');
@@ -1088,7 +1087,7 @@ function openLoadoutDetails() {
     const n = (run.passives && run.passives[g.key]) || 0;
     if (n > 0) {
       anyPassive = true;
-      rows.push('<p class="hud-detail-row">' + g.icon + " " + g.name + " ×" + n + "（" + g.desc + "）</p>");
+      rows.push(`<p class="hud-detail-row">${pxInlineIcon(g.icon)} <span>${g.name}</span> ×${n}（<span>${g.desc}</span>）</p>`);
     }
   });
   if (!anyPassive) rows.push('<p class="hud-detail-row hud-detail-none">尚未購買</p>');
@@ -1099,7 +1098,11 @@ function openLoadoutDetails() {
   let anyShrine = false;
   labels.forEach(pair => {
     const v = sp[pair[0]] || 0;
-    if (v) { anyShrine = true; rows.push('<p class="hud-detail-row">' + pair[1] + " +" + v + '</p>'); }
+    if (v) {
+      const amount = pair[0] === "weaken" ? `${Math.round(v * 100)}%` : `+${v}`;
+      anyShrine = true;
+      rows.push(`<p class="hud-detail-row"><span>${pair[1]}</span> ${amount}</p>`);
+    }
   });
   if (!anyShrine) rows.push('<p class="hud-detail-row hud-detail-none">目前沒有待生效權能</p>');
   if (body) body.innerHTML = rows.join("");
@@ -1122,10 +1125,6 @@ let mapNodeEls = {};
 let mapWireEls = [];
 let mapWireSvg = null;
 let mapPanelBound = false;
-
-function mapT(text) {
-  return (typeof I18N !== "undefined" && I18N && I18N.t) ? I18N.t(text) : text;
-}
 
 function mapQuickMotion() {
   const quick = typeof OPTIONS !== "undefined" && OPTIONS &&
@@ -1342,7 +1341,8 @@ function renderMap() {
       const isCurrent = run.layer === l && run.nodeIndex === i;
       const isDone = isNodeDone(l, i);
       const nodeIcon = node.type === "lamp-campfire" ? NODE_ICONS.rest : NODE_ICONS[node.type];
-      const nodeName = node.type === "lamp-campfire" ? "燈燈營火" : NODE_NAMES[node.type];
+      const sourceName = typeof I18N !== "undefined" && I18N.sourceData("nodes", node.type);
+      const nodeName = node.type === "lamp-campfire" ? "燈燈營火" : sourceName || NODE_NAMES[node.type];
       el.className = "node" + (isReachable ? " reachable" : "") +
         (isDone ? " done" : "") + (isCurrent ? " current" : "") +
         (node.type === "boss" ? " is-boss" : "");
@@ -1351,7 +1351,7 @@ function renderMap() {
       el.innerHTML = `<div class="node-front">${pxSvg(nodeIcon)}` +
         `<div class="nlabel">${nodeName}</div></div>` +
         (isReachable
-          ? `<div class="node-back"><span>LOCK</span><span>${mapT("出發")}</span></div>`
+          ? `<div class="node-back"><span>LOCK</span><span>出發</span></div>`
           : "");
 
       mapNodeEls[`${l}-${i}`] = el;
@@ -1414,6 +1414,8 @@ function renderMap() {
   syncMapMotionState();
   if (typeof requestAnimationFrame === "function") requestAnimationFrame(syncMapWirePositions);
   else syncMapWirePositions();
+  // 樓層行距隨容器伸展後再對齊一次連線座標。
+  if (typeof setTimeout === "function") setTimeout(syncMapWirePositions, 120);
   scheduleFitScale();
 }
 
@@ -1422,7 +1424,7 @@ const NODE_HOLD_MS = 1500;   // v1.7.24：翻轉後停留——維持鎖定格�
 const NODE_LAUNCH_MS = NODE_FLIP_MS + NODE_HOLD_MS + 60;   // 之後才交給雙閘轉場
 let nodeLaunchBusy = false;
 
-function enterNode(layer, index) {
+function enterNode(layer, index, openScene) {
   run.layer = layer;
   run.nodeIndex = index;
   beginLiftTravel();
@@ -1433,6 +1435,7 @@ function enterNode(layer, index) {
   if (!last || last.layer !== layer || last.index !== index) run.path.push({ layer, index });
   const node = run.map[layer][index];
   updateHud();
+  if (typeof openScene === "function") return openScene();
   if (node.type === "battle") startBattle("normal");
   else if (node.type === "elite") startBattle("elite");
   else if (node.type === "boss") startBattle("boss");

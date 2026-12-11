@@ -63,12 +63,8 @@ function metaSetText(element, text) {
   element.textContent = text;
 }
 function metaTranslate(text) {
-  if (typeof text !== "string" || !metaIsEnglish() || typeof LANG_EN === "undefined") return text;
-  return LANG_EN.ui[text]
-    || text.replace(/^一般戰勝賞金 −([\d.]+)%$/, "Base victory gold −$1%")
-      .replace(/^戰後行動值回復 −([\d.]+)%$/, "Post-battle action recovery −$1%")
-      .replace(/^每回合至多封鎖 (\d+) 個空格，不封最後一格$/, "Seal up to $1 empty cells per turn, never the last open cell")
-      .replace(/^第 2 回合起，每 4 回合的前 (\d+) 回合少補 1 張牌（有缺額至少補 1 張）$/, "From turn 2, draw 1 fewer on the first $1 of every 4 turns (draw at least 1 when refilling)");
+  if (!metaIsEnglish()) return text;
+  return typeof I18N !== "undefined" ? I18N.t(text) : text;
 }
 // 各組一階的實際懲罰（百分比或整數）；描述、戰鬥與 RDI 共用。
 const META_EDICT_STEPS = Object.freeze([6, 5, 8, 1, 1, 1, 12, 6.5, 6.5, 2.5, 3]);

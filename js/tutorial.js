@@ -263,13 +263,20 @@ function triggerGuideTapAdvance() {
   }, true);
 })();
 
+let guideTextSource = null;
+
+function renderGuideText() {
+  if (guideTextSource == null) return;
+  const txt = document.getElementById("guide-text");
+  if (!txt) return;
+  // 先翻譯含 ** 標記的整句，再產生高亮，避免被拆成多個文字節點。
+  const text = typeof I18N !== "undefined" && I18N.active() ? I18N.t(guideTextSource) : guideTextSource;
+  txt.textContent = guidePlain(text);
+  if ("innerHTML" in txt) txt.innerHTML = guideMarkup(text);
+}
+
 // 顯示提示框；btnText 為空時不顯示按鈕（靠玩家動作推進）；onTapAdvance 有值時點擊任意處即可進入下一步
 function showGuide(text, focusId, btnText, onTapAdvance) {
-  // v1.5.6：英文模式把教學文案（含 ** 高亮標記的 key）換成 EN，guideMarkup 照常渲染紅色粗體
-  if (typeof I18N !== "undefined" && I18N.active && I18N.active()) {
-    text = I18N.t(text);
-    if (btnText) btnText = I18N.t(btnText);
-  }
   const box = document.getElementById("guide");
   if (!box) return;
   clearGuideTapAdvance();
@@ -295,14 +302,8 @@ function showGuide(text, focusId, btnText, onTapAdvance) {
   } else {
     box.classList.remove("hidden");
   }
-  const txt = document.getElementById("guide-text");
-  if (txt) {
-    // 先寫純文字（無 innerHTML 的環境／測試可讀），再渲染亮色粗體高亮
-    txt.textContent = guidePlain(text);
-    if (typeof txt.innerHTML === "string" || "innerHTML" in txt) {
-      txt.innerHTML = guideMarkup(text);
-    }
-  }
+  guideTextSource = text;
+  renderGuideText();
   const btn = document.getElementById("guide-btn");
   if (btn) {
     if (btnText) {
@@ -316,6 +317,7 @@ function showGuide(text, focusId, btnText, onTapAdvance) {
 }
 
 function hideGuide() {
+  guideTextSource = null;
   clearGuideTapAdvance();
   const box = document.getElementById("guide");
   if (box) {
@@ -691,7 +693,7 @@ function showSummaryPage(i) {
   tutorial.summaryIndex = i;
   const last = TUTORIAL_SUMMARY.length - 1;
   const page = TUTORIAL_SUMMARY[i] || TUTORIAL_SUMMARY[last];
-  showGuide(page.text, page.focus, i >= last ? "完成教學，前往地圖" : "下一步", () => tutorialNext());
+  showGuide(page.text, page.focus, i >= last ? "完成教學，返回主畫面" : "下一步", () => tutorialNext());
 }
 
 // 總結翻頁（guide-btn 綁定在 main.js）：還沒翻完 → 下一頁；翻完 → 結束教學

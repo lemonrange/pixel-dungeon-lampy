@@ -341,15 +341,24 @@ function fusionTrueBonus(mergeIndex, opts) {
   return Math.min(FUSION_TRUE_BONUS_CAP, Math.max(0, bonus));
 }
 
+function fusionSplashBase(a, b) {
+  const isNonNumberMaterial = card => card?.type === "mech" || card?.type === "func";
+  if (isNonNumberMaterial(a) && isNonNumberMaterial(b)) {
+    const stars = Math.max(0, a.level || 0) + Math.max(0, b.level || 0);
+    return Math.min(8, 2 + Math.floor(stars / 2));
+  }
+  return Math.max(0, ((a && a.min) || 0) + ((b && b.min) || 0));
+}
+
 function fusionSplashDamage(a, b, mergeIndex, opts) {
-  const base = Math.max(0, ((a && a.min) || 0) + ((b && b.min) || 0));
+  const base = fusionSplashBase(a, b);
   if (base <= 0) return 0;
   return base + fusionTrueBonus(mergeIndex, opts);
 }
 
 // 預覽與實際濺射共用修正後的基礎、成長與聖物加成。
 function fieldMergeSplashProfile(a, b, mergeIndex) {
-  const rawBase = Math.max(0, ((a && a.min) || 0) + ((b && b.min) || 0));
+  const rawBase = fusionSplashBase(a, b);
   const base = Math.max(0, rawBase - abyssBattleAmount(4));
   const bonus = rawBase > 0
     ? fusionTrueBonus(mergeIndex, { shrine: (battle.shrineFusionJump || 0) > 0 }) : 0;
@@ -454,7 +463,7 @@ function _applyFieldMergeSplash(a, b, mergeCount) {
     const hpBefore = battle.monsterHp;
     const targets = aliveEnemyPieces();
     targets.forEach(p => {
-      p.hp = Math.max(0, (p.hp || 0) - splash);
+      applyEnemyHpLoss(p, splash, true);
       if (p.hp <= 0) p.pendingKill = true;
     });
     if (typeof syncMonsterHpFromPieces === "function") syncMonsterHpFromPieces();
@@ -1595,7 +1604,7 @@ async function _settlePlayerVolleyPhase(result, settleGen, mAvatar, pAvatar) {
           if (battle.monsterHp <= 0) return;
           const dmg = shots[i].label;
           const hpBefore = battle.monsterHp;
-          piece.hp = Math.max(0, piece.hp - dmg);
+          applyEnemyHpLoss(piece, dmg);
           if (piece.hp <= 0) killEnemyPiece(piece);
           syncMonsterHpFromPieces();
           rememberLethalMonsterHud(hpBefore);
@@ -1716,7 +1725,8 @@ async function _settlePlayerVolleyPhase(result, settleGen, mAvatar, pAvatar) {
 
 function _applyEnemyReflectDamage(piece, damage, mAvatar, pAvatar) {
   const hpBefore = battle.monsterHp;
-  piece.hp = Math.max(0, piece.hp - damage);
+  // 絕對反擊與塔盾紋章的反彈是直接扣血的真傷。
+  applyEnemyHpLoss(piece, damage, true);
   if (piece.hp <= 0) killEnemyPiece(piece);
   syncMonsterHpFromPieces();
   rememberLethalMonsterHud(hpBefore);
@@ -1742,7 +1752,8 @@ async function _settleMonsterCounterPhase(settleGen, mAvatar, pAvatar) {
   const finishReflectVictory = async () => {
     if (settleGen !== battle.animGen || !battle.active) return "stale";
     removeShieldAura();
-    await playMonsterDeath();
+    // 晶裂用獨立圖層；與勝利 HUD 同時播完後才清場。
+    await Promise.all([playMonsterDeath(), waitForEnemyCrystalShatters()]);
     if (settleGen !== battle.animGen || !battle.active) return "stale";
     consumeResolvedBoardItems();
     releaseSettlementLock();
@@ -2065,7 +2076,8 @@ async function runAttackSettlement(result) {
 
   if (battle.monsterHp <= 0) {
     if (settleGen !== battle.animGen || !battle.active) return;
-    await playMonsterDeath();
+    // 晶裂用獨立圖層；與勝利 HUD 同時播完後才清場。
+    await Promise.all([playMonsterDeath(), waitForEnemyCrystalShatters()]);
     if (settleGen !== battle.animGen || !battle.active) return;
     consumeResolvedBoardItems();
     releaseSettlementLock();
@@ -2322,12 +2334,12 @@ function openEliteBossReward(savedPool = null, goldEarned = 0) {
   pool.forEach(tpl => {
     const card = makeCard({ ...tpl }, tpl.level || 0);
     const div = document.createElement("div");
-    div.innerHTML = cardHtml(card);
+    div.innerHTML = cardPreviewHtml(card);
     const el = div.firstChild;
-    setChoiceCardTip(el, card, "點擊加入牌組");
+    el.setAttribute("data-desc", cardPreviewDesc(card) + " ／ 點擊加入牌組");
     el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
-      showConfirm(`確定將「${cardName(card)}」加入牌組？`, () => pickRewardCard(tpl), "確定加入");
+      showConfirm(`確定將「${cardPreviewName(card)}」加入牌組？`, () => pickRewardCard(tpl), "確定加入");
     });
     row.appendChild(div);
   });

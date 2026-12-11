@@ -79,6 +79,18 @@ function resetDevSecretProgress() {
   devLastTapAt = 0;
 }
 
+const DEV_NODE_SHORTCUTS = [
+  ["goBattle", "battle", "🗡️ 普通戰鬥"],
+  ["goElite", "elite", "💀 精英戰鬥"],
+  ["goBoss", "boss", "👹 BOSS 戰"],
+  ["goShop", "shop", "🏪 商店"],
+  ["goRest", "rest", "🏕️ 休息點"],
+  ["goForge", "forge", "⚒️ 鍛造爐"],
+  ["goShrine", "shrine", "⛲ 聖泉"],
+  ["goCampfire", "lamp-campfire", "🏮 燈燈營火"],
+  ["goReward", "reward", "🏆 戰鬥勝利獎勵"],
+];
+
 function ensureDevToolsModal() {
   let modal = document.getElementById("dev-tools-modal");
   if (modal) return modal;
@@ -112,13 +124,13 @@ function ensureDevToolsModal() {
         '<button type="button" class="dev-btn" data-dev="halfEnemyHp">敵方 -50% HP</button>' +
         '<button type="button" class="dev-btn" data-dev="refillHand">手牌補滿</button>' +
       '</div>' +
-      '<div class="dev-section-title">節點與進度跳轉</div>' +
+      '<div class="dev-section-title">前往指定節點</div>' +
+      '<div class="dev-grid dev-node-grid">' +
+        DEV_NODE_SHORTCUTS.map(([action, , label]) =>
+          `<button type="button" class="dev-btn" data-dev="${action}">${label}</button>`).join("") +
+      '</div>' +
+      '<div class="dev-section-title">進度調整</div>' +
       '<div class="dev-grid">' +
-        '<button type="button" class="dev-btn" data-dev="goShop">開商店</button>' +
-        '<button type="button" class="dev-btn" data-dev="goForge">開鍛造爐</button>' +
-        '<button type="button" class="dev-btn" data-dev="goShrine">開聖泉</button>' +
-        '<button type="button" class="dev-btn" data-dev="goCampfire">開燈燈營火</button>' +
-        '<button type="button" class="dev-btn dev-btn-danger" data-dev="goBoss">進 BOSS 戰</button>' +
         '<button type="button" class="dev-btn" data-dev="cyclePlus">輪次 +1</button>' +
         '<button type="button" class="dev-btn" data-dev="depthPlus">深淵深度 +5</button>' +
         '<button type="button" class="dev-btn" data-dev="clearRunSave">清除本局存檔</button>' +
@@ -185,7 +197,42 @@ function upgradeCardToStar(card, targetStar) {
   return true;
 }
 
+function jumpDevNode(target) {
+  const inRun = run.runId && run.runId !== activeRejectedRunId && run.map?.length && run.deck?.length &&
+    desiredScreen !== "title" && desiredScreen !== "end";
+  closeDevToolsModal();
+  if (typeof tutorial !== "undefined" && tutorial.active) finishTutorial();
+  battle.active = false;
+  battle.animating = false;
+  battle.animGen = (battle.animGen || 0) + 1;
+  document.querySelectorAll("#confirm-bar, #shrine-offer, #lamp-campfire-overlay, .recipe-modal")
+    .forEach(popup => discardDeckDrawerPopup(popup));
+  document.querySelectorAll(".meta-modal:not(.hidden), :is(#post-shop, #victory-modal, #relic-popup, #options-modal, #loadout-popup, #card-popup):not(.hidden)")
+    .forEach(popup => discardDeckDrawerPopup(popup, false));
+
+  const enter = () => {
+    const type = target === "reward" ? "battle" : target;
+    const from = Math.max(0, run.layer);
+    const hasType = row => row.some(node => node.type === type);
+    let layer = run.map.findIndex((row, i) => i >= from && hasType(row));
+    if (layer < 0) layer = run.map.findIndex(hasType);
+    if (layer < 0) {
+      // 該輪未生成此事件（例如燈燈營火）時，保留原節點連線供結束後繼續。
+      layer = Math.max(0, Math.min(from, run.map.length - 2));
+      run.map[layer][0] = { ...run.map[layer][0], type };
+    }
+    const index = run.map[layer].findIndex(node => node.type === type);
+    run.arenaBonus = false;
+    if (type === "shrine" || type === "lamp-campfire") activateScreen("map");
+    enterNode(layer, index, target === "reward" ? openEliteBossReward : null);
+  };
+  if (inRun) enter();
+  else newRun({ loadoutId: STARTER_LOADOUT_DEFAULT, deferFirstFloorEntry: true, devTest: true, onStartedRun: enter });
+}
+
 function runDevAction(action) {
+  const target = DEV_NODE_SHORTCUTS.find(([key]) => key === action);
+  if (target) return jumpDevNode(target[1]);
   const noteEl = document.getElementById("dev-tools-note");
   const setNote = (msg) => { if (noteEl) noteEl.textContent = msg; };
   const hasRun = typeof run !== "undefined" && run;
@@ -287,31 +334,6 @@ function runDevAction(action) {
     drawHand();
     if (typeof renderBattleUI === "function") renderBattleUI();
     setNote("已重新補滿手牌。");
-  } else if (action === "goShop" && typeof openShop === "function") {
-    closeDevToolsModal();
-    openShop();
-    return;
-  } else if (action === "goForge" && typeof openForgeNode === "function") {
-    closeDevToolsModal();
-    openForgeNode();
-    return;
-  } else if (action === "goShrine" && typeof openShrineNode === "function") {
-    closeDevToolsModal();
-    openShrineNode();
-    return;
-  } else if (action === "goCampfire" && typeof openLampCampfire === "function") {
-    closeDevToolsModal();
-    openLampCampfire();
-    return;
-  } else if (action === "goBoss" && typeof startBattle === "function") {
-    if (hasRun && (!run.map || !run.map.length) && typeof initRunState === "function") initRunState();
-    if (hasRun && run.map && run.map.length) {
-      run.layer = run.map.length - 1;
-      run.nodeIndex = 0;
-    }
-    closeDevToolsModal();
-    startBattle("boss");
-    return;
   } else if (action === "cyclePlus" && hasRun) {
     run.cycle = (run.cycle || 1) + 1;
     if (typeof updateHud === "function") updateHud();

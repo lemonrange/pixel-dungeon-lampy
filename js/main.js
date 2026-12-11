@@ -95,7 +95,7 @@ function bindGuardedClick(id, handler, cooldownMs = 350) {
 bindGuardedClick("reward-upgrade-btn", pickRewardUpgrade);
 document.getElementById("shop-leave-btn").addEventListener("click", () => finishNode());
 document.getElementById("shop-refresh-btn").addEventListener("click", () => {
-  showConfirm(`確定重新進貨（🪙 ${shopRefreshPrice()}）？未售出的商品會全部換掉。`, () => buyShopRefresh(), "重新進貨");
+  showConfirm(`確定重新進貨（${shopRefreshPrice()} 金幣）？未售出的商品會全部換掉。`, () => buyShopRefresh(), "重新進貨");
 });
 document.getElementById("deck-cancel-btn").addEventListener("click", () => {
   if (deckBusy) return;   // 刪牌／熔合動畫播放中不讓取消

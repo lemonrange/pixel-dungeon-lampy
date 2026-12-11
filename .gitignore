@@ -1,7 +1,11 @@
 # --- 建置產物（可用指令重建，不進倉庫） ---
-desktop/src-tauri/target/    # Rust/Tauri 編譯快取與 exe（>1GB，用 npm run build 重建）
-desktop/node_modules/        # npm install 重建
-desktop/dist/                # 遊戲靜態檔同步副本（node desktop/tools/sync-dist.js 重建）
+# 網頁預覽 ZIP
+/dist/
+
+# 桌面版既有編譯快取、依賴與靜態檔副本
+/desktop/src-tauri/target/
+/desktop/node_modules/
+/desktop/dist/
 
 # --- 開發暫存／一次性腳本 ---
 __pycache__/

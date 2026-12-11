@@ -19,12 +19,49 @@ function cardTrait(card) {
   return card && card.type === "number" && card.dice ? DICE_TRAITS[card.dice] : null;
 }
 
-function cardName(card) {
+// DOM 文字可取資料的中文原文，讓同一個畫面切回繁中時不用重建。
+function cardTextData(group, key, current, source) {
+  return (source && typeof I18N !== "undefined" && I18N.sourceData(group, key)) || current;
+}
+
+function cardName(card, { source = false } = {}) {
   if (card.type === "curse") return "詛咒卡";
-  const t = cardTrait(card);
-  if (card.type === "number") return `${t ? t.name : "骰子"} ${card.min}~${card.max}`;
-  if (card.type === "mech") return MECHANISMS[card.mech].name;
-  return FUNC_CARDS[card.func].name;
+  if (card.type === "number") {
+    const t = cardTextData("dice", card.dice, cardTrait(card), source);
+    return `${t ? t.name : "骰子"} ${card.min ?? card.value ?? "?"}~${card.max ?? card.value ?? "?"}`;
+  }
+  if (card.type === "mech") return cardTextData("cards", card.mech, MECHANISMS[card.mech], source).name;
+  return cardTextData("funcs", card.func, FUNC_CARDS[card.func], source).name;
+}
+
+function cardPreviewName(card) {
+  if (card.type === "number" && numberFace(card) === "🪞") {
+    return cardTextData("dice", card.dice, cardTrait(card), true).name;
+  }
+  return cardName(card, { source: true });
+}
+
+// 牌組、商店與獎勵使用卡牌本身的效果，不顯示本回合擲骰結果。
+function cardPreviewDesc(card) {
+  if (card.type === "curse") return cardDesc(card);
+  const level = card.level ? `（★${card.level}）` : "";
+  const parts = [cardPreviewName(card) + level];
+  if (card.type === "number") {
+    const t = cardTextData("dice", card.dice, cardTrait(card), true);
+    parts.push(t ? t.desc : "抽到時重新擲出數值");
+  } else if (card.type === "mech") {
+    const m = MECHANISMS[card.mech];
+    const data = cardTextData("cards", card.mech, m, true);
+    const w = m.w || 1, h = m.h || 1;
+    const req = data.reqText ?? m.req?.text;
+    parts.push(data.desc);
+    if (w > 1 || h > 1) parts.push(`佔 ${w}×${h} 格`);
+    if (req) parts.push(`限制：${req}`);
+    if (card.bonusBase > 0) parts.push(`已累積基礎傷害 +${card.bonusBase}`);
+  } else {
+    parts.push(cardTextData("funcs", card.func, FUNC_CARDS[card.func], true).desc, "打出後移除，不進棄牌堆");
+  }
+  return parts.join(" ／ ");
 }
 
 function cardDesc(card) {

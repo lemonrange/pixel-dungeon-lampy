@@ -11,6 +11,7 @@
  * 1. 存檔欄位定義與快照驗證
  * ============================================================ */
 const ACTIVE_RUN_KEY = "pd_active_run_v1";
+let activeRunWriteKey = ACTIVE_RUN_KEY;
 const ACTIVE_RUN_FIELDS = [
   "act", "maxAct", "slain", "gold", "deck", "map", "layer", "nodeIndex", "reachable", "path", "cycle",
   "passives", "relics", "shrineNextBattle", "loadoutId", "handBase", "playLimit", "compassUsed", "pendingForge",
@@ -191,7 +192,7 @@ function saveActiveRun(stage) {
       (typeof tutorial !== "undefined" && tutorial.active)) return false;
   try {
     // A corrupt v1 save can be replaced by a confirmed new run, but a newer format cannot.
-    const raw = localStorage.getItem(ACTIVE_RUN_KEY);
+    const raw = localStorage.getItem(activeRunWriteKey);
     let previous = null;
     if (raw !== null) { try { previous = JSON.parse(raw); } catch (_) { /* replace corrupt data */ } }
     if (activeSaveFromNewerVersion(previous)) {
@@ -207,7 +208,7 @@ function saveActiveRun(stage) {
       shield: battle.shield, battle: fight, uidSeq,
     }));
     if (!validActiveRunSnapshot(snapshot)) throw new Error("invalid checkpoint state");
-    localStorage.setItem(ACTIVE_RUN_KEY, JSON.stringify({ ...snapshot, checksum: persistenceChecksum(snapshot) }));
+    localStorage.setItem(activeRunWriteKey, JSON.stringify({ ...snapshot, checksum: persistenceChecksum(snapshot) }));
     activeRunNotice = "";
     return true;
   } catch (_) {
@@ -218,7 +219,8 @@ function saveActiveRun(stage) {
   }
 }
 
-function startActiveRun() {
+function startActiveRun(devTest = false) {
+  activeRunWriteKey = devTest ? ACTIVE_RUN_KEY + "_dev" : ACTIVE_RUN_KEY;
   run.runId = typeof globalThis.crypto?.randomUUID === "function" ? globalThis.crypto.randomUUID() :
     "run-" + Date.now().toString(36) + "-" + (++activeRunSequence).toString(36) + "-" + Math.random().toString(36).slice(2);
   run.metaEdicts = normalizeSavedEdicts(run.metaEdicts);
@@ -239,12 +241,12 @@ function clearActiveRun() {
   // Keep the in-memory ID until the next run so even a repeated end callback is idempotent.
   activeRejectedRunId = id;
   try {
-    const raw = localStorage.getItem(ACTIVE_RUN_KEY);
+    const raw = localStorage.getItem(activeRunWriteKey);
     if (raw === null) return;
     let saved;
     try { saved = JSON.parse(raw); } catch (_) { /* invalid slot, nothing to preserve */ }
     if (!activeSaveFromNewerVersion(saved) && (!validRunSaveId(saved?.runId) || saved.runId === id)) {
-      localStorage.removeItem(ACTIVE_RUN_KEY);
+      localStorage.removeItem(activeRunWriteKey);
     }
   } catch (_) {
     activeRunNotice = "無法清除已結束的戰局存檔。";
@@ -254,12 +256,67 @@ function clearActiveRun() {
 /* ============================================================
  * 3. 標題續玩入口與戰局還原
  * ============================================================ */
+function _snapshotEscape(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function _snapshotRelicName(id) {
+  if (!id) return "";
+  const relic = (typeof RELICS !== "undefined" && RELICS[id]) ||
+    (typeof STARTER_RELICS !== "undefined" && STARTER_RELICS[id]);
+  return relic ? relic.name : String(id);
+}
+
+function renderTitleRunSnapshot(snapshot) {
+  const el = document.getElementById("title-run-snapshot");
+  if (!el) return;
+  if (!snapshot || !snapshot.run) {
+    el.innerHTML = '<h3>🧭 升降梯整備待命</h3><p class="snapshot-empty">目前沒有進行中的遠征。選好難度與流派後，就能踏上第五層。</p>';
+    return;
+  }
+  const r = snapshot.run;
+  const lo = (typeof starterLoadoutById === "function") ? starterLoadoutById(r.loadoutId) : null;
+  const depth = Number.isFinite(r.metaDepth) ? r.metaDepth : 0;
+  const relicIds = Array.isArray(r.relics) ? r.relics.slice() : [];
+  if (lo && lo.relic && lo.relic.id && relicIds.indexOf(lo.relic.id) < 0) relicIds.unshift(lo.relic.id);
+  const relicText = relicIds.slice(0, 3).map(_snapshotRelicName).filter(Boolean).join("、") || "尚無";
+  const deck = Array.isArray(r.deck) ? r.deck : [];
+  const core = deck.slice().sort((a, b) => (b.level || 0) - (a.level || 0)).slice(0, 3).map(card => {
+    try { return typeof cardPreviewName === "function" ? cardPreviewName(card) : (card.name || "卡牌"); }
+    catch (e) { return "卡牌"; }
+  });
+  const hp = Number.isFinite(r.act) ? r.act : 0;
+  const maxHp = Number.isFinite(r.maxAct) && r.maxAct > 0 ? r.maxAct : hp;
+  const gold = Number.isFinite(r.gold) ? r.gold : 0;
+  const loadoutName = lo ? lo.name : "未選流派";
+  el.innerHTML =
+    '<h3>⚡ 進行中的遠征快照</h3>' +
+    '<div class="snapshot-meta">' +
+      `<span class="snapshot-chip">${_snapshotEscape(loadoutName)}</span>` +
+      `<span class="snapshot-chip">第 ${_snapshotEscape(r.cycle || 1)} 層</span>` +
+      `<span class="snapshot-chip">深度 ${_snapshotEscape(depth)} 階</span>` +
+    "</div>" +
+    '<ul class="snapshot-lines">' +
+      `<li>行動值 <b>${_snapshotEscape(hp)} / ${_snapshotEscape(maxHp)}</b>　金幣 <b>${_snapshotEscape(gold)}G</b></li>` +
+      `<li>起手聖物 <b>${_snapshotEscape(relicText)}</b></li>` +
+      `<li>核心牌 <b>${_snapshotEscape(core.join("、") || "—")}</b></li>` +
+    "</ul>" +
+    `<p class="snapshot-deck">牌組 ${_snapshotEscape(deck.length)} 張・存檔於本機</p>`;
+}
+
 function renderContinueAdventure() {
   const button = document.getElementById("title-continue-btn");
   if (!button) return;
   const snapshot = loadActiveRun();
   button.hidden = !snapshot;
-  if (snapshot) button.textContent = "繼續冒險（第 " + snapshot.run.cycle + " 層・深度 " + snapshot.run.metaDepth + " 階）";
+  if (snapshot) {
+    const lo = (typeof starterLoadoutById === "function") ? starterLoadoutById(snapshot.run.loadoutId) : null;
+    button.textContent = "▶ 繼續冒險（第 " + snapshot.run.cycle + " 層・深度 " + snapshot.run.metaDepth + " 階" +
+      (lo ? "・" + lo.name : "") + "）";
+  }
+  renderTitleRunSnapshot(snapshot);
   const notice = document.getElementById("active-save-notice");
   if (notice) { notice.textContent = activeRunNotice; notice.hidden = !activeRunNotice; }
 }
@@ -322,6 +379,7 @@ function continueAdventure() {
     materializeGameUI();
     for (const key of [...ACTIVE_RUN_FIELDS, "deckScreenMode", "pendingShopItem", "pendingShopPaidPrice", "lampTradePending", "restUsed", "restActionsLeft"]) delete run[key];
     Object.assign(run, pickSaveFields(snapshot.run, ACTIVE_RUN_FIELDS), { runId: snapshot.runId });
+    activeRunWriteKey = ACTIVE_RUN_KEY;
     run.techLoadout ??= createMetaTechLoadout();
     const receipt = metaRunReceipt();
     let stage = snapshot.stage;

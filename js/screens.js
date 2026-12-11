@@ -16,42 +16,32 @@
 /* ============================================================
  * 1. 通用確認列
  * ============================================================ */
-function showConfirm(message, onConfirm, okText) {
+function showConfirm(message, onConfirm, okText, host) {
   const old = document.getElementById("confirm-bar");
   if (old) discardDeckDrawerPopup(old);
   const bar = document.createElement("div");
   bar.id = "confirm-bar";
   const msg = document.createElement("span");
   msg.className = "cb-msg";
-  msg.textContent = String(message ?? "").replace(/（🪙\s*(\d+)）/g, "（$1 金幣）");
+  msg.textContent = String(message ?? "");
   bar.appendChild(msg);
+  const close = callback => {
+    if (!host) return closeDeckDrawerPopup(bar, bar, callback, { remove: true });
+    discardDeckDrawerPopup(bar);
+    if (callback) callback();
+  };
   const ok = document.createElement("button");
   ok.textContent = okText || "確定";
-  ok.onclick = () => closeDeckDrawerPopup(bar, bar, onConfirm, { remove: true });
+  ok.onclick = () => close(onConfirm);
   bar.appendChild(ok);
   const no = document.createElement("button");
   no.textContent = "取消";
-  no.onclick = () => closeDeckDrawerPopup(bar, bar, null, { remove: true });
-  bar.appendChild(no);
-  document.body.appendChild(bar);
+  no.onclick = () => close(null);
+  if (host) bar.insertBefore(no, ok);
+  else bar.appendChild(no);
   if (typeof I18N !== "undefined") I18N.apply(bar);
-  openDeckDrawerPopup(bar, bar, { backdrop: false });
-}
-
-function setChoiceCardTip(el, card, action = "") {
-  const desc = cardDesc(card);
-  let badgeVal = "★" + (card.level || 0);
-  if (card.type === "number") {
-    const min = card.min ?? card.value;
-    const max = card.max ?? min;
-    badgeVal = card.dice === "mirror" ? "🪞" : min === max ? String(min ?? "") : min + "~" + max;
-  }
-  const lines = [{ v: desc }];
-  if (action) lines.push({ v: action, action: true });
-  el.setAttribute("data-desc", desc);
-  el.setAttribute("data-tip-grid", JSON.stringify({
-    spec: true, cardChoice: true, titleName: cardName(card), badgeVal, lines,
-  }));
+  (host || document.body).appendChild(bar);
+  if (!host) openDeckDrawerPopup(bar, bar, { backdrop: false });
 }
 
 /* ============================================================
@@ -243,9 +233,9 @@ function newRun(opts) {
   initRunState();
   const enterStartedRun = () => {
     if (typeof metaTechHas === "function" && metaTechHas("econ-relay")) run.gold += 15;
-    if (typeof startActiveRun === "function") startActiveRun();
+    if (typeof startActiveRun === "function") startActiveRun(o.devTest === true);
     if (o.deferFirstFloorEntry) {
-      showScreen("map");
+      if (!o.devTest) showScreen("map");
       if (typeof o.onStartedRun === "function") o.onStartedRun();
       return;
     }
@@ -298,8 +288,8 @@ function endRun() {
   if (typeof clearActiveRun === "function") clearActiveRun();
   document.getElementById("end-title").innerHTML = `${pxInlineIcon("curse")} 行動值耗盡…`;
   document.getElementById("end-detail").innerHTML =
-    `存活到第 ${run.cycle} 輪第 ${depth} 層 ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張` +
-    (deathShards > 0 ? ` ／ 獲得 +${deathShards} ${pxInlineIcon("ui_shard_badge")} 餘燼碎晶` : "");
+    `<span>存活到第 ${run.cycle} 輪第 ${depth} 層 ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張</span>` +
+    (deathShards > 0 ? ` · ${pxInlineIcon("ui_shard_badge")} 獲得 +${deathShards} 餘燼碎晶` : "");
   const review = document.getElementById("defeat-review");
   if (review && defeatReview) {
     review.classList.remove("hidden");
@@ -369,10 +359,7 @@ function abyssShopPrice(base) {
 }
 
 function shopItemLabel(item) {
-  if (item.kind === "card") {
-    const c = makeCard({ ...item.tpl });
-    return c.type === "number" ? `骰子 ${c.min}~${c.max}` : cardName(c);
-  }
+  if (item.kind === "card") return cardPreviewName(item.tpl);
   if (item.kind === "upgrade") return "升級一張卡";
   if (item.kind === "remove") return "刪除一張卡";
   if (item.kind === "merge") return "熔合兩張卡";
@@ -380,22 +367,19 @@ function shopItemLabel(item) {
   return `回復 ${item.amount} 行動值`;
 }
 
-function shopCardHtml(tpl) {
-  const card = makeCard({ ...tpl });
+function shopCardHtml(tpl, level) {
+  const card = { ...tpl, level };
   if (card.type === "number") {
-    const face = card.dice === "mirror" ? "🪞" : `${card.min}~${card.max}`;
-    const sub = card.dice === "mirror" ? "鏡像骰" : "數字骰";
-    return `<div class="card number big">${face}<div class="card-name">${sub}</div></div>`;
+    const face = numberFace(card) === "🪞" ? "🪞" : `${card.min}~${card.max}`;
+    const trait = cardTextData("dice", card.dice, cardTrait(card), true);
+    const lv = level ? `<span class="lvl">★${level}</span>` : "";
+    return `<div class="card number big">${face}${lv}<div class="card-name">${trait ? trait.name : "數字骰"}</div></div>`;
   }
   return cardHtml(card);
 }
 
 function shopItemDesc(item) {
-  if (item.kind === "card") {
-    const card = makeCard({ ...item.tpl });
-    if (card.type === "number") return `🎲 骰子 ${card.min}~${card.max}：每回合抽到時重新擲出數值`;
-    return cardDesc(card);
-  }
+  if (item.kind === "card") return cardPreviewDesc({ ...item.tpl, level: item.star || 0 });
   if (item.kind === "upgrade")
     return "⬆️ 升級一張卡：從牌組挑一張升級（數字卡上下限 +2，機制卡效果變強）";
   if (item.kind === "star")
@@ -414,7 +398,7 @@ function serviceAvailable(kind) {
 }
 
 function shopItemHtml(item) {
-  if (item.kind === "card") return shopCardHtml(item.tpl);
+  if (item.kind === "card") return shopCardHtml(item.tpl, item.star || 0);
   if (item.kind === "upgrade")
     return `<div class="card mech big">${pxSvg("boost")}<div class="card-name">升級一張卡</div></div>`;
   if (item.kind === "star")
@@ -431,6 +415,7 @@ function openShop() {
   shopRefreshCount = 0;
   shopRemoveCount = 0;
   rollShopStock();
+  selectShopTab(0);
   renderShopItems();
   updateHud();
   sfx.play("mystery");
@@ -465,12 +450,15 @@ function shopRefreshPrice() {
   return abyssShopPrice(CONFIG.shopRefreshBase + CONFIG.shopRefreshStep * shopRefreshCount);
 }
 
+function shopStockShelves() {
+  return ["shop-items", "shop-service-items"].flatMap(id => Array.from(document.getElementById(id)?.children || []));
+}
+
 function buyShopRefresh() {
   const price = shopRefreshPrice();
   if (shopRestockBusy || run.gold < price) return;
   const screen = document.getElementById("screen-shop");
-  const row = document.getElementById("shop-items");
-  const cards = Array.from(row?.children || []);
+  const cards = shopStockShelves();
   const animate = coreStageMotion() && screen?.classList.contains("active") &&
     cards.length && cards.every(card => typeof card.animate === "function");
   const wasInert = screen?.inert;
@@ -496,7 +484,7 @@ function buyShopRefresh() {
   setTimeout(() => {
     if (shopStock !== stock || !screen.classList.contains("active")) { unlock(); return; }
     renderShopItems();
-    const newCards = Array.from(row.children);
+    const newCards = shopStockShelves();
     const refresh = document.getElementById("shop-refresh-btn");
     if (refresh) refresh.disabled = true;
     newCards.forEach((card, i) => card.animate([
@@ -525,9 +513,64 @@ function buyShopPassive(key) {
   renderShopItems();
 }
 
+function selectShopTab(index, animate = false) {
+  const tabs = Array.from(document.querySelectorAll("#shop-tabs [role=tab]"));
+  const previous = tabs.findIndex(tab => tab.getAttribute("aria-selected") === "true");
+  if (!tabs[index] || (animate && index === previous)) return;
+  const slide = animate && previous >= 0 && coreStageMotion();
+  tabs.forEach((tab, i) => {
+    const active = i === index;
+    const panel = document.getElementById(tab.getAttribute("aria-controls"));
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    panel.hidden = !active;
+    panel.classList.remove("shop-slide-left", "shop-slide-right");
+    if (!animate) panel.scrollTop = 0;
+    if (active && slide) panel.classList.add(index > previous ? "shop-slide-right" : "shop-slide-left");
+  });
+}
+
+function bindShopTabs() {
+  const nav = document.getElementById("shop-tabs");
+  if (!nav || nav.__shopTabsBound) return;
+  nav.__shopTabsBound = true;
+  const tabs = Array.from(nav.querySelectorAll("[role=tab]"));
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => selectShopTab(i, true));
+    tab.addEventListener("keydown", event => {
+      let next;
+      if (event.key === "ArrowLeft") next = (i + tabs.length - 1) % tabs.length;
+      else if (event.key === "ArrowRight") next = (i + 1) % tabs.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      selectShopTab(next, true);
+      tabs[next].focus();
+    });
+  });
+}
+
 function renderShopItems() {
   const row = document.getElementById("shop-items");
+  const serviceRow = document.getElementById("shop-service-items") || row;
   row.innerHTML = "";
+  if (serviceRow !== row) serviceRow.innerHTML = "";
+  const addShelf = (host, kind, label) => {
+    const shelf = document.createElement("section");
+    shelf.className = "shop-shelf";
+    const heading = document.createElement("h3");
+    heading.className = "shop-shelf-heading shop-head-" + kind;
+    heading.textContent = label;
+    const grid = document.createElement("div");
+    grid.className = "shop-" + kind + "-grid";
+    shelf.appendChild(heading);
+    shelf.appendChild(grid);
+    host.appendChild(shelf);
+    return grid;
+  };
+  const supplyGrid = addShelf(row, "supply", "補給與戰鬥卡牌");
+  const serviceGrid = addShelf(serviceRow, "service", "卡組強化與改造服務");
   let serviceStarted = false;
   shopStock.forEach((item, i) => {
     const isService = !!SERVICE_MODES[item.kind];
@@ -543,10 +586,7 @@ function renderShopItems() {
       (disabled && !item.sold ? " is-unaffordable" : "");
     div.innerHTML = shopItemHtml(item);
     const itemEl = div.firstChild;
-    if (itemEl && itemEl.setAttribute) {
-      if (item.kind === "card") setChoiceCardTip(itemEl, makeCard({ ...item.tpl }), disabled ? "" : "點擊購買");
-      else itemEl.setAttribute("data-desc", shopItemDesc(item));
-    }
+    if (itemEl && itemEl.setAttribute) itemEl.setAttribute("data-desc", shopItemDesc(item));
     const price = document.createElement("div");
     price.className = "price";
     price.innerHTML = item.sold ? `${pxInlineIcon("ui_sold_tag")} 已售出` : pxPrice(item.price);
@@ -563,7 +603,7 @@ function renderShopItems() {
       itemEl.addEventListener("click", () => triggerBuy());
     }
     div.appendChild(btn);
-    row.appendChild(div);
+    (isService ? serviceGrid : supplyGrid).appendChild(div);
   });
 
   const passRow = document.getElementById("shop-passives");
@@ -575,7 +615,7 @@ function renderShopItems() {
       const div = document.createElement("div");
       div.className = "shop-item passive";
       div.innerHTML = `<div class="passive-icon">${pxSvg(g.icon)}</div>` +
-        `<div class="passive-name">${g.name}${bought ? `（已有 ×${bought}）` : ""}</div>` +
+        `<div class="passive-name"><span>${g.name}</span>${bought ? `<span>（已有 ×${bought}）</span>` : ""}</div>` +
         `<div class="passive-desc">${g.desc}</div>`;
       const btn = document.createElement("button");
       btn.innerHTML = pxPrice(price);
@@ -590,10 +630,16 @@ function renderShopItems() {
   }
   const refreshBtn = document.getElementById("shop-refresh-btn");
   if (refreshBtn) {
-    refreshBtn.innerHTML = `<span>重新進貨</span> ${pxPrice(shopRefreshPrice())}`;
+    refreshBtn.innerHTML = `<span aria-hidden="true">🔄</span> <span>重新進貨</span> ${pxPrice(shopRefreshPrice())}`;
     refreshBtn.disabled = run.gold < shopRefreshPrice();
   }
-  if (typeof renderLampTradeOffer === "function") renderLampTradeOffer("shop");
+  const lampTrade = typeof renderLampTradeOffer === "function" && renderLampTradeOffer("shop");
+  bindShopTabs();
+  const counts = [supplyGrid.children.length, passRow?.children.length || 0,
+    serviceGrid.children.length + Number(!!lampTrade)];
+  document.querySelectorAll("#shop-tabs .shop-tab-count").forEach((badge, i) => {
+    badge.textContent = String(counts[i]);
+  });
 }
 
 function buyShopItem(i, btn) {
@@ -699,6 +745,15 @@ function openPostShop(goldEarned, saved = null) {
   savePostShopCheckpoint();
 }
 
+function postPackText(pack) {
+  return (typeof I18N !== "undefined" && I18N.sourceData("packs", pack.kind)) || pack;
+}
+
+function showPostPackResult(pack, card, action) {
+  const result = document.getElementById("post-shop-result");
+  if (result) result.textContent = `${postPackText(pack).name}${action}：${cardPreviewDesc(card)}`;
+}
+
 function renderPostPacks() {
   const row = document.getElementById("post-packs");
   if (!row) return;
@@ -707,7 +762,7 @@ function renderPostPacks() {
   if (goldEl) goldEl.textContent = run.gold;
   const stock = postShopStock.length ? postShopStock : POST_PACKS;
   stock.forEach(base => {
-    const p = { ...base, price: abyssShopPrice(base.price) };
+    const p = { ...postPackText(base), price: abyssShopPrice(base.price) };
     const div = document.createElement("div");
     div.className = "pack " + p.kind + (run.gold < p.price ? " disabled" : "");
     div.innerHTML =
@@ -775,9 +830,8 @@ function buyPostPack(base, trigger) {
   run.deck.push(card);
   updateHud();
   sfx.play("pickup");
-  log(`${p.name}開出：「${cardName(card)}」`);
-  const res = document.getElementById("post-shop-result");
-  if (res) res.textContent = `${p.name}開出：「${cardName(card)}」${cardDesc(card)}`;
+  log(`${postPackText(p).name}開出：「${cardName(card, { source: true })}」`);
+  showPostPackResult(p, card, "開出");
   renderPostPacks();
   savePostShopCheckpoint();
   showCardPopup(card, "獲得卡牌", null, "收下");
@@ -801,14 +855,14 @@ function showPostPackChoice(pack, picks, trigger) {
   postPackChoiceEl = choiceEl;
   const label = document.createElement("div");
   label.className = "choice-label";
-  label.textContent = `${pack.name}進貨了：挑 1 張帶走（${pack.price} 金幣，點卡結帳）`;
+  label.textContent = `${postPackText(pack).name}進貨了：挑 1 張帶走（${pack.price} 金幣，點卡結帳）`;
   body.appendChild(label);
   picks.forEach((tpl, idx) => {
     const card = makeCard({ ...tpl });
     const wrap = document.createElement("div");
-    wrap.innerHTML = cardHtml(card);
+    wrap.innerHTML = cardPreviewHtml(card);
     const el = wrap.firstChild;
-    setChoiceCardTip(el, card, "點擊購買");
+    el.setAttribute("data-desc", cardPreviewDesc(card) + " ／ 點擊結帳購買");
     const buy = (e) => {
       e.preventDefault();
       if (run.gold < pack.price) {
@@ -824,9 +878,8 @@ function showPostPackChoice(pack, picks, trigger) {
       run.deck.push(got);
       updateHud();
       sfx.play("pickup");
-      log(`${pack.name}選購：「${cardName(got)}」`);
-      const res = document.getElementById("post-shop-result");
-      if (res) res.textContent = `${pack.name}選購：「${cardName(got)}」${cardDesc(got)}`;
+      log(`${postPackText(pack).name}選購：「${cardName(got, { source: true })}」`);
+      showPostPackResult(pack, got, "選購");
       clearPostPackChoice();
       renderPostPacks();
       savePostShopCheckpoint();
@@ -900,6 +953,11 @@ function renderRest() {
     ? "營火已熄：本次已擇一執行，按「出發」繼續旅程"
     : "🔥 營火燒得正旺：本次休息只能擇一行動";
 
+  const healDetail = document.getElementById("rest-heal-detail");
+  if (healDetail) {
+    const base = run.maxAct || CONFIG.playerMaxAct || 50;
+    healDetail.textContent = run.act >= base ? "最大行動值 +5" : "回復 " + Math.max(1, Math.round(base * 0.4)) + " 行動值";
+  }
   const healBtn = document.getElementById("rest-heal-btn");
   if (healBtn) {
     healBtn.disabled = anyUsed;
@@ -1110,7 +1168,8 @@ function openShrineNode() {
         const selectedCard = selected.has(index);
         button.className = "shrine-card-choice" + (selectedCard ? " selected" : "");
         button.setAttribute("aria-pressed", selectedCard ? "true" : "false");
-        button.textContent = `${index + 1}. ${cardName(card)}`;
+        button.textContent = `${index + 1}. ${cardName(card, { source: true })}`;
+        button.setAttribute("data-desc", cardPreviewDesc(card));
         button.onclick = () => {
           if (selected.has(index)) selected.delete(index);
           else if (selected.size < maxSacrifice) selected.add(index);
@@ -1201,10 +1260,100 @@ function deckCardEl(i) {
   return wrap && wrap.firstChild ? wrap.firstChild : null;
 }
 
+function forgeEffectValues(card) {
+  const lv = card.level || 0;
+  if (card.type === "number" && Number.isFinite(card.min) && Number.isFinite(card.max)) {
+    return { "擲骰點數": card.min === card.max ? String(card.min) : card.min + "–" + card.max };
+  }
+  if (card.type === "mech") {
+    const p = mechParams(card);
+    const format = (n, prefix = "+", suffix = "") => Number.isFinite(n)
+      ? prefix + Number(n.toFixed(2)) + suffix : "";
+    return {
+      "數字加值": format(p.add),
+      "倍率": format(p.mult, "×"),
+      "額外加值": format(p.plus),
+      "回復比例": format(p.healRate * 100, "", "%"),
+      "護盾比例": format(p.shieldRate * 100, "", "%"),
+      "回復行動值": format(p.healFlat),
+      "每張加值": format(p.perCard),
+      "固定追加": format(p.flat),
+      "直行每張": format(p.colPer),
+      "單張倍率": format(p.singleMult, "×"),
+      "滿列倍率": format(p.rowFillMult, "×"),
+    };
+  }
+  // 消耗品未進入戰鬥，只顯示等級影響的基礎數值，不計回合加成。
+  switch (card.func) {
+    case "heal": return { "基礎回復": String(15 + 8 * lv) };
+    case "pierce": return { "傷害倍率": "×" + (Math.round((1.5 + 0.2 * lv) * 10) / 10) };
+    case "reroll": return { "額外抽牌": String(Math.min(3, 1 + lv)) };
+    case "warp": return { "全場數字": "+" + 2 * lv };
+    case "alchemy": return { "金幣倍率": "×" + (4 + lv) };
+    default: return {};
+  }
+}
+
+function renderForgePreview(card) {
+  const panel = document.getElementById("forge-preview");
+  if (!panel) return;
+  panel.hidden = !card;
+  if (!card) return;
+  const upgraded = { ...card };
+  upgradeCard(upgraded);
+  panel.querySelector(".forge-preview-name").textContent = cardPreviewName(card);
+  panel.querySelector(".forge-stat-before").textContent = "★" + (card.level || 0);
+  panel.querySelector(".forge-stat-after").textContent = "★" + (upgraded.level || 0);
+  const versions = [card, upgraded];
+  const values = versions.map(forgeEffectValues);
+  const changed = Object.keys(values[1]).filter(label => values[1][label] && values[0][label] !== values[1][label]);
+  const rules = versions.map(version => [...new Set(cardPreviewDesc(version).split(" ／ ")
+    .slice(version.type === "curse" ? 0 : 1).map(rule => rule.trim()).filter(Boolean))]);
+  panel.querySelectorAll(".forge-preview-step").forEach((step, i) => {
+    // 共用說明只留在目前效果；升級後只列出新規則與變動數值。
+    const lines = i ? rules[1].filter(rule => !rules[0].includes(rule)) : rules[0];
+    if (i && !lines.length && !changed.length) lines.push("效果不變");
+    const desc = step.querySelector(".forge-effect-desc");
+    desc.textContent = "";
+    lines.forEach((rule, index) => {
+      if (index) desc.append(" / ");
+      const text = document.createElement("span");
+      text.textContent = rule;
+      desc.appendChild(text);
+    });
+    const details = step.querySelector(".forge-effect-values");
+    details.textContent = "";
+    const labels = i || changed.length ? changed : Object.keys(values[0]).filter(label => values[0][label]);
+    labels.forEach(label => {
+      if (!values[i][label]) return;
+      const item = document.createElement("span");
+      item.textContent = label + " ";
+      const number = document.createElement(i ? "mark" : "b");
+      number.textContent = values[i][label];
+      item.appendChild(number);
+      details.appendChild(item);
+    });
+  });
+  if (typeof I18N !== "undefined") I18N.apply(panel);
+}
+
+function usesUpgradePreview(mode) {
+  return mode === "forge" || mode === "reward";
+}
+
 function openDeckScreen(mode) {
   run.deckScreenMode = mode;
   deckPickIndex = -1;
   deckBusy = false;
+  const isForge = mode === "forge";
+  const withPreview = usesUpgradePreview(mode);
+  const screen = document.getElementById("screen-deck");
+  screen.classList.toggle("is-forge", isForge);
+  screen.classList.toggle("is-upgrade-preview", withPreview);
+  document.getElementById("deck-cancel-btn").textContent = isForge ? "離開" : "取消";
+  const forgeConfirm = document.getElementById("forge-confirm");
+  if (forgeConfirm) forgeConfirm.textContent = "";
+  renderForgePreview(withPreview ? run.deck[0] : null);
   const title = document.getElementById("deck-title");
   if (isRemoveMode(mode)) title.textContent = "選擇要刪除的卡";
   else if (isMergeMode(mode)) title.textContent = "選擇要熔合的兩張卡";
@@ -1229,23 +1378,19 @@ function renderDeckList() {
     run.deck.filter(c => c && c.type === "number").length <= (CONFIG.minNumberCards || 3);
   run.deck.forEach((card, i) => {
     const div = document.createElement("div");
-    div.innerHTML = cardHtml({
-      ...card,
-      value: card.type !== "number" ? undefined : (card.dice === "mirror" ? "🪞" : `${card.min}~${card.max}`),
-    });
+    div.innerHTML = cardPreviewHtml(card);
     const el = div.firstChild;
+    let desc = cardPreviewDesc(card);
     const coreLocked = lockNumbers && card.type === "number";
-    let action;
     if (isRemoveMode(mode)) {
-      action = coreLocked ? "🛡 核心底牌（不可移除：數字牌已達保底數量）"
-        : deckPickIndex === i ? "再點一次確認刪除！"
-        : mode === "rest-remove" ? "點擊淨化" : "點擊選取要刪除的卡";
+      desc += coreLocked ? " ／ 🛡 核心底牌（不可移除：數字牌已達保底數量）"
+        : deckPickIndex === i ? " ／ 再點一次確認刪除！" : " ／ 點擊選取要刪除的卡";
     } else if (isMergeMode(mode)) {
-      action = deckPickIndex === i ? "已選為主材料，再點一張當副材料" : "點擊選為熔合材料";
+      desc += deckPickIndex === i ? " ／ 已選為主材料，再點一張當副材料" : " ／ 點擊選為熔合材料";
     } else {
-      action = "點擊升級";
+      desc += " ／ 點擊升級";
     }
-    setChoiceCardTip(el, card, action);
+    el.setAttribute("data-desc", desc);
     if (coreLocked && el.classList) el.classList.add("core-locked");
     if (isRemoveMode(mode) && deckPickIndex === i && el.classList) el.classList.add("remove-pick");
     if (isMergeMode(mode) && deckPickIndex === i && el.classList) el.classList.add("merge-pick");
@@ -1271,17 +1416,24 @@ function deckCardClick(i) {
   const mode = run.deckScreenMode || "";
   if (!mode) return;
   if (mode === "shop-star") {
-    showConfirm(`確定把「${cardName(run.deck[i])}」直升 ★+2？（一次跳兩級）`,
+    showConfirm(`確定把「${cardPreviewName(run.deck[i])}」直升 ★+2？（一次跳兩級）`,
       () => starUpgradeDeckCard(i), "確定直升");
     return;
   }
   if (!isRemoveMode(mode) && !isMergeMode(mode)) {
-    showConfirm(`確定升級「${cardName(run.deck[i])}」？`, () => upgradeDeckCard(i), "確定升級");
+    const withPreview = usesUpgradePreview(mode);
+    const host = withPreview ? document.getElementById("forge-confirm") : null;
+    if (withPreview) {
+      document.querySelector("#deck-list .forge-pick")?.classList.remove("forge-pick");
+      deckCardEl(i)?.classList.add("forge-pick");
+      renderForgePreview(run.deck[i]);
+    }
+    showConfirm(`確定升級「${cardPreviewName(run.deck[i])}」？`, () => upgradeDeckCard(i), "確定升級", host);
     return;
   }
   if (isRemoveMode(mode)) {
     if (isCoreLockedCard(i)) {
-      deckMsg(`🛡「${cardName(run.deck[i])}」是核心底牌：牌組數字牌僅剩 ${run.deck.filter(c => c && c.type === "number").length} 張（保底 ${CONFIG.minNumberCards || 3} 張），不可移除`);
+      deckMsg(`🛡「${cardPreviewName(run.deck[i])}」是核心底牌：牌組數字牌僅剩 ${run.deck.filter(c => c && c.type === "number").length} 張（保底 ${CONFIG.minNumberCards || 3} 張），不可移除`);
       const el = deckCardEl(i);
       if (el) errorShake(el);
       return;
@@ -1289,7 +1441,7 @@ function deckCardClick(i) {
     if (deckPickIndex === i) removeDeckCard(i);
     else {
       deckPickIndex = i;
-      deckMsg(`已選取「${cardName(run.deck[i])}」——再點一次確認刪除`);
+      deckMsg(`已選取「${cardPreviewName(run.deck[i])}」——再點一次確認刪除`);
       renderDeckList();
     }
     return;
@@ -1297,7 +1449,7 @@ function deckCardClick(i) {
   if (deckPickIndex < 0 || deckPickIndex === i) {
     deckPickIndex = (deckPickIndex === i) ? -1 : i;
     deckMsg(deckPickIndex === i
-      ? `已選主材料「${cardName(run.deck[i])}」——順序會影響產物，再點一張當副材料`
+      ? `已選主材料「${cardPreviewName(run.deck[i])}」——順序會影響產物，再點一張當副材料`
       : "");
     renderDeckList();
     return;
@@ -1305,7 +1457,7 @@ function deckCardClick(i) {
   const a = deckPickIndex, b = i;
   const res = findMerge(run.deck[a], run.deck[b]);
   if (!res.ok) {
-    deckMsg(`「${cardName(run.deck[a])}」與「${cardName(run.deck[b])}」無法熔合：${res.reason || "需配方材料或同種卡"}`);
+    deckMsg(`「${cardName(run.deck[a], { source: true })}」與「${cardName(run.deck[b], { source: true })}」無法熔合：${res.reason || "需配方材料或同種卡"}`);
     deckPickIndex = i;
     renderDeckList();
     const el = deckCardEl(i);
@@ -1351,7 +1503,7 @@ function removeDeckCard(i) {
   const card = run.deck[i];
   if (!card) return;
   if (isCoreLockedCard(i)) {
-    deckMsg(`🛡「${cardName(card)}」是核心底牌：牌組數字牌已達保底 ${CONFIG.minNumberCards || 3} 張，不可移除`);
+    deckMsg(`🛡「${cardName(card, { source: true })}」是核心底牌：牌組數字牌已達保底 ${CONFIG.minNumberCards || 3} 張，不可移除`);
     return;
   }
   deckBusy = true;
@@ -1382,7 +1534,7 @@ function mergeDeckCards(a, b, merged) {
   if (elB && elB.classList) elB.classList.add("merge-flash");
   const list = document.getElementById("deck-list");
   if (list) fxMergeBurst(list);
-  deckMsg(`熔合成功：${cardName(merged)}`);
+  deckMsg(`熔合成功：${cardName(merged, { source: true })}`);
   const mode = run.deckScreenMode;
   run.deckScreenMode = null;
   deckPickIndex = -1;
@@ -1439,6 +1591,12 @@ function showMergeHoverPreview(i) {
 function _buildMergePreviewRow(cardA, cardB, productCard) {
   const row = document.createElement("div");
   row.className = "mp-row";
+  const mkCard = card => {
+    const box = document.createElement("div");
+    box.innerHTML = cardPreviewHtml(card);
+    box.firstChild.setAttribute("data-desc", cardPreviewDesc(card));
+    return box;
+  };
   const mkSlot = (card, tag) => {
     const slot = document.createElement("div");
     slot.className = "mp-slot";
@@ -1446,9 +1604,7 @@ function _buildMergePreviewRow(cardA, cardB, productCard) {
     tagEl.className = "mp-tag" + (tag === "主材料" ? " main" : "");
     tagEl.textContent = tag;
     slot.appendChild(tagEl);
-    const cardBox = document.createElement("div");
-    cardBox.innerHTML = cardHtml(card);
-    slot.appendChild(cardBox);
+    slot.appendChild(mkCard(card));
     return slot;
   };
   row.appendChild(mkSlot(cardA, "主材料"));
@@ -1461,9 +1617,8 @@ function _buildMergePreviewRow(cardA, cardB, productCard) {
   arrow.className = "mp-op";
   arrow.textContent = "→";
   row.appendChild(arrow);
-  const out = document.createElement("div");
+  const out = mkCard(productCard);
   out.className = "mp-out";
-  out.innerHTML = cardHtml(productCard);
   row.appendChild(out);
   return row;
 }
@@ -1493,24 +1648,12 @@ function showMergePreview(a, b, res, opts) {
 
   const note = document.createElement("p");
   note.className = "mp-note";
-  const english = typeof I18N !== "undefined" && I18N.active();
-  if (english) {
-    const costParts = [];
-    if (cost.gold) costParts.push(`${cost.gold} gold`);
-    if (cost.act) costParts.push(`${cost.act} AP`);
-    note.textContent = [
-      res.kind === "generic" ? I18N.t("通用融合：留下較強的一張。") : "",
-      costParts.length ? `Cost: ${costParts.join(" + ")}.` : "",
-      !affordable ? I18N.t("（代價不足，無法確認）") : "",
-      canSwap ? "⇄ " + I18N.t("順序敏感：交換順序會合出不同的卡！") : "",
-    ].filter(Boolean).join(" ");
-  } else {
-    note.textContent =
-      (res.kind === "generic" ? "通用融合：留下較強的一張。" : "") +
-      ((cost.gold || cost.act) ? `代價${mergeCostText(cost)}。` : "") +
-      (!affordable ? "（代價不足，無法確認）" : "") +
-      (canSwap ? "　⇄ 順序敏感：交換順序會合出不同的卡！" : "");
-  }
+  note.textContent = [
+    res.kind === "generic" ? "通用融合：留下較強的一張。" : "",
+    mergeCostText(res.cost),
+    !affordable ? "（代價不足，無法確認）" : "",
+    canSwap ? "⇄ 順序敏感：交換順序會合出不同的卡！" : "",
+  ].filter(Boolean).join(" ／ ");
   panel.appendChild(note);
 
   if (!hover) {
@@ -1557,12 +1700,12 @@ function commitMerge(a, b, res) {
 function materialLabel(m) {
   if (!m) return "?";
   if (m.type === "number") {
-    if (m.dice) return (DICE_TRAITS[m.dice] || {}).name || "特殊骰";
+    if (m.dice) return cardTextData("dice", m.dice, DICE_TRAITS[m.dice], true)?.name || "特殊骰";
     if (m.basic) return `任意純骰（下限≥${m.minAtLeast || 0}）`;
     return `骰子 ${m.min}~${m.max}`;
   }
-  if (m.type === "mech") return (MECHANISMS[m.mech] || {}).name || "?";
-  if (m.type === "func") return (FUNC_CARDS[m.func] || {}).name || "?";
+  if (m.type === "mech") return cardTextData("cards", m.mech, MECHANISMS[m.mech], true)?.name || "?";
+  if (m.type === "func") return cardTextData("funcs", m.func, FUNC_CARDS[m.func], true)?.name || "?";
   return "?";
 }
 
@@ -1621,9 +1764,7 @@ function showRecipeList() {
   if (greenCount > 0) {
     const legend = document.createElement("p");
     legend.className = "rm-legend";
-    legend.innerHTML = typeof I18N !== "undefined" && I18N.active()
-      ? `${pxInlineIcon("verdant")} Green border = Arcane Card recipes: ${greenCount}`
-      : `${pxInlineIcon("verdant")} 綠框＝秘術卡（綠色特殊卡）配方，共 ${greenCount} 組`;
+    legend.innerHTML = `${pxInlineIcon("verdant")} 綠框＝秘術卡（綠色特殊卡）配方，共 ${greenCount} 組`;
     box.appendChild(legend);
   }
   const ordered = FUSION_RECIPES.slice()
@@ -1634,9 +1775,9 @@ function showRecipeList() {
     const green = recipeIsGreen(r);
     line.className = "rm-line" + (green ? " green" : "") + (sens ? " order-sensitive" : "");
     line.innerHTML = (green ? `${pxInlineIcon("verdant")} ` : "") +
-      `${materialLabel(r.a)} ＋ ${materialLabel(r.b)} → ${cardName(makeCard({ ...r.out }))}` +
-      (r.cost ? mergeCostText(r.cost) : "") +
-      (sens ? "　⇄ 順序敏感" : "");
+      `<span>${materialLabel(r.a)}</span> ＋ <span>${materialLabel(r.b)}</span> → <span>${cardName(r.out, { source: true })}</span>` +
+      (r.cost ? `<span>${mergeCostText(r.cost)}</span>` : "") +
+      (sens ? "　⇄ <span>順序敏感</span>" : "");
     list.appendChild(line);
   });
   box.appendChild(list);
@@ -1663,15 +1804,18 @@ function showCardPopup(cards, title, onClose, btnText) {
   const list = Array.isArray(cards) ? cards : [cards];
   document.getElementById("card-popup-title").textContent = title || "";
   const host = document.getElementById("card-popup-cards");
-  host.innerHTML = "";
-  list.forEach(card => {
-    const div = document.createElement("div");
-    div.innerHTML = cardHtml(card);
-    setChoiceCardTip(div.firstChild, card);
-    host.appendChild(div.firstChild);
-  });
   const desc = document.getElementById("card-popup-desc");
-  desc.textContent = list[0] ? cardDesc(list[0]) : "";
+  host.innerHTML = "";
+  desc.textContent = "";
+  list.forEach((card, i) => {
+    const div = document.createElement("div");
+    div.innerHTML = cardPreviewHtml(card);
+    host.appendChild(div.firstChild);
+    if (i) desc.appendChild(document.createElement("br"));
+    const text = document.createElement("span");
+    text.textContent = cardPreviewDesc(card);
+    desc.appendChild(text);
+  });
   const btn = document.getElementById("card-popup-btn");
   btn.textContent = btnText || "收下";
   btn.onclick = () => {
@@ -1684,17 +1828,15 @@ function showRelicChoice(ids, onDone) {
   const modal = document.getElementById("relic-popup");
   if (!modal) { if (typeof onDone === "function") onDone(); return; }
   const list = document.getElementById("relic-popup-cards");
-  const choices = list ? (ids || []).map(id => ({ id, relic: RELICS[id] || STARTER_RELICS[id] }))
-    .filter(choice => choice.relic) : [];
+  if (list) list.innerHTML = "";
   const sub = document.getElementById("relic-popup-sub");
   if (sub) {
     const owned = typeof getRunRelics === "function" ? getRunRelics().length : 0;
     const cap = typeof MAX_RELICS !== "undefined" ? MAX_RELICS : 5;
-    const count = choices.length;
-    const countText = count >= 3
+    const countText = (ids || []).length >= 3
       ? "先點選 1 個聖物，再按下方確認（也可跳過）"
-      : count ? "可用聖物剩 " + count + " 個——點選後按下方確認（也可跳過）" : "沒有可選聖物，請跳過";
-    sub.textContent = "已裝備聖物 " + owned + "/" + cap + " · " + countText;
+      : `可用聖物剩 ${(ids || []).length} 個——點選後按下方確認（也可跳過）`;
+    sub.textContent = `已裝備聖物 ${owned}/${cap} · ${countText}`;
   }
   let selectedId = null;
   const confirmBtn = document.getElementById("relic-popup-confirm");
@@ -1704,48 +1846,38 @@ function showRelicChoice(ids, onDone) {
       if (selectedId) pickRelicChoice(selectedId, onDone);
     };
   }
-  if (list) {
-    list.textContent = "";
-    modal.querySelector(".relic-detail-panel")?.remove();
-    const detail = document.createElement("div");
-    detail.className = "relic-detail-panel";
-    detail.hidden = true;
-    detail.setAttribute("aria-live", "polite");
-    detail.setAttribute("aria-atomic", "true");
-    detail.innerHTML = '<strong class="relic-detail-name"></strong><div class="relic-detail-desc"></div>';
-    list.after(detail);
-    const name = detail.firstElementChild;
-    const desc = detail.lastElementChild;
-    const selectRelic = (id, relic, target) => {
-      selectedId = id;
-      for (const badge of list.children) {
-        const active = badge === target;
-        badge.classList.toggle("selected", active);
-        badge.setAttribute("aria-pressed", String(active));
-      }
-      name.textContent = relic.name;
-      desc.textContent = relic.desc;
-      detail.hidden = false;
-      if (typeof I18N !== "undefined" && I18N.apply) I18N.apply(detail);
-      if (confirmBtn) confirmBtn.disabled = false;
-    };
-    for (const { id, relic } of choices) {
-      const badge = document.createElement("button");
-      badge.type = "button";
-      badge.className = "relic-choice";
-      badge.setAttribute("aria-pressed", "false");
-      badge.setAttribute("data-relic", id);
-      badge.innerHTML = '<span class="relic-choice-icon" aria-hidden="true"><span class="px-inline-icon">' +
-        getRelicIconSvg(id) + '</span></span><span class="relic-choice-name"></span>';
-      badge.lastElementChild.textContent = relic.name;
-      badge.onclick = () => selectRelic(id, relic, badge);
-      list.appendChild(badge);
-      if (!selectedId) selectRelic(id, relic, badge);
+  const selectRelicCard = (id, targetEl) => {
+    selectedId = id;
+    if (list && list.children) {
+      Array.prototype.forEach.call(list.children, el => {
+        const active = el === targetEl;
+        if (el.classList) el.classList.toggle("selected", active);
+        if (el.setAttribute) el.setAttribute("aria-pressed", active ? "true" : "false");
+      });
     }
-  }
+    if (confirmBtn) confirmBtn.disabled = false;
+  };
+  (ids || []).forEach(id => {
+    const r = RELICS[id] || STARTER_RELICS[id];
+    if (!r) return;
+    const div = document.createElement("div");
+    div.className = "relic-choice";
+    div.setAttribute("role", "button");
+    div.setAttribute("tabindex", "0");
+    div.setAttribute("aria-pressed", "false");
+    div.setAttribute("data-relic", id);
+    div.setAttribute("data-desc", `${r.name} ／ ${r.desc} ／ 點擊選取`);
+    div.innerHTML = `<div class="relic-choice-icon"><span class="px-inline-icon" aria-hidden="true">${getRelicIconSvg(id)}</span></div>` +
+      `<div class="relic-choice-name">${r.name}</div>` +
+      `<div class="relic-choice-desc">${r.desc}</div>`;
+    div.addEventListener("pointerdown", (e) => { e.preventDefault(); selectRelicCard(id, div); });
+    div.addEventListener("keydown", (e) => {
+      if (e && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); selectRelicCard(id, div); }
+    });
+    if (list) list.appendChild(div);
+  });
   const skip = document.getElementById("relic-popup-skip");
   if (skip) skip.onclick = () => skipRelicChoice(onDone);
-  if (typeof I18N !== "undefined" && I18N.apply) I18N.apply(modal);
   openDeckDrawerPopup(modal, modal.querySelector(".card-popup-box"));
 }
 
@@ -1850,7 +1982,7 @@ function showVictoryChoice() {
     summary.innerHTML =
       `<div><div style="color:#f5b942;font-weight:bold;">已達成第 ${CONFIG.standardClearCycle} 層標準通關（深淵 ${depth} 階）</div>` +
       `<div style="font-size:12px;color:#cbd5e1;">最高通關深度紀錄將刷新並解鎖高階戒律</div></div>` +
-      `<div style="font-size:16px;font-weight:bold;color:#38bdf8;">+${preview} ${pxInlineIcon("ui_shard_badge")} 餘燼碎晶</div>`;
+      `<div style="font-size:16px;font-weight:bold;color:#38bdf8;">${pxInlineIcon("ui_shard_badge")} +${preview} 餘燼碎晶</div>`;
   }
   if (modal && modal.classList) {
     const card = modal.querySelector ? modal.querySelector(".victory-card") : null;
@@ -1874,7 +2006,8 @@ function chooseVictoryExit() {
     if (titleEl) titleEl.innerHTML = `${pxInlineIcon("ui_trophy")} 榮耀凱旋！5 層標準通關勝利`;
     if (detailEl) {
       detailEl.innerHTML =
-        `<span>通關第 ${run.cycle} 輪（深淵 ${run.metaDepth || 0} 階） ／ 獲得 +${gained}</span> ${pxInlineIcon("ui_shard_badge")} <span>餘燼碎晶 ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張</span>`;
+        `<span>通關第 ${run.cycle} 輪（深淵 ${run.metaDepth || 0} 階） ／ 金幣 ${run.gold} ／ 牌組 ${run.deck.length} 張</span>` +
+        ` · ${pxInlineIcon("ui_shard_badge")} 獲得 +${gained} 餘燼碎晶`;
     }
     if (typeof renderLampRunReport === "function") renderLampRunReport("end", true);
     showScreen("end");

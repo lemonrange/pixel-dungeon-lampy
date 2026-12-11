@@ -331,7 +331,7 @@ if (typeof document !== "undefined" && document.addEventListener) {
       const data = JSON.parse(raw);
       if (data && data.spec && Array.isArray(data.lines)) {
         box.innerHTML = "";
-        box.className = data.cardChoice ? "is-spec is-card-choice" : "is-spec";
+        box.className = "is-spec";
         const wrap = document.createElement("div");
         wrap.className = "tip-spec";
         const head = document.createElement("div");
@@ -356,11 +356,11 @@ if (typeof document !== "undefined" && document.addEventListener) {
             kEl.className = "tip-spec-k";
             kEl.textContent = "▸ " + fxText(line.k) + "：";
             li.appendChild(kEl);
-          } else if (!data.cardChoice || line.action) {
+          } else {
             li.appendChild(document.createTextNode("▸ "));
           }
           const vEl = document.createElement("span");
-          vEl.className = data.cardChoice && !line.action ? "tip-spec-k" : "tip-spec-v";
+          vEl.className = "tip-spec-v";
           vEl.textContent = fxText(line.v || "");
           li.appendChild(vEl);
           ul.appendChild(li);
@@ -413,8 +413,11 @@ if (typeof document !== "undefined" && document.addEventListener) {
       const gridRaw = t && t.getAttribute ? t.getAttribute("data-tip-grid") : null;
       if (!gridRaw || !renderTipGrid(box, gridRaw)) {
         box.className = "";
-        box.textContent = t ? (t.getAttribute("data-desc") || "") : "";
+        const desc = t && (typeof I18N !== "undefined"
+          ? I18N.sourceAttribute(t, "data-desc") : t.getAttribute("data-desc"));
+        box.textContent = desc || "";
       }
+      if (box.classList) box.classList.toggle("is-modal-tip", !!t?.closest(".deck-drawer-popup, #options-modal"));
       box.style.opacity = t ? "1" : "0";
     }
     if (t) {
@@ -425,6 +428,13 @@ if (typeof document !== "undefined" && document.addEventListener) {
         : `translate3d(${req.x}px, ${ty}px, 0) translate(-50%, calc(-100% - 14px))`;
     }
   };
+  document.addEventListener("pointerdown", () => {
+    // 點擊可能開啟彈窗；不要把上一張卡的提示留在新畫面上。
+    tipTarget = null;
+    pendingTip = null;
+    const box = document.getElementById("tipbox");
+    if (box) box.style.opacity = "0";
+  }, { capture: true, passive: true });
   document.addEventListener("mousemove", (e) => {
     pendingTip = { target: e.target, x: e.clientX, y: e.clientY };
     if (typeof requestAnimationFrame !== "function") { flushTip(); return; }
@@ -1028,6 +1038,59 @@ function fuseShockwave(hostEl) {
   return wave;
 }
 
+const activeEnemyCrystalShatters = new Set();
+
+function waitForEnemyCrystalShatters() {
+  return Promise.all(Array.from(activeEnemyCrystalShatters, effect => effect.done));
+}
+
+// 真傷尾刀：從立繪位置裂成四片，快速模式用短版；降低動態時不播。
+function playEnemyCrystalShatter(piece) {
+  if (typeof __test !== "undefined" || typeof document === "undefined") return false;
+  if ((typeof OPTIONS !== "undefined" && OPTIONS.reducedMotion === true) ||
+      (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)) return false;
+  const duration = typeof settleSpeedFactor === "function" && settleSpeedFactor() < 1 ? 210 : 580;
+  const board = document.getElementById("board");
+  const cell = board?.children[piece.r * CONFIG.gridSize + piece.c];
+  const art = cell?.querySelector?.(".ep-fig > svg");
+  const artRect = art?.getBoundingClientRect?.();
+  const visibleArt = artRect && artRect.width > 0 && artRect.height > 0;
+  const rect = visibleArt ? artRect : cell?.getBoundingClientRect?.();
+  const sprite = art?.outerHTML || pxSvg(piece.icon || "monster");
+  if (!rect || !(rect.width > 0 && rect.height > 0) || !sprite || !document.body) return false;
+
+  const size = visibleArt ? 1 : 0.8;
+  const width = rect.width * size, height = rect.height * size;
+  const layer = document.createElement("div");
+  layer.className = "enemy-crystal-shatter";
+  layer.setAttribute("aria-hidden", "true");
+  layer.style.setProperty("--crystal-duration", `${duration}ms`);
+  Object.assign(layer.style, {
+    left: rect.left + rect.width / 2 + "px",
+    top: rect.top + rect.height / 2 + "px",
+    width: width + "px", height: height + "px",
+  });
+  const fragments = Array.from({ length: 4 }, () => `<span class="enemy-crystal-fragment">${sprite}</span>`).join("");
+  const dust = [[-.85, -.42], [.88, -.46], [.64, .61], [-.71, .65], [-.08, -.78], [.16, .76], [-.93, .08], [.92, .04]];
+  layer.innerHTML = fragments +
+    '<svg class="enemy-crystal-crack" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M53 0L49 30L55 47L48 72L58 100M0 55L55 47L100 44"/></svg>' +
+    dust.map(([x, y], i) => `<i class="enemy-crystal-dust" style="--crystal-x:${x * width}px;--crystal-y:${y * height}px;--crystal-delay:${Math.round(duration * (0.06 + i % 4 * 0.02))}ms"></i>`).join("");
+  document.body.appendChild(layer);
+  cell.classList.add("enemy-crystal-cleared");
+  const effect = {};
+  effect.done = new Promise(resolve => {
+    effect.finish = () => {
+      clearTimeout(timer);
+      activeEnemyCrystalShatters.delete(effect);
+      layer.remove();
+      resolve();
+    };
+    const timer = setTimeout(effect.finish, duration + 30);
+  });
+  activeEnemyCrystalShatters.add(effect);
+  return true;
+}
+
 /* ============================================================
  * 【合成層生命週期】v1.8.x 流暢度：
  *   動畫期間才掛 will-change（transform, opacity），animationend 或安全超時立刻收回，
@@ -1077,7 +1140,7 @@ function floatBoardBadge(r, c, text, kind) {
  *   連鎖計數器（#chain-counter）是長駐節點，fx.js 內部快取指著它——只隱藏不刪。
  * ============================================================ */
 const FX_TRANSIENT_CLASSES = [
-  "energy-orb", "blood-orb", "orb-num", "float-num", "hit-spark", "death-px",
+  "energy-orb", "blood-orb", "orb-num", "float-num", "hit-spark", "death-px", "enemy-crystal-shatter",
   "drag-ghost", "fx-wave", "fx-beam-v", "fx-beam-h", "fx-impact", "fx-flash",
   "fx-lightning", "fx-merge-ring", "confetti", "fx-px-wipe", "fx-px-sq",
   "cell-float", "fuse-ghost", "fuse-slider", "fuse-track", "fuse-settle-ring", "fuse-shockwave",
@@ -1089,6 +1152,7 @@ const FX_TRANSIENT_CLASSES = [
 function clearBattleFx(opts) {
   const resetFlip = !!(opts && opts.resetFlip);
   if (typeof document === "undefined" || !document) return;
+  for (const effect of activeEnemyCrystalShatters) effect.finish();
   const hosts = [];
   if (document.body) hosts.push(document.body);
   ["battle-view", "board", "monster-avatar", "player-avatar"].forEach(id => {

@@ -211,8 +211,7 @@ function _resetBattleStateForStart(nodeType, cfg, maxHp, shrine) {
   battle.monsterMaxHp = maxHp;
   battle.monsterHp = maxHp;
   battle.frozenCells = new Set();
-  battle.placedThisRound = 0; battle.crucibleUsed = false; battle.hourglassUsed = false;
-  battle.wardenPlacedUids = [];
+  battle.placedThisRound = 0; battle.wardenPlacedUids = []; battle.crucibleUsed = false; battle.hourglassUsed = false;
   battle.techMulligansUsed = 0;
   battle.techOpeningClosed = false;
   battle.techFusionUsed = false;
@@ -371,6 +370,13 @@ function updateBattleBars() {
   }
   const sWrap = document.getElementById("player-shield-wrap");
   if (sWrap && sWrap.classList) sWrap.classList.toggle("is-active", shieldVal > 0);
+  // 敵我對比橫條：同步玩家行動值與護盾（只動 transform，維持 GPU 合成）。
+  const dualHpEl = document.getElementById("dual-player-hp-fill");
+  if (dualHpEl) dualHpEl.style.transform = "scaleX(" + Math.max(0, Math.min(1, hpPct / 100)) + ")";
+  const dualShieldEl = document.getElementById("dual-player-shield-fill");
+  if (dualShieldEl) dualShieldEl.style.transform = "scaleX(" + Math.max(0, Math.min(1, shieldPct / 100)) + ")";
+  const dualNumEl = document.getElementById("dual-player-hp-num");
+  if (dualNumEl) dualNumEl.textContent = shieldVal > 0 ? hpVal + "+" + shieldVal : String(hpVal);
   // 玩家行動值偏低（<=30%）：行動值條紅色脈衝警告（歸零也亮：最後一擊狀態）
   const pBar = document.getElementById("player-hp");
   if (pBar && pBar.classList) pBar.classList.toggle("low", rawHpPct <= 30);
@@ -657,8 +663,8 @@ function placeCardAt(card, r, c) {
     card.value = Math.round(safeBest) + (DICE_TRAITS.dimension_mirror.addPerLevel || 5) * (card.level || 0) + (card.level || 0);
     log(`🪞 次元魔鏡：複製全場最高 ${safeBest} → ${card.value}`);
   }
+  // 時鐘守衛只計算仍在盤上的本回合出牌，收牌回手牌時會釋放。
   if (hasMonsterTrait("warden")) {
-    // 舊存檔沒有放牌明細時，先保留既有額度；只退還能辨識的本回合卡片。
     battle.wardenPlacedUids ??= Array(battle.placedThisRound || 0).fill(null);
     battle.wardenPlacedUids.push(card.uid);
   }
@@ -759,6 +765,13 @@ function clearCardAt(r, c) {
   return card;
 }
 
+// 收牌回手牌時釋放時鐘守衛的本回合名額，讓限制重新判定。
+function releaseWardenPlacement(card) {
+  if (!card || !hasMonsterTrait("warden")) return;
+  const index = battle.wardenPlacedUids ? battle.wardenPlacedUids.indexOf(card.uid) : -1;
+  if (index >= 0) battle.wardenPlacedUids.splice(index, 1);
+}
+
 /* ============================================================
  * 【戰鬥：玩家操作】
  * ============================================================ */
@@ -812,19 +825,12 @@ function placeOnCell(r, c) {
   tutorialEvent("place", card);
 }
 
-function returnBoardCardToHand(r, c) {
-  const card = clearCardAt(r, c);
-  if (!card) return null;
-  const placedIndex = battle.wardenPlacedUids?.indexOf(card.uid) ?? -1;
-  if (placedIndex >= 0) battle.wardenPlacedUids.splice(placedIndex, 1);
-  battle.hand.push(card);
-  return card;
-}
-
 function removeFromCell(r, c) {
   if (battle.animating) return;
-  const card = returnBoardCardToHand(r, c);
+  const card = clearCardAt(r, c);
   if (!card) return;
+  battle.hand.push(card);
+  releaseWardenPlacement(card);
   if (typeof tutorial !== "undefined" && tutorial.active && tutorial.stage === 2 &&
       !tutorial.confirmed && card && card.min === 7 && card.max === 7) {
     tutorial.s2Placed = Math.max(0, (tutorial.s2Placed || 0) - 1);
@@ -895,9 +901,71 @@ function onDropCell(r, c, src) {
 
 function onDropHand(src) {
   if (!src || src.from !== "board") return;
-  const card = returnBoardCardToHand(src.r, src.c);
+  const card = clearCardAt(src.r, src.c);
   if (card) {
+    battle.hand.push(card);
+    releaseWardenPlacement(card);
     renderBattle({ deferHints: true });
     if (typeof checkpointBattle === "function") checkpointBattle();
   }
 }
+
+/* 小螢幕情報分頁：面板統一移入分頁列正下方的懸浮抽屜；桌面自動移回原位。 */
+(function bindBattleMobileTabs() {
+  if (typeof document === "undefined") return;
+  const tabs = document.getElementById("battle-mobile-tabs");
+  const drawer = document.getElementById("battle-mobile-drawer");
+  const view = document.getElementById("battle-view");
+  const fuse = document.getElementById("battle-fusion-hints");
+  const side = document.getElementById("battle-side");
+  if (!tabs || !drawer || !view || !fuse || !side) return;
+  const fuseParent = fuse.parentNode, fuseNext = fuse.nextSibling;
+  const sideParent = side.parentNode, sideNext = side.nextSibling;
+  const mq = typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 1023.98px)") : null;
+  const isMobile = () => !mq || mq.matches;
+  const order = ["fuse", "trait", "relic", "mult"];
+  let activeTab = null;
+  const syncPlacement = () => {
+    if (isMobile()) {
+      if (fuse.parentNode !== drawer) drawer.appendChild(fuse);
+      if (side.parentNode !== drawer) drawer.appendChild(side);
+    } else {
+      if (fuse.parentNode !== fuseParent) fuseParent.insertBefore(fuse, fuseNext);
+      if (side.parentNode !== sideParent) sideParent.insertBefore(side, sideNext);
+    }
+  };
+  const apply = (tab) => {
+    activeTab = tab;
+    order.forEach(key => view.classList.toggle("mtab-" + key, key === tab));
+    view.classList.toggle("mtab-open", !!tab);
+    // 離開「乘區·戰報」或收合抽屜時，強制收合戰鬥日誌，避免殘留在其他分頁。
+    if (tab !== "mult") {
+      const logWrap = document.getElementById("log-wrap");
+      const logBtn = document.getElementById("log-btn");
+      if (logWrap) {
+        logWrap.classList.remove("open", "is-closing");
+        logWrap.classList.add("collapsed");
+        logWrap.inert = true;
+        logWrap.setAttribute("aria-hidden", "true");
+      }
+      if (logBtn) logBtn.setAttribute("aria-expanded", "false");
+    }
+    const buttons = tabs.querySelectorAll("[data-mtab]");
+    for (let i = 0; i < buttons.length; i++) {
+      const on = buttons[i].getAttribute("data-mtab") === tab;
+      buttons[i].setAttribute("aria-selected", String(on));
+      buttons[i].tabIndex = on ? 0 : -1;
+    }
+  };
+  tabs.addEventListener("click", (event) => {
+    const button = event.target && event.target.closest ? event.target.closest("[data-mtab]") : null;
+    if (!button) return;
+    const tab = button.getAttribute("data-mtab");
+    apply(activeTab === tab ? null : tab);   // 再點同一分頁即收合
+  });
+  syncPlacement();
+  apply(null);
+  if (mq && mq.addEventListener) {
+    mq.addEventListener("change", () => { syncPlacement(); apply(null); });
+  }
+})();
