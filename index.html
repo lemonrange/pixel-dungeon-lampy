@@ -408,8 +408,10 @@
     </div>
 
     <!-- 棋盤（v1.5.0 一鏡到底：恆為正面立起的 5×5 主戰場，敵我共用；偷看層已移除） -->
-    <div class="board-stage" id="board-stage">
-      <div id="board"></div>
+    <div class="battle-board-slot">
+      <div class="board-stage" id="board-stage">
+        <div id="board"></div>
+      </div>
     </div>
 
     <!-- 圖二：出牌列（v1.5.1 一鏡到底：眼睛切換鈕已移除，佈陣恆為主棋盤鏡頭）
@@ -511,21 +513,27 @@
   <div id="deck-list"></div>
   <div class="forge-slip">
     <h3 class="forge-slip-title">鍛造效果預覽</h3>
-    <section id="forge-preview" hidden aria-live="polite">
-      <h4 class="forge-preview-name"></h4>
-      <div class="forge-preview-step">
-        <h5>目前效果</h5><strong class="forge-stat-before"></strong>
-        <div class="forge-effect-values"></div>
-        <p class="forge-effect-desc"></p>
+      <section id="forge-preview" hidden aria-live="polite">
+        <h4 class="forge-preview-name"></h4>
+        <p class="forge-level-change" aria-label="等級變化">
+          <strong class="forge-stat-before"></strong><span aria-hidden="true">→</span><strong class="forge-stat-after"></strong>
+        </p>
+        <div class="forge-preview-step">
+          <h5>目前效果</h5>
+          <div class="forge-effect-values"></div>
+          <p class="forge-effect-desc"></p>
+        </div>
+        <div class="forge-preview-step forge-preview-result">
+          <h5>升級後效果</h5>
+          <div class="forge-effect-values"></div>
+          <p class="forge-effect-desc"></p>
+        </div>
+      </section>
+      <div class="forge-actions">
+        <button id="deck-cancel-btn">取消</button>
+        <div id="forge-confirm"></div>
+        <button type="button" class="forge-submit-placeholder" disabled>確定升級</button>
       </div>
-      <div class="forge-preview-step forge-preview-result">
-        <h5>升級後效果</h5><strong class="forge-stat-after"></strong>
-        <div class="forge-effect-values"></div>
-        <p class="forge-effect-desc"></p>
-      </div>
-    </section>
-    <div id="forge-confirm"></div>
-    <button id="deck-cancel-btn">取消</button>
   </div>
 </div>
 
@@ -685,16 +693,18 @@
   </div>
 </div>
 
-<!-- ===== 開局起手三選一彈窗（v1.8.x）：10 套抽 3 套橫向並排 ===== -->
+<!-- ===== 開局起手三選一：流派名冊、檔案與底部行動 ===== -->
 <div id="loadout-popup" class="hidden">
   <div class="card-popup-box loadout-box">
     <p class="loadout-head" id="loadout-title">目前選定：</p>
-    <div class="lamp-stripe-dialog" id="lamp-loadout-dialog">
-      <button class="lamp-sprite-button" id="lamp-loadout-sprite" type="button" aria-label="點擊燈燈切換流派點評"></button>
-      <p id="lamp-loadout-comment" aria-live="polite"></p>
-    </div>
     <div class="loadout-grid" id="loadout-grid"></div>
-    <button id="loadout-confirm">確認出發</button>
+    <div class="loadout-actions">
+      <div class="lamp-stripe-dialog" id="lamp-loadout-dialog">
+        <button class="lamp-sprite-button" id="lamp-loadout-sprite" type="button" aria-label="點擊燈燈切換流派點評"></button>
+        <p id="lamp-loadout-comment" aria-live="polite"></p>
+      </div>
+      <button id="loadout-confirm">確認出發</button>
+    </div>
   </div>
 </div>
 

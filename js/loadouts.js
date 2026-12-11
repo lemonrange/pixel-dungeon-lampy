@@ -167,15 +167,24 @@ function loadoutCardDetailsHtml(card) {
   return `<strong>${loadoutEscapeHtml(name)}</strong><p>${loadoutEscapeHtml(details.length ? details.join(" ／ ") : description)}</p>`;
 }
 
+function loadoutRosterItemHtml(lo) {
+  return `<button type="button" class="loadout-name" data-loadout="${lo.id}" aria-pressed="${lo.id === _loadoutPick}">
+    <span class="loadout-roster-title">${lo.id}. ${loadoutEscapeHtml(lo.name)}</span>
+    <span class="loadout-roster-relic"><span class="px-inline-icon" aria-hidden="true">${getRelicIconSvg(lo.relic.id || lo.relic.icon)}</span>${loadoutEscapeHtml(lo.relic.name)}</span>
+    <span class="loadout-picked-tag" aria-hidden="true">✓</span>
+  </button>`;
+}
+
 function loadoutCardHtml(lo) {
-  const picked = lo.id === _loadoutPick;
   const card = lo.deck[loadoutCardIndex(lo)];
-  return `<div class="loadout-card${picked ? " picked selected" : ""}" data-loadout="${lo.id}">
-    <button type="button" class="loadout-name" aria-pressed="${picked}"><span>${lo.id}. ${loadoutEscapeHtml(lo.name)}</span><span class="loadout-picked-tag">✔ 已選定</span></button>
-    <div class="loadout-stats"><span class="loadout-stat">HP ${lo.hp} / ${lo.hp}</span><span class="loadout-stat">手牌 ${lo.handBase} · 不限放牌數</span><span class="loadout-stat">初始 ${lo.gold}G</span></div>
+  return `<div class="loadout-card" data-loadout="${lo.id}"${lo.id === _loadoutPick ? "" : " hidden"}>
+    <header class="loadout-file-head">
+      <h2>${lo.id}. ${loadoutEscapeHtml(lo.name)}</h2>
+      <div class="loadout-stats"><span class="loadout-stat">HP ${lo.hp} / ${lo.hp}</span><span class="loadout-stat">手牌 ${lo.handBase} · 不限放牌數</span><span class="loadout-stat">初始 ${lo.gold}G</span></div>
+    </header>
     <div class="loadout-deck-label">起始牌組（共 ${lo.deck.length} 張）</div>
     <div class="loadout-deck">${loadoutDeckTilesHtml(lo)}</div>
-    <div class="loadout-inspection" aria-label="卡牌與聖物說明各佔一半">
+    <div class="loadout-inspection">
       <article class="loadout-inspect-half loadout-inspect-card">
         <div class="loadout-inspect-strip"><span>卡牌說明</span><span aria-hidden="true">½</span></div>
         <div class="loadout-inspect-main" aria-live="polite">${loadoutCardDetailsHtml(card)}</div>
@@ -193,7 +202,9 @@ function paintLoadoutChoice() {
   const grid = document.getElementById("loadout-grid");
   const title = document.getElementById("loadout-title");
   if (grid) {
-    grid.innerHTML = _loadoutChoices.map(id => loadoutCardHtml(starterLoadoutById(id))).join("");
+    const choices = _loadoutChoices.map(starterLoadoutById);
+    grid.innerHTML = `<div class="loadout-roster" role="group" aria-label="流派選擇">${choices.map(loadoutRosterItemHtml).join("")}</div>
+      <div class="loadout-files">${choices.map(loadoutCardHtml).join("")}</div>`;
   }
   const lo = starterLoadoutById(_loadoutPick);
   if (title && lo) title.textContent = "目前選定：" + lo.id + ". " + lo.name;
@@ -207,19 +218,14 @@ function paintLoadoutChoice() {
 function pickLoadout(id) {
   if (!starterLoadoutById(id)) return;
   _loadoutPick = id;
-  // 只切換節點狀態，不重建 DOM，讓 CSS transition 完整播放。
+  // 只切換名冊與檔案的狀態，保留各套組已選的卡牌與焦點。
   const grid = document.getElementById("loadout-grid");
-  if (grid && grid.children) {
-    Array.prototype.forEach.call(grid.children, el => {
-      const on = el.getAttribute("data-loadout") === id;
-      if (el.classList) {
-        el.classList.toggle("selected", on);
-        el.classList.toggle("picked", on);
-      }
-      const nameBtn = el.querySelector && el.querySelector(".loadout-name");
-      if (nameBtn) nameBtn.setAttribute("aria-pressed", String(on));
-    });
-  }
+  grid?.querySelectorAll(".loadout-name").forEach(el => {
+    el.setAttribute("aria-pressed", String(el.dataset.loadout === id));
+  });
+  grid?.querySelectorAll(".loadout-card").forEach(el => {
+    el.hidden = el.dataset.loadout !== id;
+  });
   const lo = starterLoadoutById(id);
   const title = document.getElementById("loadout-title");
   if (title && lo) title.textContent = "目前選定：" + lo.id + ". " + lo.name;
@@ -280,7 +286,7 @@ function showLoadoutChoice(onPick) {
   // 原生按鈕會將 Enter 和 Space 轉成 click；每次開啟只保留一組事件。
   if (grid) grid.onclick = (event) => {
     const target = event.target;
-    const option = target.closest?.(".loadout-card");
+    const option = target.closest?.(".loadout-name, .loadout-card");
     if (!option) return;
     const id = option.getAttribute("data-loadout");
     const tile = target.closest?.("[data-card-index]");
@@ -309,9 +315,8 @@ function showLoadoutChoice(onPick) {
       return;
     }
     if (_loadoutPick === id) return;
-    const focus = !!target.closest?.(".loadout-name");
     pickLoadout(id);
-    if (focus) grid.querySelector(`.loadout-card[data-loadout="${id}"] .loadout-name`)?.focus({ preventScroll: true });
+    if (option.matches(".loadout-name")) option.focus({ preventScroll: true });
   };
   openDeckDrawerPopup(modal, modal.querySelector(".loadout-box"));
 }
