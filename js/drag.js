@@ -16,6 +16,7 @@ let drag = null;
 
 function setupPointerDrag(el, src, card, clickAction) {
   el.addEventListener("pointerdown", (e) => {
+    if (drag) { e.preventDefault(); return; }   // 單一拖曳所有權：不覆蓋進行中的拖曳
     if (battle.animating || battle.gameOver) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
@@ -57,6 +58,36 @@ function boardCellIndexOf(boardEl, cell) {
   const kids = boardEl.children;
   for (let i = 0; i < kids.length; i++) if (kids[i] === cell) return i;
   return -1;
+}
+
+function hitTestBoard(x, y) {
+  const under = document.elementFromPoint(x, y);
+  const hand = under && under.closest ? under.closest("#hand") : null;
+  if (hand) return { kind: "hand", el: hand };
+
+  const board = document.getElementById("board");
+  const candidate = under && under.closest ? under.closest(".cell") : null;
+  const directIdx = candidate ? boardCellIndexOf(board, candidate) : -1;
+  const total = CONFIG.gridSize * CONFIG.gridSize;
+  if (directIdx >= 0 && directIdx < total) {
+    return { kind: "cell", r: Math.floor(directIdx / CONFIG.gridSize), c: directIdx % CONFIG.gridSize, el: candidate };
+  }
+  // 抽屜或外框擋在上面時，不穿透到棋格；只有露出的格縫才吸附。
+  if (under !== board || !board) return null;
+  const n = CONFIG.gridSize;
+  let nearest = -1;
+  let best = Infinity;
+  for (let i = 0; i < total && i < board.children.length; i++) {
+    const rect = board.children[i].getBoundingClientRect();
+    const dx = Math.max(rect.left - x, x - rect.right, 0);
+    const dy = Math.max(rect.top - y, y - rect.bottom, 0);
+    if (dx && dy) continue;  // 雙軸格縫交叉處沒有明確落點。
+    if (dx + dy < best) {
+      nearest = i;
+      best = dx + dy;
+    }
+  }
+  return nearest < 0 ? null : { kind: "cell", r: Math.floor(nearest / n), c: nearest % n, el: board.children[nearest] };
 }
 
 // 拖曳多格卡時的空間預覽：合法＝綠框、非法＝紅虛線，並對會被機制影響的數字卡加星號
@@ -153,13 +184,14 @@ function handleDragMove(e) {
     if (typeof cardHtml === "function") g.innerHTML = cardHtml(drag.card);
     document.body.appendChild(g);
     drag.ghost = g;
+    // 配對快照：拖曳期間棋盤固定，只建一次（R1）
+    drag.fuseSnapshot = (typeof buildBasePairSnapshot === "function") ? buildBasePairSnapshot() : null;
   }
   moveDragGhost(e.clientX, e.clientY);
-  const under = document.elementFromPoint(e.clientX, e.clientY);
-  const candidate = under && under.closest ? under.closest(".cell") : null;
-  const idx = candidate ? boardCellIndexOf(document.getElementById("board"), candidate) : -1;
-  const cell = idx >= 0 && idx < CONFIG.gridSize * CONFIG.gridSize ? candidate : null;
-  const hand = !cell && under && under.closest ? under.closest("#hand") : null;
+  const hit = hitTestBoard(e.clientX, e.clientY);
+  const cell = hit && hit.kind === "cell" ? hit.el : null;
+  const hand = hit && hit.kind === "hand" ? hit.el : null;
+  const idx = hit && hit.kind === "cell" ? hit.r * CONFIG.gridSize + hit.c : -1;
   const hoverIdx = cell ? idx : -1;
   const board = cell ? battle.board : null;
   const phase = cell ? battle.phase : null;
@@ -178,9 +210,9 @@ function handleDragMove(e) {
   if (cell) {
     markDragClass(cell, "drag-over");
     if (drag.from === "hand" && drag.card) {
-      const rr = Math.floor(idx / CONFIG.gridSize), cc = idx % CONFIG.gridSize;
+      const rr = hit.r, cc = hit.c;
       previewPlacement(drag.card, rr, cc);
-      showFieldFusePreview(drag.card, rr, cc, e.clientX, e.clientY);
+      showFieldFusePreview(drag.card, rr, cc, e.clientX, e.clientY, drag.fuseSnapshot);
       showEnemyAuraPreview(drag.card, rr, cc);
     }
     return;
@@ -195,47 +227,52 @@ document.addEventListener("pointermove", (e) => {
 
 document.addEventListener("pointerup", (e) => {
   if (!drag || e.pointerId !== drag.pointerId) return;
+  handleDragMove(e);   // 放手前同步最後座標，讓最後一格高亮與落點共用同一判定
   cancelScheduledDragMove();
   const d = drag;
   drag = null;
   if (d.active) {
-    const under = document.elementFromPoint(e.clientX, e.clientY);
-    let cell = under && under.closest ? under.closest(".cell") : null;
-    let hand = !cell && under && under.closest ? under.closest("#hand") : null;
-    // 僅在座標落於棋盤內格子縫隙時才降級使用上一幀快取 d.overCell
-    if (!cell && !hand && under && under.closest && under.closest("#board")) {
-      cell = d.overCell;
-    }
-    if (cell) {
-      const idx = boardCellIndexOf(document.getElementById("board"), cell);
-      const total = CONFIG.gridSize * CONFIG.gridSize;
-      if (idx >= 0 && idx < total) {
-        onDropCell(Math.floor(idx / CONFIG.gridSize), idx % CONFIG.gridSize, d);
-      } else {
-        log("拖曳落點無效，卡牌已放回原位。");
-      }
-    } else if (hand) {
+    const hit = hitTestBoard(e.clientX, e.clientY);
+    if (hit && hit.kind === "cell") {
+      onDropCell(hit.r, hit.c, d);
+    } else if (hit && hit.kind === "hand") {
       onDropHand(d);
     } else {
       log("拖曳沒有放到棋盤格子或手牌區，卡牌已放回原位。");
     }
-    if (d.ghost) d.ghost.remove();
-    document.body.classList.remove("is-dragging");
-    clearDragHighlights();
-    hideFieldFusePreview();   // 放下／取消拖曳：預覽面板跟著收
-    hideEnemyAuraPreview();
+    teardownDrag(d);   // 放下：統一清理 rAF／鬼影／捕捉／高亮／預覽
   } else if (d.clickAction) {
     d.clickAction();
   }
 });
 
-document.addEventListener("pointercancel", () => {
+/* 統一清理：pointercancel／失焦／capture 遺失都走這裡（pointerup 另含落子分派） */
+function teardownDrag(d) {
   cancelScheduledDragMove();
-  if (!drag) return;
-  if (drag.ghost) drag.ghost.remove();
+  try { d.targetEl.releasePointerCapture(d.pointerId); } catch (err) {}
+  if (d.ghost && d.ghost.remove) d.ghost.remove();
   document.body.classList.remove("is-dragging");
   clearDragHighlights();
   hideFieldFusePreview();
   hideEnemyAuraPreview();
+}
+
+document.addEventListener("pointercancel", (e) => {
+  if (!drag || e.pointerId !== drag.pointerId) return;   // 只受理擁有指標的 cancel
+  teardownDrag(drag);
+  drag = null;
+});
+
+window.addEventListener("blur", () => {
+  if (!drag) return;
+  teardownDrag(drag);
+  drag = null;
+});
+
+document.addEventListener("lostpointercapture", (e) => {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  // 觸控會先捕捉卡面子節點；子節點把捕捉移交給卡片時，不取消拖曳。
+  if (e.target !== drag.targetEl && e.target !== document) return;
+  teardownDrag(drag);
   drag = null;
 });

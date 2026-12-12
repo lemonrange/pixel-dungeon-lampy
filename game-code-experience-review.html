@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIXEL DUNGEON 遊戲代碼與體驗評測 — 51/100 製作人看板</title>
+<style>
+  :root {
+    --blue: #0b4375;
+    --blue-deep: #072c4e;
+    --red: #d6253d;
+    --ink: #0e1116;
+    --panel: #151a22;
+    --panel-2: #1b2230;
+    --line: #2c3546;
+    --text: #e8ecf2;
+    --dim: #9aa7ba;
+    --ok: #3fae6a;
+    --warn: #e0a52e;
+    --shadow: 4px 4px 0 #000;
+  }
+  * { box-sizing: border-box; border-radius: 0 !important; }
+  html { background: var(--ink); }
+  body {
+    margin: 0; padding: 24px 16px 64px;
+    color: var(--text);
+    font-family: "DotGothic16", "Cubic 11", "Zen Maru Gothic", "Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC", sans-serif;
+    line-height: 1.7;
+    background:
+      repeating-linear-gradient(0deg, transparent 0 3px, rgba(255,255,255,.012) 3px 4px),
+      var(--ink);
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  header.hero {
+    border: 3px solid #000; background: var(--blue);
+    box-shadow: var(--shadow); padding: 22px 20px; margin-bottom: 26px;
+    position: relative; overflow: hidden;
+  }
+  header.hero::after {
+    content: ""; position: absolute; right: 0; top: 0; width: 92px; height: 92px;
+    background: var(--red); transform: translate(30px, -30px) rotate(45deg); opacity: .9;
+  }
+  h1 { margin: 0; font-size: 26px; letter-spacing: 1px; text-shadow: 2px 2px 0 #000; }
+  .hero .sub { color: #cfe0f2; margin-top: 6px; font-size: 14px; }
+  .hero .verdict {
+    display: inline-block; margin-top: 12px; background: var(--red); color: #fff;
+    border: 2px solid #000; box-shadow: 3px 3px 0 #000; padding: 4px 12px; font-size: 15px;
+  }
+  section { margin-bottom: 34px; }
+  h2 {
+    font-size: 20px; margin: 0 0 14px; padding: 8px 12px;
+    background: var(--blue-deep); border: 3px solid #000; box-shadow: var(--shadow);
+    text-shadow: 2px 2px 0 #000;
+  }
+  h2 .tag { color: var(--warn); font-size: 13px; margin-left: 8px; }
+  .panel { border: 3px solid #000; background: var(--panel); box-shadow: var(--shadow); padding: 18px; }
+
+  /* ── 評分看板 ── */
+  .score-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .score-big { font-size: 44px; text-shadow: 2px 2px 0 #000; }
+  .score-big small { font-size: 18px; color: var(--dim); }
+  .bar {
+    flex: 1 1 320px; min-width: 260px; height: 26px;
+    border: 3px solid #000; background: #0a0d12; box-shadow: inset 0 0 0 2px #223; position: relative;
+  }
+  .bar > i {
+    display: block; height: 100%; width: 51%;
+    background: repeating-linear-gradient(90deg, var(--red) 0 8px, #a01c2f 8px 12px);
+  }
+  .bar > b {
+    position: absolute; left: 8px; top: 0; line-height: 22px; color: #fff; font-size: 13px;
+    text-shadow: 1px 1px 0 #000;
+  }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
+  th, td { border: 2px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--blue-deep); color: #fff; }
+  tr:nth-child(even) td { background: var(--panel-2); }
+  .pill {
+    display: inline-block; border: 2px solid #000; padding: 0 8px; font-size: 12px;
+    box-shadow: 2px 2px 0 #000; margin: 1px 2px 1px 0; white-space: nowrap;
+  }
+  .pill.static { background: var(--ok); color: #04120a; }
+  .pill.playtest { background: var(--warn); color: #14100a; }
+  .total-note { margin-top: 12px; font-size: 14px; color: var(--dim); }
+  .zinger {
+    margin-top: 14px; border: 3px solid #000; border-left: 10px solid var(--red);
+    background: var(--panel-2); padding: 10px 14px; font-size: 15px;
+  }
+  .zinger b { color: var(--red); }
+
+  /* ── 篩選 ── */
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+  .filters button {
+    font: inherit; font-size: 14px; cursor: pointer; padding: 6px 14px;
+    background: var(--panel-2); color: var(--text); border: 3px solid #000; box-shadow: 3px 3px 0 #000;
+  }
+  .filters button[aria-pressed="true"] { background: var(--red); color: #fff; }
+  .filters button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+  #cardCount { font-size: 13px; color: var(--dim); }
+
+  /* ── 批註卡 ── */
+  details.card {
+    border: 3px solid #000; box-shadow: var(--shadow); margin-bottom: 18px; background: var(--panel);
+  }
+  details.card > summary {
+    cursor: pointer; padding: 12px 14px; list-style: none; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap;
+    background: var(--panel-2); border-bottom: 3px solid #000;
+  }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::before { content: "▸"; color: var(--warn); }
+  details.card[open] > summary::before { content: "▾"; }
+  .sev { font-size: 12px; border: 2px solid #000; box-shadow: 2px 2px 0 #000; padding: 0 8px; white-space: nowrap; }
+  .sev.crit { background: var(--red); color: #fff; }
+  .sev.high { background: var(--warn); color: #14100a; }
+  .sev.mid  { background: #2c6ea8; color: #fff; }
+  .card-id { font-size: 13px; color: var(--dim); }
+  .card-body { padding: 14px; }
+  .card-body h3 { font-size: 15px; margin: 14px 0 6px; color: #bcd2e8; }
+  .card-body h3:first-child { margin-top: 0; }
+  .loc { font-size: 13px; color: var(--warn); }
+  pre {
+    margin: 6px 0 0; padding: 10px 12px; background: #0a0d12; border: 2px solid var(--line);
+    overflow-x: auto; font-size: 12.5px; line-height: 1.55;
+    font-family: "DotGothic16", Consolas, "Courier New", monospace;
+  }
+  pre.fix { border-color: #2f6b4a; background: #0a120d; }
+  .consequence { border-left: 6px solid var(--red); padding: 4px 12px; margin: 6px 0 0; background: rgba(214,37,61,.08); }
+  .snark { border-left: 6px solid var(--blue); padding: 4px 12px; margin: 6px 0 0; background: rgba(11,67,117,.25); font-style: normal; }
+  .accept { font-size: 13px; color: var(--dim); margin: 6px 0 0; }
+  .accept li { margin-bottom: 2px; }
+  .copybtn {
+    font: inherit; font-size: 12px; cursor: pointer; margin-top: 8px;
+    background: var(--blue); color: #fff; border: 2px solid #000; box-shadow: 2px 2px 0 #000; padding: 4px 10px;
+  }
+  .copybtn:active { transform: translate(2px, 2px); box-shadow: none; }
+  .copystat { font-size: 12px; margin-left: 8px; color: var(--ok); }
+  .order { font-size: 13px; color: var(--dim); margin: 6px 0 0; }
+  .order b { color: var(--warn); }
+
+  footer { margin-top: 40px; font-size: 12px; color: var(--dim); border-top: 3px solid var(--line); padding-top: 12px; }
+  .legend { font-size: 13px; color: var(--dim); margin: 0 0 14px; }
+
+  @media (min-width: 900px) {
+    .score-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  }
+  @media (max-width: 600px) {
+    body { padding: 12px 8px 48px; }
+    h1 { font-size: 20px; }
+    .card-body { padding: 10px; }
+    pre { font-size: 11.5px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>PIXEL DUNGEON — 遊戲代碼與體驗評測</h1>
+  <div class="sub">審查範圍：目前工作區主入口 index.html ＋ js/ 主版本 5×5 棋盤戰鬥。不含 pixel-dungeon-planA／exports／flash／test 等歷史或打包副本。</div>
+  <span class="verdict">總判定：51／100｜不建議商業上線</span>
+</header>
+
+<!-- ══════════ 1. 製作人評分看板 ══════════ -->
+<section aria-labelledby="score-h">
+  <h2 id="score-h">製作人評分看板</h2>
+  <div class="panel">
+    <div class="score-row">
+      <div class="score-big">51<small>／100</small></div>
+      <div class="bar" role="img" aria-label="總分 51 分，滿分 100 分"><i></i><b>51 / 100 — 不建議商業上線</b></div>
+    </div>
+    <p class="total-note">總分算式：round(60×30% ＋ 52×35% ＋ 41×35%) ＝ round(18 ＋ 18.2 ＋ 14.35) ＝ round(50.55) ＝ <strong>51</strong>。權重：手感與狀態各佔 35%（上線風險主因），渲染佔 30%。</p>
+    <table>
+      <thead>
+        <tr><th>維度</th><th>分數</th><th>評分拆解（子項／滿分）</th><th>證據型態</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>渲染循環與性能優化</td><td><strong>60／100</strong></td>
+          <td>幀工作量 21/35（卡 R1、R2）· 資源生命週期 20/30（卡 R3）· 尺寸適應 19/35（卡 R4）</td>
+          <td><span class="pill static">靜態可確認</span> <span class="pill playtest">幀率需實測</span></td>
+        </tr>
+        <tr>
+          <td>核心手感與反饋機制</td><td><strong>52／100</strong></td>
+          <td>命中與規則一致性 17/35（卡 F1、F2、F3）· 視聽回饋 24/35（保留連擊升調；F4）· 操作等待 11/30（卡 F5）</td>
+          <td><span class="pill static">靜態可確認</span> <span class="pill playtest">延遲體感需實測</span></td>
+        </tr>
+        <tr>
+          <td>遊戲狀態與數值安全</td><td><strong>41／100</strong></td>
+          <td>結算與防重入 13/40（卡 S1）· 邊界驗證 17/35（卡 S2、S4）· 發行與信任邊界 11/25（卡 S3）</td>
+          <td><span class="pill static">靜態可確認</span> <span class="pill playtest">極端值需實測</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="zinger"><b>總評：</b>「特效已經像成品，出牌和扣血卻還在靠運氣。可以展示，不能上線。」——毒舌針對產品與程式，不針對人。</div>
+    <p class="total-note">評測方法聲明：這是回合制 DOM 事件驅動遊戲，評估以事件流、佈局與長任務為準，<strong>不</strong>誤判為缺少 Canvas 遊戲迴圈。已保留既有優點計分：拖曳 pointermove 幀合併（drag.js:107–122）、彈道批次讀取、音效池、存檔校驗等。</p>
+  </div>
+</section>
+
+<!-- ══════════ 2. 三維度剖析 ══════════ -->
+<section aria-labelledby="cards-h">
+  <h2 id="cards-h">逐行批註卡<span class="tag">共 13 張 — 渲染 4 · 手感 5 · 狀態 4</span></h2>
+
+  <div class="filters" role="group" aria-label="維度篩選">
+    <button type="button" data-filter="all" aria-pressed="true">全部</button>
+    <button type="button" data-filter="render" aria-pressed="false">渲染 (4)</button>
+    <button type="button" data-filter="feel" aria-pressed="false">手感 (5)</button>
+    <button type="button" data-filter="state" aria-pressed="false">狀態 (4)</button>
+    <span id="cardCount" aria-live="polite">顯示 13 張卡</span>
+  </div>
+  <noscript><p class="legend">（JavaScript 已停用：所有卡片預設全部展開，可直接閱讀；篩選與複製按鈕停用，長原碼請以瀏覽器捲動檢視。）</p></noscript>
+  <p class="legend">嚴重度圖例：<span class="sev crit">★ 嚴重</span> 會錯誤結算或軟鎖死 · <span class="sev high">▲ 高</span> 規則不一致／契約破損 · <span class="sev mid">● 中</span> 性能或體感債。行號為 1 起算、對應目前工作區檔案。</p>
+
+  <!-- ── 渲染 R1 ── -->
+  <details class="card" data-dim="render" open>
+    <summary><span class="sev mid">● 中</span><strong>R1 · 棋盤提示為每張牌重算熔合配對</strong><span class="card-id">渲染／幀工作量</span></summary>
+    <div class="card-body">
+      <h3>位置</h3>
+      <p class="loc">js/drag.js:182–184（handleDragMove，每次懸停格變動都呼叫）→ js/battle-ui.js:739–745（showFieldFusePreview）→ js/battle-flow.js:719–756（previewFieldFusionAt，全盤 O(N²×2) 掃描 ＋ 整盤複製）</p>
+      <h3>原碼（問題段）</h3>
+<pre>// js/drag.js:178-185 — 每換一個懸停格就重算一次全盤配對
+  if (cell) {
+    markDragClass(cell, "drag-over");
+    if (drag.from === "hand" && drag.card) {
+      const rr = Math.floor(idx / CONFIG.gridSize), cc = idx % CONFIG.gridSize;
+      previewPlacement(drag.card, rr, cc);
+      showFieldFusePreview(drag.card, rr, cc, e.clientX, e.clientY);
+      showEnemyAuraPreview(drag.card, rr, cc);
+    }</pre>
+<pre>// js/battle-flow.js:724-746 — 每次呼叫都整盤複製＋全盤相鄰對掃描
+  const N = CONFIG.gridSize;
+  const vb = [];
+  for (let rr = 0; rr &lt; N; rr++) {
+    vb.push([]);
+    for (let cc = 0; cc &lt; N; cc++) vb[rr].push(battle.board[rr][cc]);
+  }
+  shapeCells(card, r, c).forEach(p =&gt; { vb[p.r][p.c] = card; });
+  const pairs = [];
+  for (let rr = 0; rr &lt; N; rr++) {
+    for (let cc = 0; cc &lt; N; cc++) {
+      for (const [dr, dc] of [[0, 1], [1, 0]]) {
+        /* …findMerge(a, b) 逐對比對… */
+        pairs.push({ r: rr, c: cc, a, b, res });</pre>
+      <h3>可見後果</h3>
+      <p class="consequence">拖一張 3×1 的卡橫掃棋盤，每跨過一格就整盤複製 25 格＋掃 40 個相鄰對跑配方比對。棋盤其餘 22 格在拖曳期間根本不變，全是白算；battle-ui 的 fieldFusePreviewKey 快取只省了「重畫面板」，省不了「算配對」。既有整盤 DOM 重建（renderBattle）的成本也疊在同一條路徑上。</p>
+      <h3>毒舌點評</h3>
+      <p class="snark">棋盤上另外 24 格冷凍起來陪這張卡重考同一份考卷，每移一格考一次。這不是提示，是替 CPU 安排的拖曳體罰。</p>
+      <h3>替換程式（跨檔，套用順序：battle-flow.js → battle-ui.js → drag.js）</h3>
+<pre class="fix">// ① js/battle-flow.js — 新增：拖曳期間只建一次「基底配對快照」（不含被拖卡）
+function buildBasePairSnapshot() {
+  if (!battle.board) return null;
+  const N = CONFIG.gridSize, list = [];
+  for (let r = 0; r &lt; N; r++)
+    for (let c = 0; c &lt; N; c++) {
+      if (!battle.board[r][c]) continue;
+      if (c + 1 &lt; N &amp;&amp; battle.board[r][c + 1]) list.push({ r, c, dr: 0, dc: 1 });
+      if (r + 1 &lt; N &amp;&amp; battle.board[r + 1][c]) list.push({ r, c, dr: 1, dc: 0 });
+    }
+  return list;
+}
+
+// ② js/battle-flow.js — previewFieldFusionAt 加第四參數：只重算與被拖卡相鄰的配對
+function previewFieldFusionAt(card, r, c, basePairs) {
+  if (!card || battle.animating || battle.gameOver || !battle.board) return null;
+  const N = CONFIG.gridSize;
+  const near = new Set(shapeCells(card, r, c).map(p =&gt; p.r * N + p.c));
+  const pairs = [];
+  const pushPair = (rr, cc, r2, c2) =&gt; {
+    const a = battle.board[rr][cc], b = battle.board[r2][c2];
+    if (!a || !b) return;
+    const res = findMerge(a, b);
+    if (res) pairs.push({ r: rr, c: cc, a, b, res });
+  };
+  if (basePairs) {
+    for (const p of basePairs) {
+      const r2 = p.r + p.dr, c2 = p.c + p.dc;
+      if (near.has(p.r * N + p.c) || near.has(r2 * N + c2)) pushPair(p.r, p.c, r2, c2);
+    }
+  } else {
+    for (let rr = 0; rr &lt; N; rr++)
+      for (let cc = 0; cc &lt; N; cc++) {
+        if (cc + 1 &lt; N) pushPair(rr, cc, rr, cc + 1);
+        if (rr + 1 &lt; N) pushPair(rr, cc, rr + 1, cc);
+      }
+  }
+  /* …之後使用 pairs 的程式與原碼相同… */
+}</pre>
+<pre class="fix">// ③ js/drag.js — 拖曳啟動時建立快照，懸停時傳入（handleDragMove 內）
+//    啟動段（drag.active = true 之處，約 144 行）：
+    drag.fuseSnapshot = typeof buildBasePairSnapshot === "function" ? buildBasePairSnapshot() : null;
+//    原第 183 行改為：
+      showFieldFusePreview(drag.card, rr, cc, e.clientX, e.clientY, drag.fuseSnapshot);
+// ④ js/battle-ui.js — showFieldFusePreview(card, r, c, x, y, snapshot) 內改呼叫：
+      const result = previewFieldFusionAt(card, r, c, snapshot);</pre>
+      <p class="order"><b>呼叫端注意：</b>showFieldFusePreview 的其他呼叫端不傳 snapshot 時走原全量路徑；局部重繪（board 重建後）也各自重建一次快照即可。</p>
+      <h3>驗收條件</h3>
+      <ul class="accept">
+        <li>拖曳同一張卡掃過全盤，previewFieldFusionAt 不再整盤複製；產出的 pairs 與原實作逐一相同（同棋盤快照對照）。</li>
+        <li>拖曳中途熔合/敵棋變動時，快照於下次 pointerdown 或重繪後重建，不出現過期配對提示。</li>
+      </ul>
+      <button type="button" class="copybtn" data-copyfix>複製修復碼</button><span class="copystat" aria-live="polite"></span>
+    </div>
+  </details>
+
+  <!-- ── 渲染 R2 ── -->
+  <details class="card" data-dim="render" open>
+    <summary><span class="sev mid">● 中</span><strong>R2 · 傷害跳字每擊「寫後讀 offsetWidth」強制重排</strong><span class="card-id">渲染／幀工作量</span></summary>
+    <div class="card-body">
+      <h3>位置</h3>
+      <p class="loc">js/battle-ui.js:1716–1726（addDamageShown，逐擊呼叫）· js/fx.js:1013–1028（applyHitForce，逐擊呼叫）· 對照組：js/fx.js:843–853 chainStep 已示範 WAAPI 正解</p>
+      <h3>原碼（問題段）</h3>
+<pre>// js/battle-ui.js:1716-1726 — renderDamagePanel() 寫入 textContent 後…
+function addDamageShown(amount, noteText) {
+  battle.damageShown = Math.round((battle.damageShown || 0) + (amount || 0));
+  if (noteText) battle.damageNote = noteText;
+  renderDamagePanel();
+  const total = document.getElementById("damage-total");
+  if (total &amp;&amp; total.classList) {
+    total.classList.remove("bump");
+    void total.offsetWidth;          // ← 寫→讀→寫：每次命中強制同步版面
+    total.classList.add("bump");
+  }
+}</pre>
+<pre>// js/fx.js:1013-1028 — 同一模式：怪物 HUD 受擊晃動也靠 reflow 重播
+function applyHitForce(tier, el) {
+  if (!el || !el.classList) return false;
+  const key = (tier === "true" || tier === "lethal") ? tier : "light";
+  const cls = "force-" + key;
+  ["force-light", "force-true", "force-lethal"].forEach(c =&gt; el.classList.remove(c));
+  if (typeof el.offsetWidth === "number") void el.offsetWidth;   // 強制 reflow
+  el.classList.add(cls);</pre>
+      <h3>可見後果</h3>
+      <p class="consequence">逐張結算一次丟十顆彈，就是十次「改文字→強制排版→改 class」。低端機上彈幕越華麗，掉幀越兇——特效自己懲罰自己的特效。</p>
+      <h3>毒舌點評</h3>
+      <p class="snark">為了讓數字彈一下，每擊都命令瀏覽器「立刻把整頁排版算完」。瀏覽器：收到，這就去把你的幀率也一起結算掉。</p>
+      <h3>替換程式（套用位置：battle-ui.js addDamageShown 與 fx.js applyHitForce 同型改法）</h3>
+<pre class="fix">// js/battle-ui.js — bump 改用可取消的 transform 動畫；低動效只更新數字
+function addDamageShown(amount, noteText) {
+  battle.damageShown = Math.round((battle.damageShown || 0) + (amount || 0));
+  if (noteText) battle.damageNote = noteText;
+  renderDamagePanel();
+  const total = document.getElementById("damage-total");
+  if (!total || !total.classList) return;
+  total.classList.remove("bump");
+  const reduced = typeof OPTIONS !== "undefined" &amp;&amp; OPTIONS.reducedMotion;
+  if (typeof total.animate === "function" &amp;&amp; !reduced) {
+    if (total._bumpAnim) total._bumpAnim.cancel();        // 可取消：不打斷排版的同步性
+    total._bumpAnim = total.animate(
+      [{ transform: "scale(1)" }, { transform: "scale(1.35)" }, { transform: "scale(1)" }],
+      { duration: 180, easing: "steps(3, end)" }
+    );
+  } else if (!reduced) {
+    void total.offsetWidth;                               // 舊瀏覽器後備：維持原行為
+    total.classList.add("bump");
+  }
+  /* reducedMotion：只更新數字，不播 bump */
+}</pre>
+<pre class="fix">// js/fx.js applyHitForce — 同型改法（保留 tier 分色 class，動畫走 WAAPI）
+  ["force-light", "force-true", "force-lethal"].forEach(c =&gt; el.classList.remove(c));
+  el.classList.add(cls);
+  if (typeof el.animate === "function" &amp;&amp; !(typeof OPTIONS !== "undefined" &amp;&amp; OPTIONS.reducedMotion)) {
+    if (el._hitForce) el._hitForce.cancel();
+    el._hitForce = el.animate(
+      [{ transform: "translate(0,0)" }, { transform: "translate(2px,-1px)" }, { transform: "translate(0,0)" }],
+      { duration: 120, easing: "steps(2, end)" }
+    );
+  }
+  /* 不再呼叫 void el.offsetWidth */</pre>
+      <h3>驗收條件</h3>
+      <ul class="accept">
+        <li>逐擊 path 中不再出現 offsetWidth 讀取（斷點或覆蓋計數驗證）；bump／受擊晃動的視覺節奏與原版一致。</li>
+        <li>低動效模式：數字照常累加，無 bump 動畫、無強制重排。</li>
+      </ul>
+      <button type="button" class="copybtn" data-copyfix>複製修復碼</button><span class="copystat" aria-live="polite"></span>
+    </div>
+  </details>
+
+  <!-- ── 渲染 R3 ── -->
+  <details class="card" data-dim="render" open>
+    <summary><span class="sev high">▲ 高</span><strong>R3 · 拖曳鬼影可被第二指覆蓋，pointercancel 不核對指標</strong><span class="card-id">渲染／資源生命週期</span></summary>
+    <div class="card-body">
+      <h3>位置</h3>
+      <p class="loc">js/drag.js:15（模組級 drag 變數）· 17–31（setupPointerDrag：無 in-flight 防護）· 139–156（鬼影建立）· 196–224（pointerup 有 pointerId 檢查）· 232–241（pointercancel 無 pointerId 檢查）· 全檔無 releasePointerCapture、無 blur/lostpointercapture 清理</p>
+      <h3>原碼（問題段）</h3>
+<pre>// js/drag.js:18-30 — 第二根手指（或再點一張卡）直接覆蓋進行中的拖曳
+  el.addEventListener("pointerdown", (e) =&gt; {
+    if (battle.animating || battle.gameOver) return;
+    if (e.pointerType === "mouse" &amp;&amp; e.button !== 0) return;
+    e.preventDefault();
+    drag = {                      // ← 沒有「if (drag) return」；舊 drag 的 ghost 從此無主
+      ...(src || {}),
+      pointerId: e.pointerId, targetEl: el,
+      startX: e.clientX, startY: e.clientY,
+      active: false, ghost: null, card, clickAction,
+      /* … */
+    };
+  });</pre>
+<pre>// js/drag.js:232-241 — 任何指標的 cancel 都能拆掉別指的拖曳
+document.addEventListener("pointercancel", () =&gt; {
+  cancelScheduledDragMove();
+  if (!drag) return;
+  if (drag.ghost) drag.ghost.remove();
+  document.body.classList.remove("is-dragging");
+  clearDragHighlights();
+  hideFieldFusePreview();
+  hideEnemyAuraPreview();
+  drag = null;
+});</pre>
+      <h3>可見後果</h3>
+      <p class="consequence">雙指先後按兩張卡：第一隻鬼影留在畫面上（只有 fx.js:1144 的 clearBattleFx 大掃除撿得到），第一指的 pointer capture 永不釋放；Alt-Tab 失焦或手指滑出畫面時，鬼影＋is-dragging＋高亮全數滯留，直到下一次明確 pointerup。三指快速觸碰時高亮狀態由最後結束的路徑決定，直接錯亂。</p>
+      <h3>毒舌點評</h3>
+      <p class="snark">單指做拖曳，雙指做鬼片。cancel 事件上門不查證件，誰按誰能拆別人的場——機場安檢都比這嚴。</p>
+      <h3>替換程式（js/drag.js，一次套用）</h3>
+<pre class="fix">// ① pointerdown：單一拖曳所有權——已有拖曳時忽略第二指
+  el.addEventListener("pointerdown", (e) =&gt; {
+    if (drag) { e.preventDefault(); return; }          // ← 新增：不覆蓋進行中的拖曳
+    if (battle.animating || battle.gameOver) return;
+    if (e.pointerType === "mouse" &amp;&amp; e.button !== 0) return;
+    e.preventDefault();
+    drag = { /* …原欄位不變… */ };
+  });
+
+// ② 新增統一清理（pointerup 以外的所有路徑都走這裡）
+function teardownDrag(d) {
+  cancelScheduledDragMove();
+  try { d.targetEl.releasePointerCapture(d.pointerId); } catch (err) {}
+  if (d.ghost &amp;&amp; d.ghost.remove) d.ghost.remove();
+  document.body.classList.remove("is-dragging");
+  clearDragHighlights();
+  hideFieldFusePreview();
+  hideEnemyAuraPreview();
+}
+
+// ③ pointercancel：核對指標所有權
+document.addEventListener("pointercancel", (e) =&gt; {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  teardownDrag(drag);
+  drag = null;
+});
+
+// ④ 失焦／capture 遺失：離開畫面也收乾淨
+window.addEventListener("blur", () =&gt; {
+  if (!drag) return;
+  teardownDrag(drag);
+  drag = null;
+});
+document.addEventListener("lostpointercapture", (e) =&gt; {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  teardownDrag(drag);
+  drag = null;
+});
+
+// ⑤ pointerup（原 196-224 行）：保留原有的 pointerId 檢查與落子分派，
+//    但清理段改呼叫 teardownDrag(d)（取代手寫的 ghost.remove/classList/高亮四連清），
+//    並保留 releasePointerCapture 呼叫。</pre>
+      <h3>驗收條件</h3>
+      <ul class="accept">
+        <li>雙指先後拖兩張卡：第一張卡的鬼影在第二指按下時不被劫走；第一指放開時其資源正確回收。</li>
+        <li>拖曳中 Alt-Tab／點擊畫面外／模擬 pointercancel（他指）：鬼影、is-dragging、高亮在 100ms 內全部消失，棋盤狀態不變。</li>
+      </ul>
+      <button type="button" class="copybtn" data-copyfix>複製修復碼</button><span class="copystat" aria-live="polite"></span>
+    </div>
+  </details>
+
+  <!-- ── 渲染 R4 ── -->
+  <details class="card" data-dim="render" open>
+    <summary><span class="sev mid">● 中</span><strong>R4 · 通用縮放 0.5 倍下限不能保證塞進小視口</strong><span class="card-id">渲染／尺寸適應</span></summary>
+    <div class="card-body">
+      <h3>位置</h3>
+      <p class="loc">js/map.js:682–715（fitScale；687 行的 Math.max(0.5, …)）· 由 js/main.js:24–30 的 resize/orientationchange/visualViewport 排程呼叫 · 戰鬥頁辨明：#screen-battle 有自己的舞台排版（#battle-view 柵格），但始終掛在 #app 底下一併被 transform 縮放——問題出在外殼縮放層，戰鬥頁不是加害者、也沒有倖免</p>
+      <h3>原碼（問題段）</h3>
+<pre>// js/map.js:686-692 — 0.5 是「下限」不是「保證塞得下」
+  const fontFactor = FONT_SCALE_FACTORS[OPTIONS.fontScale] || 1;
+  const raw = Math.max(0.5, Math.min(
+    (window.innerWidth - 16) / app.offsetWidth,
+    (window.innerHeight - 16) / app.offsetHeight,
+    1.6 * fontFactor
+  ));
+  const s = Math.round(raw * 100) / 100;</pre>
+      <h3>可見後果</h3>
+      <p class="consequence">當視窗不到 #app 設計尺寸的一半（窄窗分割、小平板豎屏、瀏覽器縮放 200%），比值掉到 0.5 以下卻被夾回 0.5——整個介面（含戰鬥舞台）以 scale(0.5) 溢出視窗，右下內容被裁切，與 678–679 行註解宣稱的「介面一律完整顯示」直接矛盾，且沒有任何捲動補償。</p>
+      <h3>毒舌點評</h3>
+      <p class="snark">註解說「一律完整顯示」，程式說「最多縮到一半，剩下的你自行想像」。這對註解和程式必有一個在說謊，而玩家看到的是被裁掉的那一半。</p>
+      <h3>替換程式（跨檔，順序：css → map.js）</h3>
+<pre class="fix">// ① js/map.js fitScale — 用可見視口量測，塞不下就交給捲動，不再硬夾 0.5
+  const vp = window.visualViewport;
+  const vw = (vp ? vp.width : window.innerWidth) - 16;
+  const vh = (vp ? vp.height : window.innerHeight) - 16;
+  const raw = Math.min(vw / app.offsetWidth, vh / app.offsetHeight, 1.6 * fontFactor);
+  const s = Math.round(raw * 100) / 100;
+  if (!Number.isFinite(s) || s &lt;= 0) return;
+  /* …之後 lastScale 比對與套用程式不變… */</pre>
+<pre class="fix">/* ② css/style.css — 極窄視口改走可捲動的流式版面（!important 蓋過 inline transform） */
+@media (max-width: 480px) {
+  #app { transform: none !important; width: 100%; }
+  body { overflow: auto; }
+}</pre>
+      <p class="order"><b>順序說明：</b>先合入 CSS 後備（縮放失效也不裁切），再改 fitScale；兩者可獨立上線。</p>
+      <h3>驗收條件</h3>
+      <ul class="accept">
+        <li>把視窗縮到 320×300：內容完整可及（縮小顯示或捲動可達），不再出現 scale(0.5) 的裁切。</li>
+        <li>一般桌面與橫屏尺寸下縮放行為與現版一致（lastScale 量化去抖不變）。</li>
+      </ul>
+      <button type="button" class="copybtn" data-copyfix>複製修復碼</button><span class="copystat" aria-live="polite"></span>
+    </div>
+  </details>
+
+  <!-- ── 手感 F1 ── -->
+  <details class="card" data-dim="feel" open>
+    <summary><span class="sev mid">● 中</span><strong>F1 · 拖曳落點高亮與放手命中不同源，縫隙拿上一幀格子硬猜</strong><span class="card-id">手感／命中與規則一致性</span></summary>
+    <div class="card-body">
+      <h3>位置</h3>
+      <p class="loc">js/drag.js:157–175（每幀高亮：elementFromPoint + rAF 節流）· 196–224（pointerup 放手：重跑 elementFromPoint；205–208 行縫隙降級用 d.overCell）· 縫隙存在：css/style.css:964–972（#board gap＋padding）</p>
+      <h3>原碼（問題段）</h3>
+<pre>// js/drag.js:196-213 — 放手：取消待處理幀後用「放開當下」座標重打；縫隙回退舊快取
+document.addEventListener("pointerup", (e) =&gt; {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  cancelScheduledDragMove();
+  const d = drag;
+  drag = null;
+  if (d.active) {
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    let cell = under &amp;&amp; under.closest ? under.closest(".cell") : null;
+    let hand = !cell &amp;&amp; under &amp;&amp; under.closest ? under.closest("#hand") : null;
+    // 僅在座標落於棋盤內格子縫隙時才降級使用上一幀快取 d.overCell
+    if (!cell &amp;&amp; !hand &amp;&amp; under &amp;&amp; under.closest &amp;&amp; under.closest("#board")) {
+      cell = d.overCell;
+    }
+    if (cell) {
+      const idx = boardCellIndexOf(document.getElementById("board"), cell);
+      /* … onDropCell(Math.floor(idx / CONFIG.gridSize), idx % CONFIG.gridSize, d) … */</pre>
+      <h3>可見後果</h3>
+      <p class="consequence">快速甩手放開：玩家看到的高亮還是上一幀的格子，實際落點卻按放手瞬間座標重判——眼見與所得不一致。落在格線縫隙時改用「上一幀曾懸停的格子」硬猜，可能放進高亮早已清掉或轉移的格子。兩條路徑的命中規則不同源，等於同一個手勢有兩套裁決。</p>
+      <h3>毒舌點評</h3>
+      <p class="snark">高亮用上一幀，放手用這一幀，縫隙用上上幀——玩家的手指活在現在，判定結果活在三幀以前的過去。</p>
+      <h3>替換程式（js/drag.js）</h3>
+<pre class="fix">// ① 新增共用命中函式：高亮與放手都呼叫它，規則只有一套
+function hitTestBoard(x, y) {
+  const under = document.elementFromPoint(x, y);
+  if (!under || !under.closest) return null;
+  if (under.closest("#hand")) return { kind: "hand" };
+  const cell = under.closest(".cell");
+  if (cell) {
+    const idx = boardCellIndexOf(document.getElementById("board"), cell);
+    if (idx &gt;= 0 &amp;&amp; idx &lt; CONFIG.gridSize * CONFIG.gridSize) {
+      return { kind: "cell", r: Math.floor(idx / CONFIG.gridSize), c: idx % CONFIG.gridSize };
+    }
+  }
+  if (!under.closest("#board")) return null;
+  // 縫隙：以實際座標取最近格，配半格門檻——不沿用上一幀快取
+  const board = document.getElementById("board");
+  const rect = board.getBoundingClientRect();
+  const cs = getComputedStyle(board);
+  const step = (rect.width - 2 * parseFloat(cs.paddingLeft)) / CONFIG.gridSize;
+  const col = Math.floor((x - rect.left) / step), row = Math.floor((y - rect.top) / step);
+  if (col &lt; 0 || row &lt; 0 || col &gt;= CONFIG.gridSize || row &gt;= CONFIG.gridSize) return null;
+  const cx = rect.left + (col + 0.5) * step, cy = rect.top + (row + 0.5) * step;
+  if (Math.hypot(x - cx, y - cy) &gt; step * 0.5) return null;   // 離格心超過半格：未命中
+  return { kind: "cell", r: row, c: col };
+}
+
+// ② handleDragMove：高亮改呼叫 hitTestBoard(e.clientX, e.clientY)，取代原本的
+//    elementFromPoint + closest(".cell") 段落（157-168 行區塊）。
+
+// ③ pointerup：刪除 d.overCell 降級（205-208 行），改為
+    const hit = hitTestBoard(e.clientX, e.clientY);
+    if (hit &amp;&amp; hit.kind === "cell") {
+      onDropCell(hit.r, hit.c, d);
+    } else if (hit &amp;&amp; hit.kind === "hand") {
+      onDropHand(d);
+    } else {
+      /* 原退回手牌邏輯（219-221 行）不變 */
+    }</pre>
+      <h3>驗收條件</h3>
+      <ul class="accept">
+        <li>放手瞬間的高亮格與實際落子格在所有情況一致（含快速甩手、格線縫隙）。</li>
+        <li>縫隙判定只看放手座標與門檻；同一點重複放手結果可重現。</li>
+      </ul>
+      <button type="button" class="copybtn" data-copyfix>複製修復碼</button><span class="copystat" aria-live="polite"></span>
+    </div>
+  </details>
+
+  <!-- ── 手感 F2 ── -->
+  <details class="card" data-dim="feel" open>
+    <summary><span class="sev high">▲ 高</span><strong>F2 · 換位可換進凍結格、出牌回退到已離手的舊索引</strong><span class="card-id">手感／命中與規則一致性</span></summary>
+    <div class="card-body">
+      <h3>位置</h3>
+      <p class="loc">js/battle.js:845–872（onDropCell 手牌分支：852 行舊 index 後備）· 873–899（board→board 換位分支：無 canPlaceAt、不查 frozenCells；敵棋格 880–884 與多格限制 885–892 已保留）· 凍結契約：js/battle.js:567–569（frozenCells 鍵為 r+","+c）</p>
+      <h3>原碼（問題段）</h3>
+<pre>// js/battle.js:847-853 — 卡身分優先，但離手後回退舊索引：可能出另一張卡
+  if (src.from === "hand") {
+    // 以「被拖的那張卡」為準：DOM 上的 index 可能在拖曳途中因抽牌／融合／回手而位移
+    const card = (src.card &amp;&amp; battle.hand.indexOf(src.card) &gt;= 0)
+      ? src.card
+      : battle.hand[src.index];        // ← 來源卡已離手時，改放「現在同位置」的別張卡
+    if (!card) { log("找不到這張手牌，請重新拖曳。"); return; }</pre>
+<pre>// js/battle.js:873-893 — 換位分支：擋了敵棋格與多格，唯獨沒擋凍結格
+  } else {
+    const { r: sr, c: sc } = src;
+    if (sr === r &amp;&amp; sc === c) return;
+    const moving = battle.board[sr][sc];
+    const target = battle.board[r][c];
+    if (!moving) return;
+    if (typeof enemyAt === "function" &amp;&amp; enemyAt(r, c)) { /* …擋敵棋格… */ }
+    const ms = cardShape(moving);
+    const ts = target ? cardShape(target) : { w: 1, h: 1 };
+    if (ms.w &gt; 1 || ms.h &gt; 1 || ts.w &gt; 1 || ts.h &gt; 1) { /* …擋多格… */ }
+    battle.board[r][c] = moving;       // ← 凍結格照樣換得進
+    battle.board[sr][sc] = target;</pre>
+      <h3>可見後果</h3>
+      <p class="consequence">拖曳途中來源卡被熔合／回手／抽牌位移吃掉時，放手會把「現在排在那個手牌位置」的另一張卡放到棋盤上——玩家親手出的不是自己選的牌。凍結格在放置路徑被 canPlaceAt 擋下，換位路徑卻暢行無阻：同一個冰霜法師的規則，取決於你用拖的還是換的。</p>
+      <h3>毒舌點評</h3>
+      <p class="snark">放置走正門查身分證，換位走後門連門都沒有。冰霜法師凍了整排格子，唯獨管不到會走後門的卡——它凍的是規則的一半。</p>
+      <h3>替換程式（js/battle.js onDropCell，兩段各原位替換）</h3>
+<pre class="fix">// ① 手牌分支：來源卡已離手 → 整體拒絕，不回退舊索引
+  if (src.from === "hand") {
+    const card = (src.card &amp;&amp; battle.hand.indexOf(src.card) &gt;= 0) ? src.card : null;
+    if (!card) {
+      log("這張卡已經不在手牌裡，請重新拖曳。");
+      errorShake(cellEl(r, c));
+      return;
+    }
+    /* …canPlaceAt 檢查與放置程式不變… */</pre>
+<pre class="fix">// ② 換位分支：補上凍結格限制（來源與目的地都查；敵棋格與多格限制原碼保留）
+    if (battle.frozenCells &amp;&amp;
+        (battle.frozenCells.has(r + "," + c) || battle.frozenCells.has(sr + "," + sc))) {
+      log("凍結的格子不能換位。");
+      errorShake(cellEl(r, c));
+      return;
+    }</pre>
+      <p class="order"><b>保留聲明：</b>禁敵格檢查（880–884）、多格禁換（885–892）原碼保留不動；Warden 限牌是否要约束換位屬設計決策，本卡僅修凍結格的規則一致性。</p>
+      <h3>驗收條件</h3>
+      <ul class="accept">
+        <li>拖曳中來源卡被熔合吃掉後放手：不出牌、顯示提示、手牌不變。</li>
+        <li>冰霜法師凍結 (2,3)：把卡從 (1,1) 換到 (2,3)、以及把 (2,3) 的凍結相鄰卡換出，兩向都被拒。</li>
+      </ul>
+      <button type="button" class="copybtn" data-copyfix>複製修復碼</button><span class="copystat" aria-live="polite"></span>
+    </div>
+  </details>
+
+  <!-- ── 手感 F3 ── -->
+  <details class="card" data-dim="feel" open>
+    <summary><span class="sev high">▲ 高</span><strong>F3 · 快速結算與逐張結算不同源：波次合併改變存活名單</strong><span class="card-id">手感／命中與規則一致性</span></summary>
+    <div class="card-body">
+      <h3>位置</h3>
+      <p class="loc">js/battle-flow.js:1572–1695（_settlePlayerVolleyPhase）· 逐張路徑 1653–1665（逐波 detonations、怪物 HP 歸零即 break）· 快速路徑 1666–1694（所有引爆波合併進 oneHit，1668 行）· 共用件：planPieceHits（js/enemy-board.js:617–641，曼哈頓分配）、石像鬼減傷 1575/1579</p>
+      <h3>原碼（問題段）</h3>
+<pre>// js/battle-flow.js:1666-1678 — 快速／合併模式：全部折成一發
+  } else {
+    const sum = hitNumbers.reduce((s, n) =&gt; s + effectiveNumber(n), 0);
+    const oneHit = sum + extra + abyssNormalDamage(result.detonationDamage || 0);
+    if (oneHit &gt; 0) {
+      const plan = planPieceHits([{ r: center, c: center, dmg: oneHit }]);
+      const first = plan[0];
+      const targetEl = (first &amp;&amp; cellEl(first.r, first.c)) || mAvatar;
+      if (mode === "single") await flyOrb(boardEl, targetEl, { duration: 130, label: oneHit, large: true });
+      else await animSleep(60);
+      const hpBefore = battle.monsterHp;
+      applyPieceHits(plan);            // ← 一次同步全額：與逐張模式逐波扣血結果可以不同
+      rememberLethalMonsterHud(hpBefore);
+      dealt = oneHit;</pre>
+      <h3>可見後果</h3>
+      <p class="consequence">逐張模式按波序扣血、總 HP 歸零就停（1658 break）；快速模式把所有引爆波摺成一發全額落下。同一個棋盤同一個結局，兩種模式可能殺死不同的敵棋——影響誰活著反擊，這是規則差異不是演出差異。另外逐張模式被 FX 略過的擊會少算（見 F4），快速模式全額到帳：連「哪邊傷害多」都不一致。</p>
+      <h3>毒舌點評</h3>
+      <p class="snark">同一盤棋，慢慢玩死 A 快速玩死 B。玩家開快速模式等於同意簽一份結果可能不同的戰鬥合約——演出加速可以，合約重簽不行。</p>
+      <h3>替換程式（js/battle-flow.js，兩模式共用逐波命中計畫）</h3>
+<pre class="fix">// ① 共用：結算前先定案「逐波命中計畫」（演出模式無關）
+function buildWavePlans(result, hitNumbers, effectiveNumber, extra, center) {
+  const plans = [];
+  const first = hitNumbers.map(n =&gt; ({ r: n.r, c: n.c, dmg: effectiveNumber(n) }));
+  if (extra &gt; 0) first.push({ r: center, c: center, dmg: extra });
+  plans.push(first);
+  for (const det of (result.detonations || [])) {
+    plans.push(det.targets.map(t =&gt; ({ r: t.r, c: t.c, dmg: t.value })));
+  }
+  return plans;
+}
+
+// ② 逐張模式：plans 逐波 await volleyIntoPieces(plan)（演出不變），
+//    每波結束檢查 battle.monsterHp &lt;= 0 即停（與原 1658 break 相同）。
+
+// ③ 快速／合併模式：同一份 plans 逐波套用，只改演出：
+    const plans = buildWavePlans(result, hitNumbers, effectiveNumber, extra, center);
+    for (const wave of plans) {
+      if (battle.monsterHp &lt;= 0) break;
+      const plan = planPieceHits(wave);
+      if (mode === "single" &amp;&amp; plan.length) {
+        await flyOrb(boardEl, cellEl(plan[0].r, plan[0].c) || mAvatar,
+          { duration: 130, label: wave.reduce((s, h) =&gt; s + h.dmg, 0), large: true });
+      } else {
+        await animSleep(60);
+      }
+      applyPieceHits(plan);            // ← 每波單獨結算：存活名單與逐張模式一致
+    }</pre>
+      <h3>驗收條件</h3>
+      <ul class="accept">
+        <li>三種結算模式（逐張／快速／合併）對同一棋盤：死亡敵棋名單與反擊者完全一致。</li>
+        <li>引爆多波且首波即擊殺的棋盤：快速模式不再結算後續波（與逐張 break 行為一致）。</li>
+      </ul>
+      <button type="button" class="copybtn" data-copyfix>複製修復碼</button><span class="copystat" aria-live="polite"></span>
+    </div>
+  </details>
+
+  <!-- ── 手感 F4 ── -->
+  <details class="card" data-dim="feel" open>
+    <summary><span class="sev crit">★ 嚴重</span><strong>F4 · 實際扣血依賴可能被 FX 略過的落地回呼</strong><span class="card-id">手感／結算正確性</span></summary>
+    <div class="card-body">
+      <h3>位置</h3>
+      <p class="loc">js/battle-flow.js:1594–1648（volleyIntoPieces：扣血只發生在 orbBarrage 的 onLand，1602–1611）· js/fx.js:98–163（orbBarrage：102–104 過濾缺節點的 shot、105–110 rect 為 0 整批早退、156 行 onLand 包 try/catch、162 行保險 timer 只收尾不補扣）· 快速模式不受影響（1676 行 applyPieceHits 同步）</p>
+      <h3>原碼（問題段）</h3>
+<pre>// js/battle-flow.js:1598-1611 — 傷害只從演出回呼落地
+      await orbBarrage(shots, pieceEl || mAvatar, {
+        duration: 130,
+        stagger: 55,
+        speed: settleSpeedFactor(),
+        onLand: (i) =&gt; {
+          if (settleGen !== battle.animGen) return;
+          if (battle.monsterHp &lt;= 0) return;
+          const dmg = shots[i].label;
+          const hpBefore = battle.monsterHp;
+          applyEnemyHpLoss(piece, dmg);
+          if (piece.hp &lt;= 0) killEnemyPiece(piece);
+          syncMonsterHpFromPieces();
+          rememberLethalMonsterHud(hpBefore);
+          dealt += dmg;</pre>
+<pre>// js/fx.js:102-110 — 節點被重建／舞台 rect 為 0：整批彈道靜默蒸發
+  const list = (shots || [])
+    .map((shot, idx) =&gt; ({ shot, idx }))
+    .filter(x =&gt; x.shot &amp;&amp; x.shot.el &amp;&amp; typeof x.shot.el.getBoundingClientRect === "function");
+  if (!list.length || !targetEl || typeof targetEl.getBoundingClientRect !== "function") {
+    return Promise.resolve(0);
+  }
+  const tb = targetEl.getBoundingClientRect();
+  if (!tb || (!tb.width &amp;&amp; !tb.height)) return Promise.resolve(0);</pre>
+      <h3>可見後果</h3>
+      <p class="consequence">逐張結算中敵棋死亡觸發棋盤重繪、節點被換掉，或舞台暫時不可見（rect 0）：預計的彈被靜默過濾，onLand 永不發火，那份傷害從此不存在——但管線照走，結尾照樣 log「總計 N 傷害」。保險 timer（fx.js:162）只負責解鎖 promise，不補扣血。玩家實際傷害低於畫面宣稱，反擊回合的敵棋名單也因此失真。</p>
+      <h3>毒舌點評</h3>
+      <p class="snark">傷害結算寫在特效的回呼裡，等於把薪水交給動畫師代發：動畫師請假（節點重建、rect 0），這個月的血就白扣了。帳本不該住在煙火裡。</p>
+      <h3>替換程式（js/battle-flow.js volleyIntoPieces；fx.js 不需改）</h3>
+<pre class="fix">// 每波先「提交命中計畫」並同步扣血；演出只負責播放已提交的事件
+    const committed = hits.map(h =&gt; ({ dmg: h.dmg }));
+    for (const s of committed) {                 // ← 同步結算：與 FX 是否存在無關
+      if (battle.monsterHp &lt;= 0 || !piece.alive) break;
+      const hpBefore = battle.monsterHp;
+      applyEnemyHpLoss(piece, s.dmg);
+      if (piece.hp &lt;= 0) killEnemyPiece(piece);
+      syncMonsterHpFromPieces();
+      rememberLethalMonsterHud(hpBefore);
+      dealt += s.dmg;
+    }
+    await orbBarrage(shots, pieceEl || mAvatar, {
+      duration: 130, stagger: 55, speed: settleSpeedFactor(),
+      onLand: (i) =&gt; {                            // ← 純演出：跳字、連擊音升調
+        if (i &gt;= committed.length) return;
+        floatNumber("monster-avatar", "-" + committed[i].dmg, "damage");
+        chainCount++;
+        sfx.play(committed[i].dmg &gt;= 15 ? "crit" : "hit",
+                 Math.min(1.6, 1 + Math.max(0, chainCount - 1) * 0.08));
+        chainStep(chainCount, committed[i].dmg &gt;= 15);
+      }
+    });
+    /* fx.js orbBarrage 的節點過濾／rect 早退從此只影響「看不看得到彈」，
+       不再影響任何 HP；缺節點仍結算。 */</pre>
+      <h3>驗收條件</h3>
+      <ul class="accept">
+        <li>結算中強制移除來源格節點（模擬重繪）或將舞台 rect 設 0：總傷害與敵棋死亡名單與正常播放完全一致。</li>
+        <li>關閉特效／快速模式：傷害數值與逐張模式一致（F3 修復後）。</li>
+      </ul>
+      <button type="button" class="copybtn" data-copyfix>複製修復碼</button><span class="copystat" aria-live="polite"></span>
+    </div>
+  </details>
+
+  <!-- ── 手感 F5 ── -->
+  <details class="card" data-dim="feel" open>
+    <summary><span class="sev mid">● 中</span><strong>F5 · 舞台等待與固定等待重疊：受理無回饋、等待不可取消</strong><span class="card-id">手感／操作等待</span></summary>
+    <div class="card-body">
+      <h3>位置</h3>
+      <p class="loc">js/main.js:50–82（確認鈕：受理後硬等 transitionend／470ms fallback）· js/battle-flow.js:2048–2062（管線頭部 sleep(280)+sleep(100) 用的是 state.js:326 的裸 sleep，不吃 settleSpeedFactor）· js/fx.js:674、737–743（回合橫幅固定 900ms，不論快速／低動效）· 對照：animSleep（battle-flow.js:63–67）與 _playRoundRecallTransition（1857–1930，可取消、低動效略過）已是正解</p>
+      <h3>原碼（問題段）</h3>
+<pre>// js/battle-flow.js:2048-2062 — 管線頭部兩段「裸 sleep」：快速模式也要全額燒完
+async function runAttackSettlement(result) {
+  if (settlementBusy()) return;
+  battle.techOpeningClosed = true;
+  battle.phase = "SETTLING";
+  battle.animating = true;
+  setResolving(true);
+
+  await sleep(BOARD_DROP_MS);   // 280ms（battle-flow.js:19）
+  await sleep(100);             // 100ms
+  await playFieldMergeFx();
+  await finalizeSplashFx();</pre>
+<pre>// js/main.js:78-81 — 受理後硬等轉場，470ms 保底，快速模式不縮短
+    if (stageEl &amp;&amp; stageEl.addEventListener) {
+      stageEl.addEventListener("transitionend", onEnd);
+    }
+    fallbackTimer = setTimeout(runAttack, 470);</pre>
+      <h3>可見後果</h3>
+      <p class="consequence">確認攻擊到第一個可見事件之間疊了：470ms 轉場 ＋ 380ms 裸 sleep ＋ 欄位 FX——快速模式只縮後段的 animSleep，頭部這 750ms+ 一律全額照收，且全部不可取消、沒有「已受理」的即時回饋。回合橫幅 900ms 也照播（還好 pointer-events:none 且鎖已釋放，只是慢）。以下均為原碼定時值；實際體感延遲未量測，列為後續實測項。</p>
+      <h3>毒舌點評</h3>
+      <p class="snark">玩家按下確認鈕，遊戲回以 750 毫秒的沉思。快速模式的存在意義是省時間，結果最貴的三段等待恰好都不在它的管轄區。</p>
+      <h3>替換程式（跨檔，順序：battle-flow.js → main.js）</h3>
+<pre class="fix">// ① js/battle-flow.js — 裸 sleep 改 animSleep（快速 0.25 倍、低動效直返）
+  await animSleep(BOARD_DROP_MS);
+  await animSleep(100);</pre>
+<pre class="fix">// ② js/main.js — 新增一次性可取消等待，快速／低動效傳 0 直接略過
+function onceCancelable(el, ev, ms) {
+  return new Promise(res =&gt; {
+    if (ms &lt;= 0 || !el || !el.addEventListener) return res();
+    let done = false;
+    const t = setTimeout(fin, ms);
+    function fin() {
+      if (done) return;
+      done = true;
+      clearTimeout(t);
+      el.removeEventListener(ev, fin);
+      res();
+    }
+    el.addEventListener(ev, fin);
+  });
+}
+
+// ③ js/main.js 確認鈕 handler：受理當下立即回饋，只等一次可取消的轉場
+    battle.phase = "SETTLING";
+    showResolvingBadge();   // 或 log("結算開始…")：讓玩家知道點擊已被受理
+    const skipWait = (typeof OPTIONS !== "undefined" &amp;&amp;
+      (OPTIONS.settlement === "quick" || OPTIONS.reducedMotion));
+    (async () =&gt; {
+      await onceCancelable(stageEl, "transitionend", skipWait ? 0 : 470);
+      runAttack();
+    })();</pre>
+<pre class="fix">// ④ js/fx.js showRoundBanner — done() 允許呼叫端決定 0ms：
+//    showRoundBanner(text, done, ms) 新增第三參數，quick/低動效呼叫端傳 0，
+//    setTimeout 改為 ms &gt; 0 ? setTimeout(...) : (done &amp;&amp; done())。
+// ⑤ 保留：連擊升調（battle-flow.js:1621 音高 +0.08/擊、上限 1.6）原碼不動，
+//    F4 修復後改由已提交事件驅動，快速模式合併為單擊音（見 F3 註記的取捨）。</pre>
+      <h3>驗收條件</h3>
+      <ul class="accept">
+        <li>點擊確認後 100ms 內出現受理回饋；快速模式下從點擊到第一個傷害事件的等待明顯短於現版。</li>
+        <li>等待期間切換畫面（animGen 失效）時，一次可取消等待不再讓舊管線在 470ms 後復活。</li>
+      </ul>
+      <button type="button" class="copybtn" data-copyfix>複製修復碼</button><span class="copystat" aria-live="polite"></span>
+    </div>
+  </details>
+
+  <!-- ── 狀態 S1 ── -->
+  <details class="card" data-dim="state" open>
+    <summary><span class="sev crit">★ 嚴重</span><strong>S1 · 結算鎖後取、例外不回滾：半套狀態＋軟鎖死</strong><span class="card-id">狀態／結算與防重入</span></summary>
+    <div class="card-body">
+      <h3>位置</h3>
+      <p class="loc">js/battle-flow.js:21–26（settlementBusy：SETTLING 而 animating=false 時「悄悄解鎖回 PLANNING」）· 1297–1340（confirmAttack：round++／蓄力骰引爆／場上熔合／道具結算都發生在鎖之前）· 2048–2061（鎖之後還有三個 await 才取 animGen）· 全管線無 try/catch/finally；checkpointBattle（js/run-persistence.js:233–236）只存檔不回滾</p>
+      <h3>原碼（問題段）</h3>
+<pre>// js/battle-flow.js:21-26 — 半套狀態的「自救」：直接解鎖，而不是回檢查點
+function settlementBusy() {
+  if (battle.phase !== "SETTLING") return false;
+  if (battle.animating) return true;
+  battle.phase = "PLANNING";   // ← 前一條管線死在半路時，這行把殘局放行給新管線
+  return false;
+}</pre>
+<pre>// js/battle-flow.js:1320-1330 — 這些變更都發生在結算鎖成立之前
+  battle.round++;
+  log(`—— 第 ${battle.round} 回合 ——`);
+  autoDetonatePrimedCharges();
+  tryFieldMerge();
+  /* … */
+  applyBoardItems("pre");
+  const result = calculateDamage(battle.board, { /* … */ });
+  /* … */
+  applyBoardItems("post");</pre>
+      <h3>可見後果</h3>
+      <p class="consequence">管線若在 SETTLING 與 animating=true 之間、或任何 await 上拋例外：phase 卡死在 SETTLING → settlementBusy() 永遠 true → 確認鈕永久失效（軟鎖死）；反之若死在 animating 尚未設立的窗口，下一條管線會在「round 已加、熔合已吃、道具已結算」的半套狀態上重跑。checkpointBattle 只往前存，從不用來往回滾。</p>
+      <h3>毒舌點評</h3>
+      <p class="snark">鎖在第三個 await 之後才上，鑰匙掉了就地宣布「門本來就沒鎖」（battle.phase = "PLANNING"）。這不是防重入，是防重入的反義詞教學示範。</p>
+      <h3>替換程式（跨檔，順序：state/battle-flow.js → main.js；保留蓄力骰自動落子的內部路徑）</h3>
+<pre class="fix">// ① js/battle-flow.js — 單一回合令牌：受理時即取得，取代事後補鎖
+function beginRoundToken() {
+  battle.roundToken = (battle.roundToken || 0) + 1;
+  return battle.roundToken;
+}
+
+// ② js/main.js 確認鈕（受理點）：
+    const token = beginRoundToken();
+    confirmAttack(token);
+
+// ③ js/battle-flow.js confirmAttack — 全程驗令牌；runAttackSettlement(token) 同法
+async function confirmAttack(token) {
+  if (!token || token !== battle.roundToken) return;   // 舊令牌不得再動狀態
+  battle.round++;
+  autoDetonatePrimedCharges();     // 蓄力骰自動落子：維持內部路徑，呼叫端為令牌持有者
+  tryFieldMerge();
+  /* …原邏輯… */
+}
+
+// ④ js/battle-flow.js runAttackSettlement — 管線包進 try/catch，例外回最後檢查點
+async function runAttackSettlement(result, token) {
+  if (!token || token !== battle.roundToken) return;
+  /* …原頭部（phase/animating 設立）… */
+  try {
+    /* …原管線… 每個 await 後：
+       if (token !== battle.roundToken) return;   // 畫面切換／舊世代：取消，不解鎖 */
+    _settleRoundCleanupAndRedraw(result);
+  } catch (err) {
+    log("結算發生錯誤，已回退到上一個檢查點。");
+    restoreLastCheckpoint();       // run-persistence.js：讀回最近一次 checkpointBattle 的快照
+    battle.phase = "PLANNING";
+    battle.animating = false;
+    renderBattle();
+  }
+}
+
+// ⑤ settlementBusy() 改為純查詢，不再具「解鎖副作用」：
+function settlementBusy() {
+  return battle.phase === "SETTLING" &amp;&amp; battle.animating;
+}</pre>
+      <h3>驗收條件</h3>
+      <ul class="accept">
+        <li>在管線任一 await 注入例外：介面回復到最後檢查點的棋盤／HP／手牌，確認鈕可用，不出現半套狀態。</li>
+        <li>結算中切換畫面：舊令牌作廢，回來後新回合正常開始；連點確認鈕只產生一條管線。</li>
+        <li>蓄力骰自動落子行為與現版一致（仍由 confirmAttack 內部觸發）。</li>
+      </ul>
+      <button type="button" class="copybtn" data-copyfix>複製修復碼</button><span class="copystat" aria-live="polite"></span>
+    </div>
+  </details>
+
+  <!-- ── 狀態 S2 ── -->
+  <details class="card" data-dim="state" open>
+    <summary><span class="sev high">▲ 高</span><strong>S2 · 放置函式拒絕回 undefined，兩條路徑只對 false 回滾</strong><span class="card-id">狀態／邊界驗證</span></summary>
+    <div class="card-body">
+      <h3>位置</h3>
+      <p class="loc">js/battle.js:609–618（placeCardAt：611 行 return false、612 行裸 return、成功路徑無 return）· canPlaceAt 555–558（整數／NaN 不驗）· 只看 === false 的三個入口：813–820（點放 placeOnCell）、860–867（拖放 onDropCell）、js/battle-flow.js:289–291（道具 autoDetonatePrimedCharges）</p>
+      <h3>原碼（問題段）</h3>
+<pre>// js/battle.js:609-618 — 三種回傳：false（限牌）、undefined（結算鎖）、undefined（成功）
+// 實際放置（限制請先用 canPlaceAt 檢查）
+function placeCardAt(card, r, c) {
+  if (isWardenCardLimitReached()) return false;
+  if (battle.phase === "SETTLING") return;   // 結算中：棋盤歸結算管線所有，拒絕落子
+  battle.techOpeningClosed = true;
+  if (card.type === "number" &amp;&amp; !Number.isFinite(card.value) &amp;&amp;
+      !["mirror", "omni_mirror", "dimension_mirror"].includes(card.dice)) {
+    card.value = rollCardValue(card);
+  }
+  shapeCells(card, r, c).forEach(p =&gt; { battle.board[p.r][p.c] = card; });
+  /* …函式結尾無 return… */</pre>
+<pre>// js/battle.js:813-820 — 點放入口：只有 === false 會回滾（拖放入口 860-867 同型）
+  const handIdx = battle.hand.indexOf(card);
+  battle.hand.splice(handIdx, 1);
+  battle.selectedHandIndex = -1;
+  if (placeCardAt(card, r, c) === false) {
+    battle.hand.splice(handIdx, 0, card);   // 結算鎖擋下：卡片原封不動退回手牌
+    renderBattle();
+    return;
+  }</pre>
+      <h3>可見後果</h3>
+      <p class="consequence">結算鎖拒絕（裸 return 的 undefined）不會觸發回滾：呼叫端已把卡抽離手牌，棋盤卻一個字都沒寫——卡憑空消失。另外 canPlaceAt 的邊界檢查放行 NaN 與小數（NaN &lt; 0 與 NaN+h &gt; N 皆為 false），placeCardAt 又完全不驗座標，battle.board[1.5] 這種稀疏垃圾鍵直接寫進棋盤並污染 cellEl 索引。</p>
+      <h3>毒舌點評</h3>
+      <p class="snark">同一個函式對「限牌」說 false、對「結算中」說 undefined、對「成功」也說 undefined——一個回傳值演三個角色，難怪觀眾（呼叫端）只記得其中一個台詞。</p>
+      <h3>替換程式（js/battle.js placeCardAt 原位替換；三入口共用同一門禁）</h3>
+<pre class="fix">// 明確布林契約：成功 true、任何拒絕 false；座標先驗
+function placeCardAt(card, r, c) {
+  if (!card) return false;
+  if (!Number.isInteger(r) || !Number.isInteger(c) ||
+      r &lt; 0 || c &lt; 0 || r &gt;= CONFIG.gridSize || c &gt;= CONFIG.gridSize) return false;
+  if (isWardenCardLimitReached()) return false;
+  if (battle.phase === "SETTLING") return false;   // ← 原：裸 return
+  /* …原放置邏輯不變… */
+  return true;                                     // ← 原：無 return
+}
+// 三個入口（點放 placeOnCell、拖放 onDropCell、道具 autoDetonatePrimedCharges）
+// 統一門禁：先 canPlaceAt(card, r, c).ok，placeCardAt 結果一律以布林判讀（取消 === false 的
+// 特殊化）；撤回 removeFromCell 走 clearCardAt，一併納入同一玩家操作門禁（SETTLING 中拒絕）。</pre>
+      <p class="order"><b>相容性：</b>=== false 判讀對 true/false 契約仍然成立，既有呼叫端不會因本次修改而變行為；風險點僅在未來新入口忘了走門禁。</p>
+      <h3>驗收條件</h3>
+      <ul class="accept">
+        <li>placeCardAt 對 (NaN, 0)、(1.5, 2)、(-1, 0)、(5, 0) 一律 false，棋盤無新鍵。</li>
+        <li>結算中強制呼叫任一入口：卡留在手牌、棋盤不變（回滾路徑對所有拒絕原因生效）。</li>
+      </ul>
+      <button type="button" class="copybtn" data-copyfix>複製修復碼</button><span class="copystat" aria-live="polite"></span>
+    </div>
+  </details>
+
+  <!-- ── 狀態 S3 ── -->
+  <details class="card" data-dim="state" open>
+    <summary><span class="sev mid">● 中</span><strong>S3 · 發行版搭載除錯腳本；本機校驗碼不是安全邊界</strong><span class="card-id">狀態／發行與信任邊界</span></summary>
+    <div class="card-body">
+      <h3>位置</h3>
+      <p class="loc">index.html:751（dev-tools.js 無條件載入）· js/dev-tools.js:5–9（九宮格手勢密碼）、240–243／302–307（改金錢／直接殺王）· js/state.js:12–14、36–40（頂層 const 物件可變，全 js/ 無 Object.freeze）· js/meta-progression.js:321–328（FNV-1a 校驗）＋ js/run-persistence.js:179–187（僅防損毀）· 全站無 fetch/WebSocket：戰績皆為本機自報，無可信排行榜</p>
+      <h3>原碼（問題段）</h3>
+<pre>&lt;!-- index.html:727-751 — 純 &lt;script&gt; 依序載入，最後一行是除錯面板 --&gt;
+&lt;script src="js/main.js"&gt;&lt;/script&gt;
+&lt;script src="js/dev-tools.js"&gt;&lt;/script&gt;</pre>
+<pre>// js/dev-tools.js:5-9 — 發行版內建的「密碼」是寫死的固定手勢
+ *   - 獨立模組，僅在輸入指定九宮格手勢後開啟，平時零 UI 佔位。
+ *   - 密碼：左上×2 → 左中×1 → 中間×1 → 左上×1 → 左中×1
+ *           ["TL", "TL", "ML", "C", "TL", "ML"]
+const DEV_SECRET_PATTERN = Object.freeze(["TL", "TL", "ML", "C", "TL", "ML"]);</pre>
+<pre>// js/meta-progression.js:322-327 — FNV-1a：純客端、無密鑰，人人可重算
+function persistenceChecksum(payload) {
+  const json = JSON.stringify(payload, (_, value) =&gt; persistenceRecord(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(key =&gt; [key, value[key]])) : value);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i &lt; json.length; i++) hash = Math.imul(hash ^ json.charCodeAt(i), 0x01000193);
+  return (hash &gt;&gt;&gt; 0).toString(16).padStart(8, "0");
+}</pre>
+      <h3>可見後果</h3>
+      <p class="consequence">任何發行版玩家輸入固定手勢即可加金錢、秒殺頭目、繞過難度門檻（isDevUnlimitedDifficulty）。頂層 const 只是防重新綁定，run/battle 每個欄位都可從主控台改。校驗碼只防誤損——演算法公開無密鑰，改完 localStorage 重算一次就過。若未來掛排行榜，本機戰績全靠自報，不可作為競技依據。本卡僅做移除與聲明，不提供任何作弊指令。</p>
+      <h3>毒舌點評</h3>
+      <p class="snark">把後門密碼寫在原始碼註解裡，防的是誰？防的是不看原始碼的人。校驗碼防篡改就像門上貼「禁止進入」——誠意可嘉，結構無效。</p>
+      <h3>替換程式（index.html；另兩項為聲明性修復）</h3>
+<pre class="fix">&lt;!-- index.html：發行版移除除錯腳本；需要時由建置腳本按環境注入 --&gt;
+&lt;script src="js/main.js"&gt;&lt;/script&gt;
+&lt;!-- 發行版不載入 dev-tools.js（原第 751 行移除）：
+     若開發環境需要，改由打包流程以環境旗標決定是否注入，
+     或至少改為 OPTIONS 開關＋URL 參數雙重門檻，不以固定手勢當密碼。 --&gt;</pre>
+      <ul class="accept" style="margin-top:8px;">
+        <li>聲明一：頂層 const 物件（state.js:12 run、36 battle）仍為可變全域——本評測不假裝它能防竄改；若要防主控台改值需另議 freeze 策略（效能與存檔相容性需評估，不在本卡展開）。</li>
+        <li>聲明二：本機校驗碼（meta-progression.js:322–328）定位是「防損毀、防誤存」，不是安全邊界；離線存檔在不引入可信伺服端前不得宣稱防作弊。</li>
+        <li>驗收：發行版 index.html 不再載入 dev-tools.js；固定手勢無任何反應；存檔損毀提示行為不變（run-persistence.js:184–186）。</li>
+      </ul>
+      <button type="button" class="copybtn" data-copyfix>複製修復碼</button><span class="copystat" aria-live="polite"></span>
+    </div>
+  </details>
+
+  <!-- ── 狀態 S4 ── -->
+  <details class="card" data-dim="state" open>
+    <summary><span class="sev mid">● 中</span><strong>S4 · 幸運雙數骰逐值建陣列：合法大區間可拖垮分頁</strong><span class="card-id">狀態／邊界驗證</span></summary>
+    <div class="card-body">
+      <h3>位置</h3>
+      <p class="loc">js/battle.js:745–757（rollCardValue）· 每次抽牌呼叫：js/battle.js:15–17（processDrawnCard）· 區間上限來源：js/run-persistence.js:66–67（存檔匯入接受 min/max 至 ±MAX_SAFE_INTEGER）· 特性定義：js/config.js:301–306 · 結算加成：js/cards.js:314–316</p>
+      <h3>原碼（問題段）</h3>
+<pre>// js/battle.js:749-755 — 每次擲骰都把整個偶數區間物化成陣列
+  if (card &amp;&amp; card.dice === "lucky_even") {
+    const lo = Math.max(2, Math.ceil((minV || 2) / 2) * 2);
+    const hi = Math.max(lo, Math.floor((maxV || 12) / 2) * 2);
+    const evens = [];
+    for (let v = lo; v &lt;= hi; v += 2) evens.push(v);
+    return evens.length ? evens[rand(evens.length)] : lo;
+  }
+  return randBetween(minV, maxV);</pre>
+      <h3>可見後果</h3>
+      <p class="consequence">合法牌池區間小（1–14）時無感；但存檔匯入接受任意大 min/max——一枚被編輯過的存檔帶 dice:"lucky_even", max:5e8，每次抽牌就配置約 2.5 億個元素的陣列：分頁凍結或 OOM。754 行的 : lo 是死碼（hi=Math.max(lo,…) 保證至少一元素），卻正是區間正規化若改動時唯一的保底，值得保留為明示契約。正常 AP 成長無上限是既定設計（config.js:10–13），數值骰有自身 min/max 界定，不需另設 AP 上限。</p>
+      <h3>毒舌點評</h3>
+      <p class="snark">為了擲一顆偶數骰，先把所有可能的偶數鑄成一串實體清單再抽一支。骰子界聽了會沉默：均勻分布明明是一行乘法的事。</p>
+      <h3>替換程式（js/battle.js rollCardValue 原位替換）</h3>
+<pre class="fix">// 偶數索引直接均勻抽樣：O(1) 時間與記憶體，區間再大也不配置
+  if (card &amp;&amp; card.dice === "lucky_even") {
+    const lo = Math.max(2, Math.ceil((minV || 2) / 2) * 2);
+    const hi = Math.max(lo, Math.floor((maxV || 12) / 2) * 2);
+    const count = Math.floor((hi - lo) / 2) + 1;
+    if (!Number.isFinite(count) || count &lt;= 0) return lo;   // 空區間回保底偶數
+    return lo + 2 * rand(count);
+  }
+  return randBetween(minV, maxV);
+// 註：不替正常 AP 成長另設上限——數值骰界於卡牌自身 min/max（config.js 牌池合法值），
+//    行動值無上限為設計決策（config.js:10–13），兩者無耦合。</pre>
+      <h3>驗收條件</h3>
+      <ul class="accept">
+        <li>匯入 dice:"lucky_even", min:2, max:5e8 的存檔：抽牌立即完成、數值為區間內均勻偶數，無延遲無膨脹。</li>
+        <li>現行牌池（1–14）的分布與原實作一致（同亂數源對照抽樣 1000 次分布相符）。</li>
+      </ul>
+      <button type="button" class="copybtn" data-copyfix>複製修復碼</button><span class="copystat" aria-live="polite"></span>
+    </div>
+  </details>
+
+</section>
+
+<!-- ══════════ 3. 頁面、資料流與驗收 ══════════ -->
+<section aria-labelledby="accept-h">
+  <h2 id="accept-h">後續驗收項目與修復順位<span class="tag">未執行實測 — 全部明示</span></h2>
+  <div class="panel">
+    <h3 style="margin:0 0 8px;font-size:15px;color:#bcd2e8;">本評測已執行（靜態核對）</h3>
+    <ul class="accept" style="margin:0 0 14px;">
+      <li>13 張卡之檔案、行號、片段上下文已逐一對目前工作區原始碼核對。</li>
+      <li>總分算式 round(60×30% ＋ 52×35% ＋ 41×35%) ＝ 51 已複核。</li>
+      <li>本頁離線依賴核對：無外部字型連結、無外部資產、無網路請求、無持久化；JS 停用時全部內容可讀。</li>
+    </ul>
+    <h3 style="margin:0 0 8px;font-size:15px;color:#bcd2e8;">後續驗收項目（需實測，本評測未執行）</h3>
+    <ul class="accept">
+      <li>窄屏／橫屏／瀏覽器放大：R4 修復前後的完整可及性與捲動行為。</li>
+      <li>雙指取消、失焦、滑出畫面：R3 修復前後的鬼影與殘留狀態。</li>
+      <li>連點確認與結算中切場：S1 修復前後的重入與軟鎖重現路徑。</li>
+      <li>缺失特效節點（棋盤重繪、舞台 rect 0）：F4 修復前後的傷害一致性。</li>
+      <li>三種結算模式同棋盤同結局：F3 修復前後的死亡名單與反擊者比對。</li>
+      <li>無效座標（NaN／小數／越界）與極端骰值（大區間 lucky_even）：S2、S4 修復前後的行為。</li>
+      <li>實際延遲量測：F5 所列均為原碼定時值（280/100/470/900ms），實際體感未量測。</li>
+      <li>幀率：本評測不捏造 FPS 數字；性能卡（R1、R2）僅陳述靜態可確認的工作量結構。</li>
+    </ul>
+    <div class="zinger"><b>修復順位建議：</b>先收斂出牌／結算正確性（F4 → S1 → S2 → F3 → F2），再排手感（F1、F5），最後性能與發行（R1、R2、R3、R4、S3、S4）。</div>
+  </div>
+</section>
+
+<footer>
+  <p>PIXEL DUNGEON 遊戲代碼與體驗評測 · 審查基準：目前工作區主版本（js/ ＋ index.html）· 生成日期 2026-12-11 · 離線單檔，無外部資產與請求 · 本頁不修改遊戲程式，修復片段未經執行驗證，套用前請依各卡驗收條件測試。</p>
+</footer>
+
+</div>
+
+<script>
+/* 內嵌 JS 僅做：維度篩選、顯示卡數、複製修復。停用 JS 時全部內容照常閱讀。 */
+(function () {
+  "use strict";
+  var cards = Array.prototype.slice.call(document.querySelectorAll("details.card"));
+  var countEl = document.getElementById("cardCount");
+  var buttons = Array.prototype.slice.call(document.querySelectorAll(".filters button"));
+
+  function applyFilter(key) {
+    var shown = 0;
+    cards.forEach(function (card) {
+      var show = key === "all" || card.getAttribute("data-dim") === key;
+      card.style.display = show ? "" : "none";
+      if (show) shown++;
+    });
+    if (countEl) countEl.textContent = "顯示 " + shown + " 張卡";
+  }
+
+  buttons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var key = btn.getAttribute("data-filter");
+      buttons.forEach(function (b) { b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+      applyFilter(key);
+    });
+  });
+
+  function selectForCopy(el, statusEl) {
+    try {
+      var range = document.createRange();
+      range.selectNodeContents(el);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      if (statusEl) statusEl.textContent = "已選取，請按 Ctrl+C 複製";
+    } catch (e) {
+      if (statusEl) statusEl.textContent = "請手動選取程式碼複製";
+    }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-copyfix]"), function (btn) {
+    btn.addEventListener("click", function () {
+      var card = btn.closest(".card-body");
+      var statusEl = btn.nextElementSibling;
+      var blocks = card ? Array.prototype.slice.call(card.querySelectorAll("pre.fix")) : [];
+      if (!blocks.length) return;
+      var text = blocks.map(function (p) { return p.textContent; }).join("\n\n");
+      var done = function () { if (statusEl) statusEl.textContent = "已複製"; };
+      var fail = function () { selectForCopy(blocks[0], statusEl); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, fail);
+      } else {
+        try {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.left = "-9999px";
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          if (ok) { done(); } else { selectForCopy(blocks[0], statusEl); }
+        } catch (e) { selectForCopy(blocks[0], statusEl); }
+      }
+    });
+  });
+
+  applyFilter("all");
+})();
+</script>
+</body>
+</html>

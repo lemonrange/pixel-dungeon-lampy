@@ -151,10 +151,18 @@ function miniCardTileHtml(card, variant, cardIndex, selected) {
     : "";
   const interactive = Number.isInteger(cardIndex);
   const tag = interactive ? "button" : "div";
+  // 依卡牌類型與字元長度分級：數字牌用 1／2／3 階，效果卡名用 short／mid／long
+  const glyphs = Array.from(name).length;
+  const asciiName = /^[\x20-\x7E]+$/.test(name);
+  const lenStep = card.type === "number"
+    ? (glyphs <= 1 ? "1" : glyphs <= 3 ? "2" : "3")
+    : asciiName
+      ? (glyphs <= 4 ? "short" : glyphs <= 7 ? "long" : "xlong")
+      : (glyphs <= 2 ? "short" : glyphs <= 3 ? "mid" : "long");
   const desc = cardPreviewDesc(card);
   const attrs = interactive
-    ? ` type="button" data-card-index="${cardIndex}" aria-pressed="${selected}" aria-label="${loadoutEscapeHtml(desc.split(" ／ ")[0])}"`
-    : ` data-desc="${loadoutEscapeHtml(desc)}"`;
+    ? ` type="button" data-card-index="${cardIndex}" data-len="${lenStep}" aria-pressed="${selected}" aria-label="${loadoutEscapeHtml(desc.split(" ／ ")[0])}"`
+    : ` data-len="${lenStep}" data-desc="${loadoutEscapeHtml(desc)}"`;
   return `<${tag} class="compact-card-tile ${tileVariant} compact-card-tile-${card.type}${green}"${attrs}>` +
     `<span class="compact-card-name">${name}</span>` +
     (badge ? `<span class="compact-card-tag">${loadoutEscapeHtml(badge)}</span>` : "") + `</${tag}>`;
@@ -223,6 +231,12 @@ function pickLoadout(id) {
   grid?.querySelectorAll(".loadout-name").forEach(el => {
     el.setAttribute("aria-pressed", String(el.dataset.loadout === id));
   });
+  if (typeof window !== "undefined" && window.innerWidth < 1024) {
+    const picked = grid?.querySelector('.loadout-name[aria-pressed="true"]');
+    if (picked && typeof picked.scrollIntoView === "function") {
+      picked.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  }
   grid?.querySelectorAll(".loadout-card").forEach(el => {
     el.hidden = el.dataset.loadout !== id;
   });

@@ -13,6 +13,9 @@
 <link rel="stylesheet" href="css/enemy-cards.css">
 <!-- 方案 A：深海鐘樓・黃銅釉面（戰鬥 UI 與地圖 UI 視覺升級層，不覆寫 style.css 結構） -->
 <link rel="stylesheet" href="css/theme-brass.css">
+<link rel="stylesheet" href="css/mobile-monster-hud.css" media="(max-width: 767px)">
+<link rel="stylesheet" href="css/mobile-system-vitals.css" media="(max-width: 767px)">
+<link rel="stylesheet" href="css/mobile-fusion-cues.css" media="(max-width: 767px)">
 </head>
 <body>
 <!-- 巨塔電梯窗景：窗外＝巨塔內部豎井視差，窗內＝車廂門框／窗框隔柵／玻璃斜光；
@@ -284,7 +287,7 @@
 
 <!-- ===== 戰鬥 ===== -->
 <div class="screen" id="screen-battle">
-  <div class="battle-view view-stage" id="battle-view">
+  <div class="battle-view view-stage battle-stage" id="battle-view">
 
     <!-- 玩家生命值與護盾：回合 N 框左方的雙直條 -->
     <div class="player-vitals-rails" id="player-vitals-rails">
@@ -297,104 +300,110 @@
       </div>
     </div>
 
-    <!-- 頂部：玩家（左）與怪物血量（中） -->
-    <div class="bv-top">
-      <div class="bv-side bv-player">
-        <div class="label player-turn-banner">
-          <span class="avatar player-avatar-anchor" id="player-avatar" aria-hidden="true"></span>
-          <span id="player-hp-text"></span>
-          <div class="player-vital-stack" id="player-vital-stack">
-            <span class="vital-pill vital-hp" id="player-hp-label"></span>
-            <span class="vital-pill vital-shield hidden" id="player-shield-label"></span>
-          </div>
-        </div>
-        <!-- 左側可熔合提示面板（v1.4.6）：與玩家資訊條同一個垂直 flex 容器（gap 10px），
-             所以一定落在白色資訊條「下方」，大字模式也不會往上壓到頭像或行動值數字。
-             滑過／點擊條目會讓棋盤或手牌上對應的材料卡發光（見 CSS #battle-fusion-hints） -->
-        <div id="battle-fusion-hints">
-          <p class="fh-title">本回合可熔合</p>
-          <div class="fh-list" id="fusion-hint-list"></div>
-          <p class="fh-empty" id="fusion-hint-empty">暫無可用配方</p>
-          <!-- v1.7.25：真傷濺射拆解（嵌在面板底部，無真傷時整列隱藏） -->
-          <div class="splash-breakdown hidden" id="splash-breakdown"></div>
+    <div class="bv-side bv-player battle-left-col">
+      <div class="label player-turn-banner">
+        <span class="avatar player-avatar-anchor" id="player-avatar" aria-hidden="true"></span>
+        <span id="player-hp-text"></span>
+        <div class="player-vital-stack" id="player-vital-stack">
+          <span class="vital-pill vital-hp" id="player-hp-label"></span>
+          <span class="vital-pill vital-shield hidden" id="player-shield-label"></span>
         </div>
       </div>
-      <div class="bv-side bv-monster">
-        <div class="label">
-          <!-- v1.5.2 怪物頭像並排嵌入資訊列左側（比照玩家側），清空棋盤上方空間 -->
-          <span><span class="avatar" id="monster-avatar"></span><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_oni_crest"></span> <span id="monster-name">怪物</span></span>
-          <span id="monster-hp-text"></span>
-        </div>
-        <div class="hp-bar-wrap" id="monster-hp-wrap">
-          <div class="hp-bar-ghost" id="monster-hp-ghost"></div>
-          <div class="hp-bar" id="monster-hp"></div>
-          <!-- v1.7.25：出招前真傷預扣（硬邊斜紋），無真傷時整段隱藏 -->
-          <div class="hp-true-preview hidden" id="monster-hp-true"></div>
-          <div class="hp-text" id="monster-hp-label"></div>
-          <!-- v1.7.27：真傷預扣文字標（硬邊紅牌，貼在血條右上） -->
-          <div class="hp-true-tag hidden" id="monster-hp-true-tag"></div>
-        </div>
-        <!-- 敵我對比：玩家行動值＋護盾橫條，緊貼怪物血條正下方 -->
-        <div class="bv-dual-hp" id="bv-dual-hp" aria-hidden="true">
-          <span class="dual-hp-tag">你</span>
-          <div class="dual-hp-track">
-            <div class="dual-hp-fill" id="dual-player-hp-fill"></div>
-            <div class="dual-hp-shield" id="dual-player-shield-fill"></div>
+      <div id="battle-fusion-hints">
+        <p class="fh-title">本回合可熔合</p>
+        <div class="fh-list" id="fusion-hint-list"></div>
+        <p class="fh-empty" id="fusion-hint-empty">暫無可用配方</p>
+        <div class="splash-breakdown hidden" id="splash-breakdown"></div>
+      </div>
+    </div>
+
+    <div class="battle-center-col">
+      <div class="bv-top">
+        <div class="battle-compact-turn"></div>
+        <div class="bv-side bv-monster battle-enemy-hud">
+          <div class="label">
+            <span><span class="avatar" id="monster-avatar"></span><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_oni_crest"></span> <span id="monster-name">怪物</span></span>
+            <span id="monster-hp-text"></span>
           </div>
-          <span class="dual-hp-num" id="dual-player-hp-num">0</span>
+          <div class="hp-bar-wrap" id="monster-hp-wrap">
+            <div class="hp-bar-ghost" id="monster-hp-ghost"></div>
+            <div class="hp-bar" id="monster-hp"></div>
+            <div class="hp-true-preview hidden" id="monster-hp-true"></div>
+            <div class="hp-text" id="monster-hp-label"></div>
+            <div class="hp-true-tag hidden" id="monster-hp-true-tag"></div>
+          </div>
+          <div class="bv-dual-hp" id="bv-dual-hp">
+            <span class="dual-hp-tag">你</span>
+            <div class="dual-hp-track">
+              <div class="dual-hp-fill" id="dual-player-hp-fill"></div>
+              <div class="dual-hp-shield" id="dual-player-shield-fill"></div>
+            </div>
+            <span class="dual-hp-num" id="dual-player-hp-num">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="battle-drawer-wrap">
+        <div class="battle-mobile-tabs" id="battle-mobile-tabs" role="group" aria-label="戰鬥情報">
+          <button type="button" data-mtab="fuse" aria-expanded="false" aria-controls="battle-mobile-drawer">熔合</button>
+          <button type="button" data-mtab="trait" aria-expanded="false" aria-controls="battle-mobile-drawer">特性</button>
+          <button type="button" data-mtab="relic" aria-expanded="false" aria-controls="battle-mobile-drawer">聖物</button>
+          <button type="button" data-mtab="mult" aria-expanded="false" aria-controls="battle-mobile-drawer">乘區·戰報</button>
+        </div>
+        <div class="battle-mobile-drawer" id="battle-mobile-drawer"></div>
+      </div>
+
+      <div class="battle-board-slot">
+        <div class="board-stage battle-board-frame" id="board-stage">
+          <div id="board" class="battle-board-grid"></div>
+        </div>
+      </div>
+
+      <div class="play-tray" id="play-tray">
+        <div id="hand" class="battle-hand-tray">
+          <div class="hand-row hand-blue" id="hand-blue"></div>
+          <div class="hand-row hand-red" id="hand-red"></div>
         </div>
       </div>
     </div>
 
-    <!-- 小螢幕情報分頁膠囊（<1024 顯示；桌面隱藏） -->
-    <div class="battle-mobile-tabs" id="battle-mobile-tabs" role="tablist" aria-label="戰鬥情報">
-      <button type="button" data-mtab="fuse" aria-selected="true">熔合</button>
-      <button type="button" data-mtab="trait">特性</button>
-      <button type="button" data-mtab="relic">聖物</button>
-      <button type="button" data-mtab="mult">乘區·戰報</button>
-      <div class="battle-mobile-drawer" id="battle-mobile-drawer"></div>
-    </div>
-
-    <!-- 右側戰情面板（v1.3.6 排版整修）：戰報鈕在最上方，往下依序是怪物特性卡、聖物欄，
-         各區塊等寬同欄，形成一整條垂直面板；日誌展開時往下推，不蓋住卡片。
-         v1.5.3：DAMAGE 總傷害框是面板最底的第 5 塊（僅結算期間出現，見下方註解） -->
-    <div id="battle-side">
-      <!-- v1.7.25：純乘區狀態徽章（只亮燈，不顯示最終傷害算式）＋開關（localStorage 記憶） -->
-      <div id="mult-zone-bar">
-        <div class="mult-zone-head">
-          <span class="mult-zone-title">乘區</span>
-          <button id="mult-zone-toggle" type="button" aria-controls="mult-zone-chips" aria-expanded="false">乘區：開</button>
-        </div>
-        <div class="ui-fold-drawer collapsed" id="mult-zone-chips" inert aria-hidden="true">
-          <div class="ui-fold-clip">
-            <div class="mult-chips ui-fold-stamp" id="mult-zone-chip-list"></div>
+    <div class="battle-right-col">
+      <div id="battle-side">
+        <div id="mult-zone-bar">
+          <div class="mult-zone-head">
+            <span class="mult-zone-title">乘區</span>
+          </div>
+          <div class="ui-fold-drawer expanded ui-fold-static" id="mult-zone-chips">
+            <div class="ui-fold-clip">
+              <div class="mult-chips ui-fold-stamp" id="mult-zone-chip-list"></div>
+            </div>
           </div>
         </div>
-      </div>
-      <button id="log-btn" title="戰鬥日誌" aria-controls="log-wrap" aria-expanded="false">戰報</button>
-      <div id="log-wrap" class="collapsed" aria-hidden="true" inert>
-        <p class="log-title">戰鬥日誌</p>
-        <div id="log"></div>
-      </div>
-      <div class="side-card" id="side-trait-card">
-        <p class="side-title">怪物特性</p>
-        <div class="side-trait-flex">
-          <!-- v1.5.1 敵我共用 5×5 棋盤：怪物直接站在主棋盤上，舊的迷你 3×3 縮圖（#monster-strip）已移除；
-               這裡只留全畫面唯一的怪物特性文字節點（renderMonsterInfo() 寫入） -->
-          <p class="monster-trait" id="monster-trait"></p>
+        <button id="log-btn" title="戰鬥日誌" aria-controls="log-wrap" aria-expanded="false">戰報</button>
+        <div id="log-wrap" class="collapsed" aria-hidden="true" inert>
+          <p class="log-title">戰鬥日誌</p>
+          <div id="log"></div>
+        </div>
+        <div class="side-card" id="side-trait-card">
+          <p class="side-title"><span class="trait-title-label">怪物特性</span></p>
+          <div class="side-trait-flex">
+            <p class="monster-trait" id="monster-trait"></p>
+          </div>
+        </div>
+        <div class="side-card" id="side-relic-card">
+          <p class="side-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_relic_gem"></span> 聖物</p>
+          <div id="side-relic-body"></div>
+        </div>
+        <div class="damage-panel" id="damage-panel">
+          <p class="dmg-label">DAMAGE</p>
+          <p class="dmg-value" id="damage-total">0</p>
+          <p class="dmg-note" id="damage-note">等待攻擊</p>
         </div>
       </div>
-      <div class="side-card" id="side-relic-card">
-        <p class="side-title"><span class="px-inline-icon" aria-hidden="true" data-px-icon="ui_relic_gem"></span> 聖物</p>
-        <div id="side-relic-body"></div>
-      </div>
-      <!-- v1.5.3：DAMAGE 總傷害框從怪物血條下方搬到聖物卡下方（側欄最底，出現時不推擠其他卡片）。
-           平時（佈陣／手動放下棋盤檢視）display:none，只有「確認攻擊」結算演出期間
-           （#battle-view.is-resolving）才浮現，詳見 CSS「DAMAGE 總傷害框」段。 -->
-      <div class="damage-panel" id="damage-panel">
-        <p class="dmg-label">DAMAGE</p>
-        <p class="dmg-value" id="damage-total">0</p>
-        <p class="dmg-note" id="damage-note">等待攻擊</p>
+      <div class="play-side battle-mobile-actions">
+        <button id="lift-btn" title="放下棋盤看交鋒／拿起棋盤佈陣">放下棋盤</button>
+        <button id="tech-mulligan-btn" type="button" hidden>開局重抽</button>
+        <button id="confirm-btn">確認攻擊</button>
       </div>
     </div>
 
@@ -405,30 +414,6 @@
       <div class="spotlight"></div>
       <div class="spotlight-pool"></div>
       <div class="stage-floor"></div>
-    </div>
-
-    <!-- 棋盤（v1.5.0 一鏡到底：恆為正面立起的 5×5 主戰場，敵我共用；偷看層已移除） -->
-    <div class="battle-board-slot">
-      <div class="board-stage" id="board-stage">
-        <div id="board"></div>
-      </div>
-    </div>
-
-    <!-- 圖二：出牌列（v1.5.1 一鏡到底：眼睛切換鈕已移除，佈陣恆為主棋盤鏡頭）
-         v1.5.5：棋盤與手牌之間的操作提示條已永久移除（不佔垂直高度、不壓行動值條） -->
-    <div class="play-tray" id="play-tray">
-      <div class="play-main">
-        <div id="hand">
-          <!-- 手牌分兩行：上行＝藍色數字卡、下行＝紅色機制卡＋白色物品卡＋詛咒卡 -->
-          <div class="hand-row hand-blue" id="hand-blue"></div>
-          <div class="hand-row hand-red" id="hand-red"></div>
-        </div>        <div class="play-side">
-          <!-- v1.5.2 棋盤拿起／放下視角切換：放下＝交鋒舞台（敵棋跳出並排、手牌收起） -->
-          <button id="lift-btn" title="放下棋盤看交鋒／拿起棋盤佈陣">放下棋盤</button>
-          <button id="tech-mulligan-btn" type="button" hidden>開局重抽</button>
-          <button id="confirm-btn">確認攻擊</button>
-        </div>
-      </div>
     </div>
 
     <!-- 戰後商店：普通戰鬥勝利後從底部彈出的卡包抽卡面板（取代三選一獎勵） -->
@@ -480,6 +465,7 @@
       </div>
     </section>
   </div>
+  <p class="shop-detail-bar" id="shop-detail" aria-live="polite">點選商品卡片查看完整數值與連動詳情</p>
   <div class="shop-actions" id="shop-actions">
     <button id="shop-refresh-btn"><span aria-hidden="true">🔄</span> <span>重新進貨</span> <span class="px-price"><span class="px-inline-icon" aria-hidden="true" data-px-icon="coin"></span><span>15</span><span class="px-price-unit">金幣</span></span></button>
     <button id="shop-leave-btn">離開商店</button>
@@ -607,11 +593,11 @@
   <div class="guide-head">
     <span class="guide-mascot" id="guide-mascot"></span>
     <p class="guide-name">燈燈</p>
+    <button id="guide-skip">跳過教學</button>
   </div>
   <p class="guide-text" id="guide-text"></p>
   <div class="guide-actions">
     <button id="guide-btn" class="hidden">下一步</button>
-    <button id="guide-skip">跳過教學</button>
   </div>
 </div>
 

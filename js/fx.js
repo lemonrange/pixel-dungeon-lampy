@@ -718,7 +718,7 @@ function ensureRoundBanner() {
   return wrap;
 }
 
-function showRoundBanner(n, done) {
+function showRoundBanner(n, done, ms) {
   const wrap = ensureRoundBanner();
   if (!wrap || !wrap.classList) {
     if (typeof done === "function") done();
@@ -730,17 +730,24 @@ function showRoundBanner(n, done) {
     wrap.setAttribute("role", "status");
     wrap.setAttribute("aria-label", fxText("第 " + round + " 回合"));
   }
+  if (roundBannerTimer) clearTimeout(roundBannerTimer);
+  roundBannerTimer = null;
+  const duration = ms == null ? ROUND_BANNER_MS : Math.max(0, Number(ms) || 0);
+  if (duration === 0) {
+    wrap.classList.remove("show");
+    if (typeof done === "function") done();
+    return;
+  }
   // 重播：先收掉再強制 reflow，第二次以後才會有動畫
   wrap.classList.remove("show");
   if (typeof wrap.offsetWidth === "number") void wrap.offsetWidth;
   wrap.classList.add("show");
   if (typeof sfx !== "undefined" && sfx.play) sfx.play("round");
-  if (roundBannerTimer) clearTimeout(roundBannerTimer);
   roundBannerTimer = setTimeout(() => {
     roundBannerTimer = null;
     if (wrap.classList) wrap.classList.remove("show");
     if (typeof done === "function") done();
-  }, ROUND_BANNER_MS);
+  }, duration);
 }
 
 /* ============================================================
@@ -1010,17 +1017,60 @@ function forceTier(amount, opts) {
   return "light";
 }
 
+/* 受擊三段動畫（與 style.css 的 forceLight/forceTrue/forceLethal keyframes 同步）：
+ * 有 WAAPI 時走可取消的 transform/filter 動畫，不再用 void offsetWidth 強制重排重播 */
+const HIT_FORCE_ANIM = {
+  light: {
+    duration: 150, easing: "steps(2, end)",
+    frames: [
+      { transform: "translate(0, 0)" },
+      { transform: "translate(-3px, 1px)", offset: 0.35 },
+      { transform: "translate(2px, -1px)", offset: 0.7 },
+      { transform: "translate(0, 0)" }
+    ]
+  },
+  true: {
+    duration: 240, easing: "steps(2, end)",
+    frames: [
+      { transform: "translate(0, 0)", boxShadow: "0 0 0 3px #ffd166, inset 0 0 0 3px #ffd166" },
+      { transform: "translate(-6px, 0)", offset: 0.2 },
+      { transform: "translate(6px, 0)", offset: 0.4 },
+      { transform: "translate(-4px, 0)", offset: 0.6 },
+      { transform: "translate(3px, 0)", offset: 0.8 },
+      { transform: "translate(0, 0)", boxShadow: "none" }
+    ]
+  },
+  lethal: {
+    duration: 340, easing: "steps(1, end)",
+    frames: [
+      { filter: "invert(1)", transform: "translate(0, 0)", boxShadow: "0 0 0 4px #d6253d, inset 0 0 0 4px #d6253d" },
+      { filter: "none", transform: "translate(-10px, 0)", offset: 0.16 },
+      { transform: "translate(10px, 0)", offset: 0.38 },
+      { transform: "translate(-6px, 0)", offset: 0.62 },
+      { transform: "translate(4px, 0)", offset: 0.84 },
+      { filter: "none", transform: "translate(0, 0)", boxShadow: "none" }
+    ]
+  }
+};
+
 function applyHitForce(tier, el) {
   if (!el || !el.classList) return false;
   const key = (tier === "true" || tier === "lethal") ? tier : "light";
   const cls = "force-" + key;
   ["force-light", "force-true", "force-lethal"].forEach(c => el.classList.remove(c));
-  if (typeof el.offsetWidth === "number") void el.offsetWidth;   // 強制 reflow：同元素連續受擊要重播
-  el.classList.add(cls);
+  const spec = HIT_FORCE_ANIM[key];
+  if (spec && typeof el.animate === "function") {
+    if (el.__forceAnim) el.__forceAnim.cancel();   // 連續受擊：取消前一擊直接重播，不碰 offsetWidth
+    el.__forceAnim = el.animate(spec.frames, { duration: spec.duration, easing: spec.easing });
+  } else {
+    if (typeof el.offsetWidth === "number") void el.offsetWidth;   // 舊瀏覽器後備：維持原 reflow 重播
+    el.classList.add(cls);
+  }
   const seq = (el.__forceSeq || 0) + 1;
   el.__forceSeq = seq;
   setTimeout(() => {
     if (el.__forceSeq !== seq) return;   // 已重播新的一擊：讓新計時器收
+    if (el.__forceAnim) { el.__forceAnim.cancel(); el.__forceAnim = null; }
     if (el.classList) el.classList.remove(cls);
   }, HIT_FORCE_MS[key]);
   if (key === "lethal" && typeof hitstop === "function") hitstop(120);   // 反白頓幀

@@ -40,6 +40,14 @@ function showConfirm(message, onConfirm, okText, host) {
   if (host) bar.insertBefore(no, ok);
   else bar.appendChild(no);
   if (typeof I18N !== "undefined") I18N.apply(bar);
+  if (!host) {
+    // 方案 1：全身覆蓋存檔確認改為「全屏暗色遮罩＋中央深藍金框卡片」
+    bar.classList.add("confirm-overlay");
+    const card = document.createElement("div");
+    card.className = "confirm-card";
+    while (bar.firstChild) card.appendChild(bar.firstChild);
+    bar.appendChild(card);
+  }
   (host || document.body).appendChild(bar);
   if (!host) openDeckDrawerPopup(bar, bar, { backdrop: false });
 }
@@ -587,10 +595,20 @@ function renderShopItems() {
     div.innerHTML = shopItemHtml(item);
     const itemEl = div.firstChild;
     if (itemEl && itemEl.setAttribute) itemEl.setAttribute("data-desc", shopItemDesc(item));
+    const typeTag = document.createElement("div");
+    typeTag.className = "shop-item-type";
+    typeTag.textContent = isService ? "改造服務" : (item.kind === "card" ? "卡牌" : "補給");
+    div.insertBefore(typeTag, div.firstChild);
+    const detail = document.createElement("p");
+    detail.className = "shop-item-desc";
+    detail.textContent = shopItemDesc(item);
+    div.appendChild(detail);
+    const foot = document.createElement("div");
+    foot.className = "shop-item-foot";
     const price = document.createElement("div");
     price.className = "price";
     price.innerHTML = item.sold ? `${pxInlineIcon("ui_sold_tag")} 已售出` : pxPrice(item.price);
-    div.appendChild(price);
+    foot.appendChild(price);
     const btn = document.createElement("button");
     btn.textContent = "購買";
     btn.disabled = disabled;
@@ -602,7 +620,15 @@ function renderShopItems() {
     if (itemEl && itemEl.addEventListener) {
       itemEl.addEventListener("click", () => triggerBuy());
     }
-    div.appendChild(btn);
+    foot.appendChild(btn);
+    div.appendChild(foot);
+    // 選中商品：金色外框＋底部完整數值詳情欄
+    div.addEventListener("click", () => {
+      document.querySelectorAll("#shop-items .shop-item, #shop-service-items .shop-item")
+        .forEach(el => el.classList.toggle("is-selected", el === div));
+      const detailBar = document.getElementById("shop-detail");
+      if (detailBar) detailBar.textContent = `${shopItemLabel(item)}｜${shopItemDesc(item)}`;
+    });
     (isService ? serviceGrid : supplyGrid).appendChild(div);
   });
 
@@ -614,17 +640,31 @@ function renderShopItems() {
       const bought = (run.passives && run.passives[g.key]) || 0;
       const div = document.createElement("div");
       div.className = "shop-item passive";
-      div.innerHTML = `<div class="passive-icon">${pxSvg(g.icon)}</div>` +
+      div.innerHTML = `<div class="shop-item-type">聖物</div>` +
+        `<div class="passive-icon">${pxSvg(g.icon)}</div>` +
         `<div class="passive-name"><span>${g.name}</span>${bought ? `<span>（已有 ×${bought}）</span>` : ""}</div>` +
-        `<div class="passive-desc">${g.desc}</div>`;
+        `<div class="passive-desc shop-item-desc">${g.desc}</div>`;
+      const foot = document.createElement("div");
+      foot.className = "shop-item-foot";
+      const priceTag = document.createElement("div");
+      priceTag.className = "price";
+      priceTag.innerHTML = pxPrice(price);
+      foot.appendChild(priceTag);
       const btn = document.createElement("button");
-      btn.innerHTML = pxPrice(price);
+      btn.textContent = "購買";
       btn.disabled = run.gold < price;
       btn.addEventListener("click", () => {
         showConfirm(`確定購買「${g.name}」（${price} 金幣）？效果永久保留，之後回購會漲價。`,
           () => buyShopPassive(g.key), "確定購買");
       });
-      div.appendChild(btn);
+      foot.appendChild(btn);
+      div.appendChild(foot);
+      div.addEventListener("click", () => {
+        document.querySelectorAll("#shop-passives .shop-item")
+          .forEach(el => el.classList.toggle("is-selected", el === div));
+        const detailBar = document.getElementById("shop-detail");
+        if (detailBar) detailBar.textContent = `${g.name}｜${g.desc}`;
+      });
       passRow.appendChild(div);
     });
   }
@@ -1082,10 +1122,19 @@ function commitShrineOffering(mode, options) {
 function _buildShrineModalDom(maxSacrifice) {
   const overlay = document.createElement("div");
   overlay.id = "shrine-offer";
-  overlay.className = "shrine-offer-overlay";
-  overlay.setAttribute("role", "dialog");
-  overlay.setAttribute("aria-modal", "true");
-  overlay.setAttribute("aria-labelledby", "shrine-offer-title");
+  overlay.className = "shrine-offer-overlay shrine-page";
+  overlay.setAttribute("role", "region");
+  overlay.setAttribute("aria-label", "聖泉雙路線獻祭");
+
+  // 獨立頁面頂部狀態列（與休息點／鍛造爐一致的關卡資訊）
+  const statusBar = document.createElement("div");
+  statusBar.className = "shrine-page-status";
+  statusBar.innerHTML = `${pxInlineIcon("ui_fountain")}` +
+    `<span>樓層 ${(run.layer || 0) + 1}</span>` +
+    `<span>AP ${run.act ?? 0} / ${run.maxAct || CONFIG.playerMaxAct || 50}</span>` +
+    `<span>金幣 ${run.gold || 0} G</span>` +
+    `<span>牌組 ${run.deck.length} 張</span>`;
+  overlay.appendChild(statusBar);
 
   const panel = document.createElement("div");
   panel.className = "shrine-offer-panel";
@@ -1338,19 +1387,20 @@ function renderForgePreview(card) {
 }
 
 function usesUpgradePreview(mode) {
-  return mode === "forge" || mode === "reward";
+  return mode === "forge" || mode === "rest" || mode === "reward";
 }
 
 function openDeckScreen(mode) {
   run.deckScreenMode = mode;
   deckPickIndex = -1;
   deckBusy = false;
-  const isForge = mode === "forge";
+  // 休息節點的「升級一張卡」直接複用鍛造爐的版面（is-forge）與升級前後預覽
+  const isForge = mode === "forge" || mode === "rest";
   const withPreview = usesUpgradePreview(mode);
   const screen = document.getElementById("screen-deck");
   screen.classList.toggle("is-forge", isForge);
   screen.classList.toggle("is-upgrade-preview", withPreview);
-  document.getElementById("deck-cancel-btn").textContent = isForge ? "離開" : "取消";
+  document.getElementById("deck-cancel-btn").textContent = mode === "forge" ? "離開" : "取消";
   const forgeConfirm = document.getElementById("forge-confirm");
   if (forgeConfirm) forgeConfirm.textContent = "";
   renderForgePreview(withPreview ? run.deck[0] : null);
@@ -1358,6 +1408,7 @@ function openDeckScreen(mode) {
   if (isRemoveMode(mode)) title.textContent = "選擇要刪除的卡";
   else if (isMergeMode(mode)) title.textContent = "選擇要熔合的兩張卡";
   else if (mode === "forge") title.textContent = "鍛造爐：免費升級一張卡";
+  else if (mode === "rest") title.textContent = "營火升級：免費升級一張卡";
   else title.textContent = "選擇要升級的卡";
   if (mode === "lamp-trade-remove")
     deckMsg("選 1 張非核心牌：點第一次選取，再點同一張確認交給燈燈");

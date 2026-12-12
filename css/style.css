@@ -832,6 +832,36 @@ body:has(#screen-map.active) { height: 100dvh; padding-block: 0; }
     box-shadow: -8px 8px 0 #0b4375;
   }
 }
+/* BOSS 節點二次點擊：翻面之外再疊加震動軌跡與紅金爆發環（純 transform／opacity） */
+.node.launching.is-boss {
+  animation: nodeBossLaunch 500ms cubic-bezier(.22, 1, .36, 1) forwards;
+}
+@keyframes nodeBossLaunch {
+  0%   { transform: perspective(600px) rotateY(0) translateZ(12px) scale(1.04); }
+  18%  { transform: perspective(600px) rotateY(-26deg) translate3d(-7px, 2px, -12px) scale(.93); }
+  36%  { transform: perspective(600px) rotateY(34deg) translate3d(8px, -3px, 16px) scale(1.08); }
+  54%  { transform: perspective(600px) rotateY(150deg) translate3d(-6px, 2px, 30px) scale(1.13); }
+  72%  { transform: perspective(600px) rotateY(204deg) translate3d(5px, -2px, 40px) scale(1.18); }
+  86%  { transform: perspective(600px) rotateY(174deg) translate3d(-3px, 1px, 34px) scale(1.12); }
+  100% {
+    transform: perspective(600px) rotateY(180deg) translateZ(36px) scale(1.1);
+    box-shadow: -8px 8px 0 #0b4375, 0 0 0 6px rgba(214, 37, 61, .9);
+  }
+}
+.node.launching.is-boss::after {
+  content: "";
+  position: absolute;
+  inset: -45%;
+  border: 4px solid #ffd43b;
+  background: radial-gradient(circle, rgba(255, 212, 59, .55), rgba(214, 37, 61, .38) 46%, transparent 72%);
+  animation: nodeBossBurst 500ms ease-out forwards;
+  pointer-events: none;
+}
+@keyframes nodeBossBurst {
+  0%   { transform: scale(.2); opacity: 0; }
+  32%  { opacity: 1; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
 .node.dimmed {
   z-index: 1;
   opacity: .38;
@@ -966,16 +996,9 @@ body:has(#screen-map.active) { height: 100dvh; padding-block: 0; }
   display: grid;
   grid-template: repeat(5, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr));
   width: 100%;
-  aspect-ratio: 1;
+  height: 100%;
   gap: var(--battle-board-gap);
   margin: 0;
-  padding: clamp(3px, .8vw, 8px);
-  background: #eef4fb;
-  border: 3px solid var(--ink);
-  box-shadow:
-    inset 2px 2px 0 rgba(255,255,255, .04),
-    inset -2px -2px 0 rgba(11,67,117,.14),
-    4px 4px 0 var(--ink-soft);
 }
 .board-fx-svg {
   position: absolute;
@@ -1122,17 +1145,7 @@ body:has(#screen-map.active) { height: 100dvh; padding-block: 0; }
 #hand {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 4px;
-  /* 固定兩行高度（60*2 + 4 + padding）：手牌 1 張或 14 張都不改變版面高度 */
-  height: 136px;
-  overflow: visible;            /* 允許 .mech-badge 突出卡框上方，不被手牌區裁切 */
-  flex: 0 1 auto;               /* v1.3.5：fit-content 收框——手牌少時不再有一大片空底 */
-  width: fit-content;
-  min-width: 320px;
-  max-width: 492px;
-  margin: 0 auto;               /* v1.3.6：依張數收框後水平置中，牌少不再偏一邊 */
-  padding: 6px;
   background: #dfe9f4;
   border: 3px solid var(--ink);
   box-shadow: inset 2px 2px 0 #d3e2f1, inset -2px -2px 0 #a9c6e2;
@@ -1140,21 +1153,11 @@ body:has(#screen-map.active) { height: 100dvh; padding-block: 0; }
 .hand-row {
   display: flex;
   gap: 4px;
-  justify-content: center;      /* v1.3.5：置中排列，右側不再留白 */
-  min-height: 60px;
+  justify-content: center;
   flex: 0 0 auto;
-  flex-wrap: nowrap;            /* v1.3.6：牌多只縮小卡寬，絕不換行 */
-  overflow: visible;
-  padding-top: 8px;
-  scrollbar-width: none;        /* v1.3.5：藏原生捲軸（像素風沉浸感） */
-  -ms-overflow-style: none;
+  flex-wrap: wrap;
 }
-.hand-row::-webkit-scrollbar { display: none; width: 0; height: 0; }
-/* v1.3.5 自動縮放：牌多時縮小卡寬塞滿（--cw 由 fitHandRow 計算） */
-#hand .card { width: var(--cw, 60px); height: var(--cw, 60px); }
-#hand .hand-row.crowded .card.number { font-size: 16px; }
-#hand .hand-row.crowded .card .card-name { font-size: 8px; }
-#hand .hand-row.crowded .mech-badge { font-size: 8px; padding: 1px 2px; }
+.hand-row:empty { display: none; }
 #hand .card .card-name { font-size: 10px; }
 #hand.drag-over { outline: 3px dashed var(--gold); outline-offset: -3px; }
 
@@ -4516,10 +4519,12 @@ body.is-tut-tap #guide-skip { cursor: pointer; }
 .guide-actions button { font-size: 12px; padding: 6px 12px; }
 #guide-btn.hidden { display: none; }
 #guide-skip {
-  background: #ffffff;
-  color: #2a5c8a;
-  font-size: 11px !important;
-  padding: 5px 12px !important;
+  margin-left: auto;
+  background: #0e3a68;
+  border: 1px solid #facc15;
+  color: #fcd34d;
+  font-size: 11px;
+  padding: 2px 8px;
 }
 @keyframes mascotFloat {
   0%, 100% { transform: translateY(0) rotate(-2deg); }
@@ -4548,6 +4553,56 @@ body.is-tut-tap #guide-skip { cursor: pointer; }
   0%, 100% { opacity: .94; }
   50% { opacity: 1; }
 }
+/* ============================================================
+ * 手機版教學呈現（方案 4）：目標 DOM 內嵌聚光燈 ＋ 緊湊深藍氣泡
+ *   嚴格限制在手機版（< 768px）。平板（768～1023px）與電腦（>= 1024px）
+ *   一律維持原本的桌面級教學對話框與四片式幕簾，不受此區塊影響。
+ * ============================================================ */
+@media (width < 768px) {
+  #guide-arrow { display: none !important; }
+
+  /* 內嵌聚光燈：直接掛在目標元素上，永遠貼合邊界；
+     以更高特異度蓋過 .guide-focus / .tut-focus（兩套 box-shadow 會互蓋）。
+     呼吸只動 opacity（沿用 tutPulse），符合純 GPU 合成層屬性規範。 */
+  .tutorial-spotlight,
+  .tutorial-spotlight.guide-focus,
+  .tutorial-spotlight.tut-focus {
+    position: relative;
+    z-index: 45 !important;
+    border-radius: 0 !important;
+    outline: 2px solid #fef08a !important;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px #facc15, 0 0 20px rgba(250, 204, 21, .95) !important;
+    animation: tutPulse 1.2s ease-in-out infinite !important;
+  }
+
+  /* 燈燈對話框：深藍金邊像素氣泡；貼頂或貼手牌上方由 JS 量測後寫 top。
+     只套用在戰鬥畫面——其他畫面維持原本的定位與版面。 */
+  #app:has(> #screen-battle.active) #guide {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 8px;
+    bottom: auto;
+    width: auto;
+    max-width: none;
+    padding: 8px 10px;
+    gap: 6px;
+    background: rgba(9, 25, 47, .95);
+    border: 2px solid #facc15;
+    border-radius: 0;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .85);
+    z-index: 940;
+  }
+  #app:has(> #screen-battle.active) #guide .guide-head { gap: 6px; }
+  #app:has(> #screen-battle.active) #guide .guide-mascot,
+  #app:has(> #screen-battle.active) #guide .guide-mascot .px-icon { width: 24px; height: 24px; }
+  #app:has(> #screen-battle.active) #guide .guide-name { font-size: 10px; letter-spacing: 1px; color: #fcd34d; }
+  #app:has(> #screen-battle.active) #guide .guide-text { font-size: 12px; line-height: 1.5; color: #fff; }
+  #app:has(> #screen-battle.active) #guide .guide-actions { gap: 4px; }
+  #app:has(> #screen-battle.active) #guide .guide-actions button { font-size: 11px; padding: 5px 10px; }
+}
+
 /* board 階段：可放的空格亮綠色虛線呼吸框，GPU opacity 呼吸 */
 #board.tut-drop-hint .cell:not(.filled):not(.enemy-pawn) {
   outline: 2px dashed #38d66b;
@@ -5754,73 +5809,35 @@ body.is-tut-tap #guide-skip { cursor: pointer; }
 }
 
 /* ===== 棋盤（v1.5.0 一鏡到底：恆為正面立起的 5×5 主戰場） ===== */
-.battle-board-slot {
-  order: 4;
-  flex: 1 1 0;
-  min-height: 0;
-  min-width: 0;
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  place-items: center;
-  container-type: size;
-}
 .board-stage {
-  --battle-board-gap: clamp(2px, .7vw, 6px);
+  --battle-board-gap: clamp(4px, .8vw, 7px);
   position: relative;
-  height: 100%;
-  max-height: min(72vw, clamp(185px, min(72vw, 35vh), 310px));
-  max-height: min(72vw, clamp(185px, min(72vw, 35dvh), 310px));
-  aspect-ratio: 1;
-  min-width: 0;
-  min-height: 0;
-  margin-inline: auto;
-  flex-shrink: 1;
   transform-origin: top center;
   transform: perspective(900px) rotateX(0deg) scale(1);
   transition: transform .45s cubic-bezier(.2, .8, .25, 1);
   will-change: transform;
   z-index: 4;
 }
-/* 剩餘高度低於建議下限時，棋盤可再等比縮小，避免擠出操作列。 */
-@supports (height: 1cqh) and (height: 100dvh) {
-  .board-stage {
-    width: min(clamp(185px, min(72vw, 35dvh), 310px), 100cqw, 100cqh);
-    height: auto;
-    max-height: none;
-  }
+.battle-board-frame {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  padding: 6px;
+  border: 3px solid #facc15;
+  background: #091526;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, .58);
 }
+.battle-board-frame > #board { min-width: 0; min-height: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
 .view-play .preview-total { display: block; }
 
 /* ===== 圖二：出牌列 ===== */
-.play-tray {
-  position: absolute;
-  left: 50%;
-  /* v1.3.6：底部安全邊距 16px——手牌與動作鈕不貼視窗底邊、不切邊 */
-  bottom: 16px;
-  width: 1000px;
-  margin-left: -500px;
-  padding: 0 6px;
-  box-sizing: border-box;
-}
-/* v1.5.0 一鏡到底：觀戰／佈陣雙鏡頭 CSS 已整組移除——
- *   戰鬥畫面恆為正面 5×5 主戰場（.view-play 版），手牌與確認鈕常駐可見。
- * v1.5.5：棋盤與手牌之間的操作提示條已永久移除（DOM 節點與樣式全刪），
- *   不再佔用垂直高度，也不會壓到左側行動值直條。 */
-.play-main {
-  position: relative;
-  display: flex;
-  gap: 0;
-  align-items: flex-end;
-  justify-content: center;
-}
+.play-tray { position: relative; width: 100%; }
 .play-side {
-  position: absolute;
-  right: 0;
-  bottom: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 248px;
   align-items: center;
   flex: 0 0 auto;
 }
@@ -6770,6 +6787,7 @@ body.is-tut-tap #guide-skip { cursor: pointer; }
   color: #2a5c8a;
 }
 .trait-tap-hint {
+  display: none;
   text-align: end;
   font-size: 10px;
   color: #355d86;
@@ -7531,19 +7549,17 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
    保留原本佔位，.play-main 的 flex 排版不動，右下兩顆按鈕座標因此逐像素不變；
    切回拿起或下一回合佈陣時自動恢復。左側「本回合可熔合」佈陣面板同時收起。 */
 #battle-view.is-gauntlet #hand {
-  opacity: 0;
-  visibility: hidden;
+  opacity: .15;
   pointer-events: none;
   transform: translateY(10%);
   transition: opacity .3s ease-out, transform .3s ease-out;
 }
 #battle-view.is-gauntlet #battle-fusion-hints { display: none; }
-/* 放下：在分配到的棋盤空間內移動與傾斜，不再套用固定 top。 */
+/* 平板與桌面：棋盤下沉，為怪物攻擊列留出上方空間。 */
 #battle-view.is-gauntlet .board-stage {
-  transform: perspective(1100px) rotateX(10deg) scale(.98);
-  transform: translateY(clamp(0px, calc((100cqh - 100%) / 2), 64px)) perspective(1100px) rotateX(10deg) scale(.98);
+  transform: translateY(48px) perspective(1100px) rotateX(10deg) scale(.98);
 }
-/* 放下時依目前格高與間距將敵棋排至棋盤後方。 */
+/* 放下時依目前格高與間距將敵棋排至棋盤上方。 */
 
 .ep-fig {
   display: flex;
@@ -7563,12 +7579,14 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
   position: absolute;
   inset: 0;
   --battle-enemy-lift: calc((var(--r, 0) + 1) * (-100% - 6px - var(--battle-board-gap)));
-  transform: translateY(var(--battle-enemy-lift));
+  --enemy-position-x: 0px;
+  --enemy-position-y: var(--battle-enemy-lift);
+  transform: translate(var(--enemy-position-x), var(--enemy-position-y));
   z-index: 9;   /* 浮出棋盤與舞台底層，仍低於側欄 */
 }
 #battle-view.is-gauntlet .cell.enemy-pawn.ep-spread .ep-fig {
   /* 群怪（2~5 顆）：依 --ep-dx 橫向均勻展開，避免同欄重疊與鄰欄攻擊框互相壓住 */
-  transform: translate(var(--ep-dx, 0px), var(--battle-enemy-lift));
+  --enemy-position-x: var(--ep-dx, 0px);
 }
 #battle-view.is-gauntlet .cell.enemy-pawn .ep-fig svg,
 #battle-view.is-gauntlet .cell.enemy-pawn .ep-fig .px-icon {
@@ -7672,9 +7690,9 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
   transform: translateX(50%) translateY(-2px);
 }
 @keyframes epHitShakeX {
-  0%, 100% { transform: translate(var(--ep-dx, 0px), calc(-54px * var(--r, 0) - 121px)); }
-  25% { transform: translate(calc(var(--ep-dx, 0px) - 4px), calc(-54px * var(--r, 0) - 121px)); }
-  75% { transform: translate(calc(var(--ep-dx, 0px) + 4px), calc(-54px * var(--r, 0) - 121px)); }
+  0%, 100% { transform: translate(var(--enemy-position-x, 0px), var(--enemy-position-y, var(--battle-enemy-lift))); }
+  25% { transform: translate(calc(var(--enemy-position-x, 0px) - 4px), var(--enemy-position-y, var(--battle-enemy-lift))); }
+  75% { transform: translate(calc(var(--enemy-position-x, 0px) + 4px), var(--enemy-position-y, var(--battle-enemy-lift))); }
 }
 #battle-view.is-gauntlet .ep-fig.ep-hit { animation: epHitShakeX .22s steps(2); }
 #battle-view:not(.is-gauntlet) .ep-status,
@@ -7947,23 +7965,11 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
 .mult-zone-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 6px;
   margin-bottom: 3px;
 }
 .mult-zone-title { color: #ffd166; letter-spacing: 1px; }
-#mult-zone-toggle {
-  font-family: inherit;
-  font-size: inherit;
-  color: #dce9f7;
-  background: #123a5e;
-  border: 2px solid #0b4375;
-  box-shadow: 2px 2px 0 #061f36;
-  padding: 1px 5px;
-  cursor: pointer;
-  border-radius: 0;
-}
-#mult-zone-toggle:hover { background: #1a4d7a; }
 .mult-chips { display: flex; flex-wrap: wrap; gap: 3px; }
 .mult-chip {
   display: inline-block;
@@ -8361,11 +8367,133 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
   line-height: 1.2;
 }
 .loadout-grid :is(.loadout-name, .loadout-tile):focus-visible { outline: 2px solid #f59f00; outline-offset: -2px; }
-@media (min-width: 1024px) and (orientation: landscape) {
-  .loadout-grid { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 2fr); overflow: hidden; }
-  .loadout-roster { grid-template-columns: minmax(0, 1fr); }
-  .loadout-roster, .loadout-files { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
-  .loadout-deck { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (min-width: 1024px) {
+  /* 深藍暗金典藏版：左 4 欄（流派＋燈燈筆記）／右 8 欄（檔案） */
+  #loadout-popup .loadout-box {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    grid-template-rows: auto auto auto auto;
+    grid-template-areas:
+      "head   head"
+      "roster files"
+      "lamp   files"
+      "lamp   confirm";
+    column-gap: 12px;
+    row-gap: 8px;
+    align-items: start;
+    box-sizing: border-box;
+    padding: 16px 0 8px;
+    height: 100%;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+  #loadout-popup .loadout-head { grid-area: head; color: #facc15; }
+  .loadout-grid, .loadout-actions { display: contents; }
+  .loadout-roster {
+    grid-area: roster;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    gap: 8px;
+  }
+  .loadout-roster .loadout-name {
+    padding: 9px 11px;
+    color: #f1f5f9;
+    background: rgba(10, 25, 46, .95);
+    border: 2px solid #facc15;
+  }
+  .loadout-roster .loadout-name[aria-pressed="true"] {
+    background: #d6253d;
+    border-color: #facc15;
+  }
+  .loadout-files {
+    grid-area: files;
+    min-height: 0;
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  .loadout-card {
+    flex: 0 0 auto;
+    color: #f1f5f9;
+    background: rgba(10, 25, 46, .95);
+    border: 2px solid #facc15;
+  }
+  .loadout-file-head h2 {
+    color: #fcd34d;
+    background: #0e3a68;
+    border: 2px solid #facc15;
+    padding: 4px 10px;
+  }
+  .loadout-stat {
+    color: #f1f5f9;
+    background: rgba(11, 67, 117, .55);
+    border: 2px solid #facc15;
+  }
+  .loadout-deck-label { color: #facc15; }
+  /* 起始牌組：固定 66×66 正方形，flex-wrap 不拉伸 */
+  .loadout-deck {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  /* 起始牌組固定 2 排基準高度：8 張（1 排）與 9～14 張（2 排）切換不塌縮 */
+  #loadout-popup .loadout-deck {
+    min-height: 152px;
+    align-content: flex-start;
+  }
+  .loadout-grid .loadout-tile {
+    flex: 0 0 66px;
+    width: 66px;
+    height: 66px;
+    min-height: 0;
+    padding: 3px;
+  }
+  .loadout-grid .loadout-tile[aria-pressed="true"] {
+    outline: 3px solid #facc15;
+    outline-offset: 1px;
+    box-shadow: 2px 2px 0 #0b4375;
+  }
+  .loadout-grid .loadout-tile .compact-card-name { font-size: 11px; line-height: 1.15; }
+  .loadout-inspection { border: 2px solid #facc15; min-height: 125px; }
+  .loadout-inspect-half,
+  .loadout-inspect-relic { background: rgba(10, 25, 46, .85); }
+  .loadout-inspect-relic { border-inline-start: 2px solid #facc15; }
+  .loadout-inspect-strip,
+  .loadout-inspect-relic .loadout-inspect-strip {
+    color: #facc15;
+    background: #0b4375;
+    border-bottom: 1px solid #facc15;
+  }
+  .loadout-inspect-main,
+  .loadout-inspect-relic .loadout-inspect-main { color: #f1f5f9; }
+  /* 燈燈構築筆記：內嵌左欄下方，深藍金邊 */
+  #lamp-loadout-dialog {
+    grid-area: lamp;
+    flex-direction: column;
+    align-items: flex-start;
+    align-self: start;
+    height: auto;
+    min-height: 125px;
+    gap: 8px;
+    margin: 0;
+    padding: 12px;
+    color: #f1f5f9;
+    background: rgba(10, 25, 46, .95);
+    border: 2px solid #facc15;
+    box-shadow: 4px 4px 0 #06263f;
+    font-size: 12px;
+  }
+  #lamp-loadout-dialog .lamp-sprite-button { flex: 0 0 auto; width: 52px; height: 52px; }
+  #lamp-loadout-dialog #lamp-loadout-comment { color: #f1f5f9; }
+  #loadout-popup #loadout-confirm {
+    grid-area: confirm;
+    justify-self: end;
+    align-self: end;
+    width: auto;
+    min-width: 11em;
+    margin: 0;
+    padding: 8px 22px;
+  }
 }
 @media (max-width: 599.98px) {
   .loadout-roster { display: flex; overflow-x: auto; padding-bottom: 4px; overscroll-behavior-inline: contain; }
@@ -9268,6 +9396,10 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
 @media (prefers-reduced-motion: reduce) {
   .ui-fold-drawer { transition: none; }
   .ui-fold-drawer.expanded:not(.ui-fold-static) .ui-fold-stamp { animation: none; }
+  /* 極簡動效模式：手機教學聚光燈維持靜態金框，不做呼吸 */
+  .tutorial-spotlight,
+  .tutorial-spotlight.guide-focus,
+  .tutorial-spotlight.tut-focus { animation: none !important; }
 }
 
 @keyframes m1TileDrop {
@@ -9653,9 +9785,7 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
 .dual-hp-shield { background: #f5b942; opacity: .72; }
 .dual-hp-num { flex: 0 0 auto; min-width: 0; white-space: nowrap; text-align: right; font-size: 10px; color: #fff; font-variant-numeric: tabular-nums; }
 
-.battle-mobile-tabs { display: none; }
-.battle-mobile-drawer { display: none; }
-#hand .card { position: relative; width: var(--cw, 60px); height: 68px; flex: 0 0 auto; }
+.battle-drawer-wrap, .battle-mobile-drawer, .battle-compact-turn { display: none; }
 #hand .card > .lvl,
 #hand .card > .mech-badge,
 #hand .card > .card-badge { position: absolute; }
@@ -9679,91 +9809,220 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
 }
 #app:has(> #screen-battle.active) > #hud { flex: 0 0 auto; }
 #screen-battle.active { flex: 1 1 0; min-height: 0; overflow: hidden; }
-#battle-view {
+#battle-view.battle-stage {
+  --battle-stage-w: calc(min(100vw, 1000px) - 2 * clamp(6px, 1vw, 16px));
+  --battle-stage-h: calc(100dvh - 64px);
+  --battle-col-gap: clamp(12px, 2vw, 32px);
+  --battle-stack-gap: clamp(4px, 1dvh, 8px);
+  --battle-stack-pad: 6px;
+  --battle-hud-height: 82px;
+  --battle-info-gap: 4px;
+  --hand-card-size: 56px;
+  --hand-row-gap: 4px;
+  --hand-tray-pad: 20px;
+  --hand-tray-height: 138px;
+  --hand-reserve: var(--hand-tray-height);
+  --battle-pref-size: clamp(310px, calc(100dvh - 300px), 420px);
+  --battle-width-cap: calc((var(--battle-stage-w) - 2 * var(--battle-col-gap)) / 2);
+  --battle-core-height: calc(var(--battle-hud-height) + 2 * (var(--battle-stack-pad) + var(--battle-stack-gap)));
+  --battle-frame-room: calc(var(--battle-stage-h) - var(--battle-core-height));
+  /* 用 HUD 下方的實際舞台高限縮棋盤；窄窗時寧可縮棋盤，不縮觸控目標。 */
+  --board-size: max(0px, min(var(--battle-pref-size), var(--battle-width-cap), calc(var(--battle-frame-room) - var(--hand-reserve))));
+  --board-number-size: clamp(15px, calc(var(--board-size) * .068), 26px);
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 6fr) minmax(0, 3fr);
+  column-gap: var(--battle-col-gap);
+  margin-inline: auto;
+  padding: 3px clamp(6px, 1vw, 16px) max(6px, env(safe-area-inset-bottom, 0px));
+  overflow: hidden;
+}
+@supports (width: 1cqw) and (height: 1cqh) {
+  #battle-view.battle-stage {
+    container-type: size;
+    --battle-stage-w: 100cqw;
+    --battle-stage-h: 100cqh;
+  }
+}
+#battle-view .battle-center-col {
+  grid-column: 2;
+  place-self: center;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 4px;
-  margin-inline: auto;
-  padding: 3px 6px max(4px, env(safe-area-inset-bottom, 0px));
-  overflow: hidden;
-}
-#battle-view > .bv-top { order: 1; position: relative; inset: auto; height: auto; flex: none; }
-#battle-view .bv-monster { position: relative; inset: auto; margin-inline: auto; }
-#battle-view > .play-tray { order: 5; flex: none; position: relative; inset: auto; width: 100%; margin: 0; padding: 0; }
-#battle-view #hand { min-width: 0; height: auto; padding: 3px 5px; }
-#battle-view .hand-row { min-height: 0; padding-top: 6px; }
-#battle-view #hand .card {
-  flex-shrink: 1;
+  gap: var(--battle-stack-gap);
+  padding-block: var(--battle-stack-pad);
+  width: var(--board-size);
+  max-width: 100%;
   min-width: 0;
-  height: clamp(32px, 8.8vh, 68px);
-  height: clamp(32px, 8.8dvh, 68px);
+}
+.battle-center-col > * { flex: none; min-width: 0; }
+#battle-view > .battle-left-col {
+  grid-column: 1;
+  position: static;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+}
+#battle-view .battle-left-col #battle-fusion-hints { margin: 0; }
+#battle-view > .battle-right-col {
+  grid-column: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 0;
+  gap: var(--battle-stack-gap);
+}
+#battle-view .battle-right-col #battle-side {
+  position: static;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#battle-view .player-vitals-rails { display: none; }
+#battle-view .bv-top {
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--battle-info-gap);
+  width: 100%;
+  height: auto;
+  pointer-events: auto;
+}
+#battle-view .battle-enemy-hud {
+  position: static;
+  display: grid;
+  gap: var(--battle-info-gap);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+#battle-view .battle-enemy-hud > .label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 36px;
+  min-height: 0;
+  padding: 0 6px;
+  font-size: clamp(11px, 1.1vw, 14px);
+  white-space: nowrap;
+}
+#battle-view .battle-enemy-hud .label > span:first-child { display: flex; align-items: center; gap: 3px; min-width: 0; }
+#battle-view #monster-avatar { flex: none; }
+#battle-view :is(#monster-name, #monster-hp-text) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#battle-view #monster-hp-text { max-width: 54%; }
+#battle-view #monster-hp-wrap { height: 20px; margin: 0; }
+#battle-view .bv-dual-hp { position: relative; height: 16px; margin: 0; justify-content: space-between; }
+#battle-view .dual-hp-track { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; }
+#battle-view :is(.dual-hp-tag, .dual-hp-num) { position: relative; padding-inline: 3px; line-height: 1.2; background: rgba(9, 21, 38, .92); }
+#battle-view #board .cell { min-width: 0; min-height: 0; font-size: var(--board-number-size); }
+#battle-view #board .cell > .lvl { font-size: clamp(9px, calc(var(--board-size) * .026), 12px); }
+#battle-view #board .cell:not(.enemy-pawn) .px-icon {
+  width: clamp(18px, calc(var(--board-size) * .09), 38px);
+  height: clamp(18px, calc(var(--board-size) * .09), 38px);
+}
+#battle-view #hand {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: var(--hand-card-size);
+  grid-auto-flow: row;
+  align-content: start;
+  justify-items: center;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  box-sizing: border-box;
+  height: var(--hand-tray-height, 138px);
+  min-height: var(--hand-tray-height, 138px);
+  max-height: var(--hand-tray-height, 138px);
+  padding: 6px;
+  gap: var(--hand-row-gap);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+#battle-view .hand-row { display: contents; }
+#battle-view .hand-slot { display: grid; place-items: center; min-width: 0; }
+#battle-view #hand .empty-slot {
+  box-sizing: border-box;
+  width: var(--hand-card-size);
+  height: var(--hand-card-size);
+  border: 1px dashed rgba(125, 211, 252, .25);
+  background: rgba(14, 34, 61, .4);
+  pointer-events: none;
+}
+#battle-view #hand .card,
+#battle-view #hand .pd-card {
+  flex: none;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: var(--hand-card-size);
+  height: var(--hand-card-size);
+  aspect-ratio: 1 / 1;
 }
 #battle-view .play-side > button {
   min-width: 0;
   max-width: 100%;
   height: auto;
-  min-height: clamp(36px, 8vh, 46px);
-  min-height: clamp(36px, 8dvh, 46px);
+  min-height: 44px;
   padding: 4px 5px;
 }
 
-@media (min-width: 1024px) {
-  #battle-view .play-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 492px) minmax(0, 1fr); align-items: end; }
-  #battle-view #hand { grid-column: 2; max-width: 100%; }
-  #battle-view .play-side { grid-column: 3; position: static; width: auto; gap: 4px; }
-}
-
-/* 小螢幕沿用原有分頁抽屜，僅調整戰鬥內容的排版。 */
-@media (max-width: 1023.98px) {
-  #battle-view { max-width: 680px; }
-  #player-hp-wrap, .player-vitals-rails { display: none !important; }
-  .stage-scene { display: none; }
-  .battle-mobile-tabs {
-    order: 2;
-    position: relative;
-    z-index: 20;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
+/* 窄屏用同一中欄承接回合、情報與操作；抽屜展開不改變棋盤尺寸。 */
+@media (width < 1024px) {
+  #battle-view.battle-stage {
+    --battle-width-cap: var(--battle-stage-w);
+    --battle-pref-size: clamp(330px, min(68vw, calc(100dvh - 350px)), 430px);
+    --battle-tab-height: 32px;
+    --battle-turn-height: 22px;
+    --battle-action-height: 44px;
+    --battle-opening-extra: 0px;
+    --battle-core-height: calc(var(--battle-hud-height) + var(--battle-turn-height) + var(--battle-info-gap) + var(--battle-tab-height) + var(--battle-action-height) + var(--battle-opening-extra) + 2 * var(--battle-stack-pad) + 4 * var(--battle-stack-gap));
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #battle-view.battle-stage:has(#tech-mulligan-btn:not([hidden])) { --battle-opening-extra: calc(var(--battle-action-height) + 6px); }
+  #battle-view > :is(.battle-left-col, .battle-right-col), #battle-view .stage-scene { display: none; }
+  #battle-view .battle-center-col { grid-column: 1; }
+  #battle-view .battle-compact-turn:not(:empty) { display: block; }
+  .battle-compact-turn .player-turn-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     gap: 4px;
-    width: 100%;
-    overflow: visible;
+    height: var(--battle-turn-height);
   }
+  .battle-compact-turn .player-vital-stack { display: none; }
+  .battle-compact-turn #player-avatar, .battle-compact-turn #player-avatar > .px-icon { width: 18px; height: 18px; }
+  .battle-compact-turn #player-hp-text { font-size: 12px; letter-spacing: normal; }
+  .battle-drawer-wrap { display: block; position: relative; z-index: 20; }
+  .battle-mobile-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .battle-mobile-tabs button {
-    flex: 1 1 0;
     min-width: 0;
-    min-height: 36px;
-    padding: 6px 4px;
+    height: var(--battle-tab-height);
+    margin: 0;
+    padding: 3px 2px;
     font-size: 11px;
-    white-space: nowrap;
+    line-height: 1.1;
   }
-  .battle-mobile-tabs [aria-selected="true"] {
+  .battle-mobile-tabs [aria-expanded="true"] {
     background: #f5b942;
     color: #081526;
     border-color: #f5b942;
   }
-  .bv-top {
-    order: 1;
-    position: static;
-    left: auto; right: auto; top: auto;
+  #battle-view .battle-mobile-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  #battle-view .battle-mobile-actions > button {
     width: 100%;
-    height: auto;
-    pointer-events: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    height: var(--battle-action-height);
+    white-space: normal;
+    line-height: 1.2;
   }
-  .bv-monster { position: static; left: auto; top: auto; width: 100%; max-width: 360px; margin-inline: auto; }
-  .bv-monster .label { min-height: 32px; }
-  #monster-hp-wrap { height: 20px; }
-  .bv-player { position: static; left: auto; top: auto; width: 100%; height: auto; flex-direction: column; gap: 4px; }
-  .bv-player .label { margin-left: 0; min-height: 0; padding: 2px 8px; justify-content: center; }
-  .bv-player .player-vital-stack { display: none; }
-  .bv-player .player-avatar-anchor { display: none; }
-  #player-hp-text { font-size: 12px; letter-spacing: normal; }
+  .battle-mobile-actions #tech-mulligan-btn { grid-column: 1 / -1; grid-row: 1; }
   .battle-mobile-drawer {
     display: none;
     position: absolute;
@@ -9771,8 +10030,9 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
     left: 0;
     right: 0;
     z-index: 40;
-    max-height: 36vh;
+    max-height: 36dvh;
     overflow-y: auto;
+    overscroll-behavior: contain;
     background: #0c1d33;
     border: 2px solid #eab308;
     box-shadow: 0 8px 20px rgba(0, 0, 0, .8);
@@ -9810,6 +10070,79 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
   .battle-view.mtab-mult #mult-zone-bar { display: block; }
   .battle-view.mtab-mult #log-btn { display: block; }
   #battle-side .side-card { width: 100%; max-width: none; min-width: 0; }
+  #side-trait-card > .side-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+  }
+  #side-trait-card .trait-title-label { color: #fcd34d; font-weight: 900; }
+  #side-trait-card .trait-tap-hint {
+    display: block;
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: #7dd3fc;
+    text-align: end;
+  }
+  #side-trait-card .trait-tap-hint[hidden] { display: none; }
+  #side-trait-card .side-trait-flex { min-width: 0; min-height: 0; }
+  #side-trait-card .monster-trait {
+    max-height: 290px;
+    min-width: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #side-trait-card .trait-board-row {
+    min-width: 0;
+    background: #0e3a68;
+  }
+  #side-trait-card .trait-board-row.expanded {
+    border: 2px solid #facc15;
+    background: #0e3a68;
+    box-shadow: 0 0 12px rgba(250, 204, 21, .25);
+  }
+  #side-trait-card .trait-row-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #side-trait-card .trait-mini-board {
+    box-sizing: border-box;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: auto;
+    gap: 2px;
+    padding: 2px;
+  }
+  #side-trait-card .trait-mini-cell { min-width: 0; min-height: 0; font-size: 10px; }
+  #side-trait-card .trait-head-line {
+    flex: 1 1 0%;
+    min-width: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.38;
+  }
+  #side-trait-card .trait-caret { flex-shrink: 0; align-self: center; }
+  #side-trait-card .trait-tip-line:not([hidden]) {
+    margin: 6px 5px 4px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(125, 211, 252, .4);
+    color: #fcd34d;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.38;
+  }
   #battle-side #log-wrap {
     position: static;
     max-height: none;
@@ -9826,20 +10159,15 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
     padding: 2px 6px;
     box-sizing: border-box;
   }
-
-  .play-main { flex-direction: column; align-items: stretch; gap: 4px; }
-  .play-side {
-    position: static;
-    width: 100%;
-    flex-direction: row;
-    align-items: stretch;
-    gap: 6px;
-  }
-  .play-side button { flex: 1 1 0; }
-  #hand { width: 100%; }
 }
 
-@media (max-width: 767px) {
+@media (width < 768px) {
+  #battle-view.battle-stage {
+    --battle-pref-size: clamp(250px, min(78vw, calc(100dvh - 365px)), 320px);
+    --hand-card-size: 46px;
+    --hand-tray-height: 114px;
+    --hand-reserve: calc(2 * var(--hand-card-size) + var(--hand-row-gap) + var(--hand-tray-pad));
+  }
   #app:has(> #screen-battle.active) > #hud {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, auto));
@@ -9864,18 +10192,217 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
     flex-wrap: nowrap;
     justify-content: space-between;
   }
-  #battle-view > .bv-top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 3px; }
-  #battle-view .bv-monster { max-width: none; min-width: 0; }
-  #battle-view .bv-top .label { min-height: 0; padding: 2px 5px; gap: 3px; font-size: 11px; line-height: 1.2; white-space: nowrap; }
-  #battle-view #player-hp-text { font-size: inherit; }
-  #battle-view .bv-monster .label > span:first-child { display: flex; align-items: center; gap: 3px; min-width: 0; }
-  #battle-view :is(#monster-name, #monster-hp-text) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  #battle-view #monster-hp-text { flex: 0 1 auto; max-width: 57%; }
-  #battle-view #monster-hp-wrap { margin-top: 2px; height: clamp(14px, 2.8dvh, 20px); }
-  #battle-view .bv-dual-hp { margin-top: 2px; gap: 4px; }
-  #battle-view .battle-mobile-tabs button { min-height: 0; margin: 0; padding: 4px 6px; font-size: 11px; line-height: 1.1; }
-  #battle-view .battle-mobile-drawer { max-height: 36dvh; }
-  #battle-view .play-side > button { white-space: normal; line-height: 1.2; }
+}
+
+/* 桌面手牌尺寸釘值：單張 56px（約等於桌面棋盤單格寬度）、托盤 138px
+ * （兩排 56px ＋ 列距 ＋ 內距）。#battle-view #hand 的 height/min-height/max-height
+ * 已統一吃 var(--hand-tray-height)，所以只在此處釘住變數，不在檔尾疊加覆寫；
+ * <768px 的 46px／114px 維持在上一段不動。 */
+@media (width >= 768px) {
+  #battle-view.battle-stage {
+    --hand-card-size: 56px;
+    --hand-tray-height: 138px;
+    /* 棋盤上限收斂：單格約 58–60px，與 56px 手牌 1:1；上方怪物區留呼吸空間 */
+    --board-size: max(0px, min(336px, var(--battle-width-cap), calc(var(--battle-frame-room) - var(--hand-reserve))));
+  }
+  /* 中欄四區塊（怪物意圖框、敵我血條、棋盤外框、手牌托盤）同一寬度、左右筆直對齊 */
+  #battle-view .battle-center-col > .bv-top,
+  #battle-view .battle-center-col > .battle-board-slot,
+  #battle-view .battle-center-col > .play-tray,
+  #battle-view .battle-center-col > .bv-top > .bv-dual-hp,
+  #battle-view .battle-center-col > .battle-board-slot > .board-stage {
+    width: var(--board-size);
+    max-width: var(--board-size);
+    box-sizing: border-box;
+    margin-inline: auto;
+  }
+}
+
+@media (width >= 1024px) {
+  #battle-view.battle-stage {
+    --hand-card-size: 56px;
+    --hand-tray-height: 138px;
+    --board-size: max(0px, min(336px, var(--battle-width-cap), calc(var(--battle-frame-room) - var(--hand-reserve))));
+    --side-col-width: minmax(236px, 256px);   /* 左右欄共用同一欄寬：鏡像對稱 */
+    grid-template-columns: var(--side-col-width) minmax(0, 1fr) var(--side-col-width);
+    align-items: stretch;   /* 三欄等高拉伸 */
+    box-sizing: border-box;
+    max-height: var(--battle-stage-h);   /* = calc(100dvh - 64px)，維持視窗內不撐出捲軸 */
+    overflow: hidden;
+    padding-bottom: 36px;   /* 手牌托盤與「確認攻擊」抬到底部淺藍底座上緣，兩者仍水平齊平 */
+  }
+  /* 三欄頂部同線＋底部齊平：中欄頂部對齊、底部不留內距，托盤貼齊舞台底緣 */
+  #battle-view .battle-center-col {
+    place-self: stretch center;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  #battle-view > .battle-right-col {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+    width: 100%;
+    min-width: 0;
+    padding-bottom: 0;
+    margin-bottom: 0;
+  }
+  /* 右欄每個面板與底部按鈕容器全寬齊邊：框線與左欄回合／熔合／聖物框左右鏡像 */
+  #battle-view .battle-right-col #battle-side,
+  #battle-view .battle-right-col #battle-side > *,
+  #battle-view .battle-right-col > .play-side,
+  #battle-view .battle-right-col > .play-side > button {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  /* 底部按鈕取消原本的 144px 固定寬與自動外距，改為撐滿右欄 */
+  #battle-view .battle-right-col > .play-side > button {
+    margin-inline: 0;
+  }
+  /* 「確認攻擊」按鈕底邊與手牌托盤底邊垂直齊平 */
+  #battle-view .battle-center-col > .play-tray,
+  #battle-view .battle-right-col > .play-side {
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  /* 棋盤底與手牌頂至少留 14px 呼吸，不讓手牌貼緊棋盤 */
+  #battle-view .battle-center-col > .play-tray {
+    margin-top: 14px;
+  }
+  /* 聖物框（桌機移到左欄熔合框下方）：與熔合框同寬，採自然完整高度、不設內部捲軸 */
+  #battle-view .battle-left-col #side-relic-card {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 8px 0 0;
+    max-height: none;
+    height: auto;
+    overflow: visible;
+  }
+  #battle-view .battle-left-col #side-relic-card #side-relic-body {
+    max-height: none;
+    height: auto;
+    overflow: visible;
+  }
+  /* 左欄外層才是唯一的捲動容器：超過視窗高度時整欄細捲軸，面板本身不出白捲軸 */
+  #battle-view > .battle-left-col {
+    max-height: 100%;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  /* 「▲ 收起聖物」保持正常文檔流，不覆蓋聖物描述 */
+  #battle-view .battle-left-col .side-relic-toggle {
+    position: static;
+    margin-top: 8px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+  }
+  /* 展開狀態下單列不裁切（收合仍由 .collapsed 的 max-height:0 控制） */
+  #battle-view .battle-left-col .side-relic-list.expanded .relic-row {
+    max-height: none;
+    overflow: visible;
+  }
+  #battle-view .battle-center-col > .bv-top,
+  #battle-view .battle-center-col > .battle-board-slot,
+  #battle-view .battle-center-col > .play-tray,
+  #battle-view .battle-center-col > .bv-top > .bv-dual-hp,
+  #battle-view .battle-center-col > .battle-board-slot > .board-stage {
+    width: var(--board-size);
+    max-width: var(--board-size);
+    box-sizing: border-box;
+    margin-inline: auto;
+  }
+  /* ── 閱讀性微調（桌機） ── */
+  /* 聖物描述與狀態標籤 */
+  #battle-view .battle-left-col .relic-row,
+  #battle-view .battle-left-col .relic-row .sub-formula {
+    font-size: 12.5px;
+    color: #cbd5e1;
+    line-height: 1.4;
+  }
+  #battle-view .battle-left-col .state-pill {
+    font-size: 11px;
+  }
+  /* 熔合配方列與座標／明細字級 */
+  #battle-view #battle-fusion-hints .fh-row,
+  #battle-view #battle-fusion-hints :is(.fh-land, .fh-lack, .fh-out, .fh-cost, .fh-chip) {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  /* 棋盤原始點數小字：加粗提亮 */
+  #battle-view #board .cell .val-raw {
+    font-size: 11px;
+    font-weight: bold;
+    color: #e2e8f0;
+  }
+  /* 星等與數值徽章 */
+  #battle-view #board .cell > .lvl,
+  #battle-view #hand .card > .lvl {
+    font-size: 11px;
+  }
+  #battle-view .mech-badge {
+    font-size: 10.5px;
+  }
+  /* 血條數值：敵方預估傷害標籤與我方藍條數值 */
+  #battle-view .hp-true-tag {
+    font-size: 12px;
+    font-weight: bold;
+  }
+  #battle-view .dual-hp-num {
+    font-size: 12px;
+    font-weight: bold;
+  }
+}
+
+@media (max-height: 570px) {
+  #battle-view.battle-stage { --hand-reserve: calc(2 * var(--hand-card-size) + var(--hand-row-gap) + var(--hand-tray-pad)); }
+}
+
+/* 手機放下棋盤：保持棋盤原位傾斜，敵棋分流至左右側翼。 */
+@media (width < 768px) {
+  #battle-view.is-gauntlet .board-stage {
+    transform: perspective(1100px) rotateX(8deg) scale(.98);
+  }
+  #battle-view.is-gauntlet .cell.enemy-pawn.ep-wing-left .ep-fig {
+    --enemy-position-x: calc(var(--ep-mobile-center-dx, var(--ep-dx, 0px)) - 250% - var(--battle-board-gap) - var(--battle-board-gap) - 14px);
+    --enemy-position-y: calc(var(--battle-enemy-lift) + 100% + 6px + var(--battle-board-gap) + 12px + var(--ep-mobile-y, 0px));
+  }
+  #battle-view.is-gauntlet .cell.enemy-pawn.ep-wing-right .ep-fig {
+    --enemy-position-x: calc(var(--ep-mobile-center-dx, var(--ep-dx, 0px)) + 250% + var(--battle-board-gap) + var(--battle-board-gap) + 14px);
+    --enemy-position-y: calc(var(--battle-enemy-lift) + 100% + 6px + var(--battle-board-gap) + 12px + var(--ep-mobile-y, 0px));
+  }
+  #battle-view.is-gauntlet .cell.enemy-pawn.ep-wing-left .ep-fig,
+  #battle-view.is-gauntlet .cell.enemy-pawn.ep-wing-right .ep-fig {
+    transform: translate(var(--enemy-position-x), var(--enemy-position-y));
+  }
+  #battle-view.is-gauntlet .cell.enemy-pawn .ep-fig svg,
+  #battle-view.is-gauntlet .cell.enemy-pawn .ep-fig .px-icon {
+    width: 42px;
+    height: 42px;
+  }
+  #battle-view.is-gauntlet .ep-fig .enemy-atk { top: -24px; }
+  #battle-view.is-gauntlet .ep-fig .ep-status { top: -48px; }
+  #battle-view.is-gauntlet .ep-fig .enemy-atk .ep-atk-main {
+    min-width: 18px;
+    padding: 2px 5px;
+    font-size: 12px !important;
+  }
+  #battle-view.is-gauntlet .ep-fig .enemy-atk .ep-atk-base {
+    padding: 2px 4px;
+    font-size: 9px !important;
+  }
 }
 
 /* 五大事件：不套用棋盤的固定設計寬度；在實際視窗內排版。 */
@@ -9977,9 +10504,58 @@ html[data-font-size] #hand .card .card-name { font-size: clamp(8px, calc(10px * 
   background: #102b49;
   border: 2px solid #0b4375;
 }
-#screen-deck.is-upgrade-preview #deck-list > div { display: flex; justify-content: center; min-width: 0; }
-#screen-deck.is-upgrade-preview #deck-list .card { width: min(100%, 78px); height: 68px; min-height: 0; margin: 0; }
-#screen-deck.is-upgrade-preview #deck-list .card-name { font-size: 11px; overflow-wrap: anywhere; }
+#screen-deck.is-upgrade-preview #deck-list > div { display: flex; justify-content: center; justify-items: center; min-width: 0; }
+/* 選牌卡尺寸單一規格：鍛造爐、休息節點升級、獎勵升級共用（固定正方形，卡種一致） */
+#screen-deck.is-upgrade-preview #deck-list .card {
+  --deck-card-size: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: var(--deck-card-size);
+  height: var(--deck-card-size);
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
+  margin: 0;
+  padding: 4px;
+  overflow: hidden;
+}
+#screen-deck.is-upgrade-preview #deck-list .card-name { font-size: 11px; overflow-wrap: anywhere; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 升級卡牌主數值：容器自適應字級、強制單行；僅有角標的卡預留右上星標安全區 */
+#screen-deck.is-upgrade-preview #deck-list .card.preview-number {
+  container-type: inline-size;
+  position: relative;
+  box-sizing: border-box;
+  padding-top: 0;
+}
+#screen-deck.is-upgrade-preview #deck-list .card.preview-number.has-corner {
+  padding-top: 8px;
+}
+#screen-deck.is-upgrade-preview #deck-list .preview-face {
+  display: block;
+  white-space: nowrap;
+  line-height: 1;
+  text-align: center;
+  max-width: calc(100% - 6px);
+  overflow: hidden;
+  font-size: clamp(11px, 22cqi, 16px) !important;
+}
+/* 1 字元：飽滿大字 */
+#screen-deck.is-upgrade-preview #deck-list .card.preview-number[data-len="1"] .preview-face {
+  font-size: clamp(18px, 38cqi, 28px) !important;
+}
+/* 2～3 字元：中大字 */
+#screen-deck.is-upgrade-preview #deck-list .card.preview-number:is([data-len="2"], [data-len="3"]) .preview-face {
+  font-size: clamp(14px, 30cqi, 22px) !important;
+}
+/* 4 字元以上：收斂成單行小字，不折行、不撞角標 */
+#screen-deck.is-upgrade-preview #deck-list .card.preview-long .preview-face,
+#screen-deck.is-upgrade-preview #deck-list .card.preview-number:is([data-len="4"], [data-len="5"], [data-len="6"]) .preview-face {
+  font-size: clamp(11px, 22cqi, 16px) !important;
+}
 #screen-deck.is-upgrade-preview:has(#forge-confirm #confirm-bar) .forge-pick { outline: 2px solid #f5b942; outline-offset: 1px; }
 #screen-deck.is-upgrade-preview .forge-slip {
   display: grid;
@@ -10065,13 +10641,7 @@ body:has(#screen-shop.active) #confirm-bar .cb-msg {
   .rest-choices button { min-height: 60px; padding: 6px 10px; }
   #screen-deck.is-upgrade-preview.active { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px; }
   #screen-deck.is-upgrade-preview #deck-list { max-height: min(134px, 24dvh); padding: 5px; gap: 5px; }
-  #screen-deck.is-upgrade-preview #deck-list .card {
-    height: 56px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-  }
+  #screen-deck.is-upgrade-preview #deck-list .card { --deck-card-size: 56px; padding: 3px; }
   #screen-deck.is-upgrade-preview #deck-list .card-name { font-size: 10px; }
   #screen-deck.is-upgrade-preview #deck-list .card > .px-icon { width: 22px; height: 22px; }
   #screen-deck.is-upgrade-preview .forge-slip { gap: 6px; padding: 8px; }
@@ -10081,19 +10651,6 @@ body:has(#screen-shop.active) #confirm-bar .cb-msg {
 /* 鍛造爐沿用既有確認流程，將離開與提交分成兩個固定操作位置。 */
 #screen-deck.is-forge.active { max-width: 960px; align-items: stretch; }
 #screen-deck.is-forge #deck-list > div { display: grid; }
-#screen-deck.is-forge #deck-list .card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: auto;
-  min-width: 0;
-  min-height: 0;
-  aspect-ratio: 1;
-  padding: 4px;
-  overflow: hidden;
-}
 #screen-deck.is-forge .forge-slip { grid-template-rows: auto 1fr auto; }
 #screen-deck.is-forge .forge-actions { display: grid; grid-row: 3; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #screen-deck.is-forge #forge-confirm:empty + .forge-submit-placeholder { display: block; }
@@ -10222,4 +10779,843 @@ body:has(#screen-shop.active) #confirm-bar .cb-msg {
 @media (max-width: 639.98px) {
   .lamp-campfire-choices { grid-template-columns: minmax(0, 1fr); }
   .lamp-campfire-choice { min-height: 86px; }
+}
+
+/* ============================================================
+ * 深淵機械升降井：地圖節點轉場全面暗色化（移除白色閘板／過亮玻璃）
+ * ============================================================ */
+#bg-lift {
+  background: #070e1a;
+  --ink: #2b4c7e;
+  --ink-dark: #071324;
+  --blue: #3a6aa4;
+}
+.lift-slab {
+  background-color: #070e1a;
+  background-image:
+    linear-gradient(90deg, transparent 0 calc(50% - 2px), #2b4c7e calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2px)),
+    repeating-linear-gradient(180deg, #0d213d 0 64px, #16345c 64px 66px),
+    linear-gradient(180deg, #08172e, #070e1a);
+  border-top: 4px solid #2b4c7e;
+  border-bottom: 4px solid #2b4c7e;
+  box-shadow: inset 0 0 140px rgba(2, 6, 13, .85), 0 8px 0 #071324;
+}
+.lift-slab::after {
+  content: "▼ ▼ ▼";
+  color: rgba(250, 204, 21, .55);
+  font-size: 13px;
+  letter-spacing: 6px;
+}
+.lift-floor-num {
+  background: #071324;
+  border: 2px solid #2b4c7e;
+  color: #facc15;
+  box-shadow: 4px 4px 0 #02060d;
+}
+.lift-warn {
+  background: #3a0d14;
+  border: 2px solid #b91c1c;
+  color: #facc15;
+}
+.lift-glass {
+  background-color: rgba(13, 33, 61, .32);
+  background-image: linear-gradient(180deg, rgba(43, 76, 126, .28) 0 12%, transparent 12% 100%);
+  box-shadow: inset 0 0 120px rgba(2, 6, 13, .55);
+}
+.lift-car { filter: brightness(.85); }
+.tx-shutter-top,
+.tx-shutter-bot {
+  background: #0d213d;
+  border-color: #2b4c7e;
+}
+/* BOSS 節點：轉場套用暗紅警示光暈 */
+body.is-boss-lift .lift-slab {
+  border-color: #ef4444;
+  box-shadow:
+    inset 0 0 0 3px rgba(220, 38, 38, .35),
+    inset 0 0 140px rgba(40, 4, 8, .85),
+    0 0 60px rgba(220, 38, 38, .35),
+    0 8px 0 #071324;
+}
+body.is-boss-lift .lift-warn {
+  background: #45090f;
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+body.is-boss-lift .lift-floor-num {
+  border-color: #ef4444;
+  color: #fca5a5;
+  box-shadow: 0 0 24px rgba(220, 38, 38, .35);
+}
+
+/* ============================================================
+ * 深藍暗金地牢主題：舊白底彈窗與節點介面
+ * ============================================================ */
+/* ① 目前牌組一覽／流派聖物詳情 */
+#deck-overview .card-popup-box,
+#loadout-details .card-popup-box {
+  background: rgba(10, 25, 46, .96);
+  border: 2px solid #2b4c7e;
+  color: #e2e8f0;
+}
+#deck-overview .card-popup-title,
+#loadout-details .card-popup-title { color: #fcd34d; }
+#deck-overview .hud-popup-body,
+#loadout-details .hud-popup-body { color: #e2e8f0; }
+.hud-ov-stat {
+  background: #071324;
+  border-color: #2b4c7e;
+  color: #e2e8f0;
+}
+/* ② 鍛造爐升級：頂部標題與右側預覽框 */
+#screen-deck > h2 { color: #fcd34d; }
+#screen-deck .hint { color: #e2e8f0; }
+#screen-deck.is-upgrade-preview .forge-slip {
+  background: rgba(10, 25, 46, .96);
+  border: 2px solid #facc15;
+  color: #e2e8f0;
+  box-shadow: 4px 4px 0 #071324;
+}
+#screen-deck.is-upgrade-preview .forge-slip-title {
+  color: #fcd34d;
+  border-bottom-color: #2b4c7e;
+}
+#forge-preview { background: #0e3a68; border: 2px solid #2b4c7e; padding: 8px; }
+.forge-preview-name,
+.forge-level-change { color: #fcd34d; }
+.forge-preview-step {
+  background: #071324;
+  border-color: #2b4c7e;
+  color: #e2e8f0;
+}
+.forge-preview-step h5 { color: #fcd34d; }
+.forge-preview-result { border-color: #c81e1e; }
+.forge-preview-result h5,
+.forge-stat-after { color: #fca5a5; }
+.forge-effect-desc { color: #e2e8f0; }
+.forge-effect-values mark { background: #facc15; color: #071324; }
+/* ③ 聖泉雙路線獻祭 */
+.shrine-offer-panel {
+  background: rgba(10, 25, 46, .96);
+  border-color: #2b4c7e;
+  color: #e2e8f0;
+}
+.shrine-offer-title { color: #fcd34d; }
+.shrine-offer-overlay button {
+  background: #124885;
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 3px 3px 0 #071324;
+}
+.shrine-offer-overlay button.selected,
+.shrine-offer-overlay button:hover:not(:disabled) {
+  background: #c81e1e;
+  border-color: #facc15;
+  color: #ffffff;
+}
+.shrine-offer-preview {
+  background: #0e3a68;
+  border-color: #2b4c7e;
+  border-left-color: #c81e1e;
+  color: #e2e8f0;
+}
+.shrine-offer-status { color: #7dd3fc; }
+.shrine-leave {
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+  background: #124885 !important;
+  box-shadow: 3px 3px 0 #071324 !important;
+}
+/* ④ 休息點行動卡片與標題 */
+#screen-rest > h2 { color: #fcd34d; }
+#screen-rest .hint,
+.rest-ap { color: #e2e8f0; }
+.rest-choices button {
+  background: #0e3a68;
+  border-color: #2b4c7e;
+  color: #f8fafc;
+}
+.rest-choices button:hover:not(:disabled) {
+  background: #124885;
+  border-color: #38bdf8;
+}
+.rest-choice-detail { color: #7dd3fc; }
+#rest-depart-btn {
+  background: #124885;
+  border: 2px solid #38bdf8;
+  color: #ffffff;
+}
+/* ⑤ 燈燈營火奇遇 */
+.lamp-campfire-panel {
+  background: rgba(10, 25, 46, .96);
+  border: 2px solid #2b4c7e;
+  color: #e2e8f0;
+}
+.lamp-campfire-panel > h2 { color: #fcd34d; }
+.lamp-campfire-panel > p { color: #e2e8f0; }
+.lamp-campfire-choice {
+  background: #071324;
+  border-color: #2b4c7e;
+  color: #f8fafc;
+  box-shadow: 3px 3px 0 #071324;
+}
+.lamp-campfire-choice strong { color: #fcd34d; }
+.lamp-campfire-choice:hover:not(:disabled) {
+  background: #0e3a68;
+  border-color: #facc15;
+  color: #f8fafc;
+}
+/* ⑥ 戰鬥勝利結算框 */
+.victory-card {
+  background: rgba(10, 25, 46, .96);
+  border-color: #facc15;
+  color: #e2e8f0;
+}
+.victory-banner {
+  background: #0b4375;
+  border-color: #2b4c7e;
+  color: #fcd34d;
+}
+.reward-summary-box {
+  background: #071324;
+  border-color: #2b4c7e;
+  color: #e2e8f0;
+}
+
+/* ⑦ 商店介面：貨架／商品區深藍暗金化（藥水白卡維持原樣） */
+.shop-shelf {
+  background: rgba(10, 25, 46, .96);
+  border: 2px solid #facc15;
+}
+.shop-shelf-heading {
+  background: #0b4375;
+  color: #fcd34d;
+  border-bottom: 2px solid #2b4c7e;
+}
+.shop-head-service { background: #8e1626; color: #fcd34d; }
+#screen-shop .shop-service-grid .shop-item {
+  background: #071324;
+  border-color: #2b4c7e;
+}
+#screen-shop :is(#shop-items, #shop-service-items) .shop-item .price { color: #fcd34d; }
+.price {
+  background: #071324;
+  border: 1px solid #facc15;
+  color: #fcd34d;
+  text-shadow: none;
+}
+.shop-tab-count { background: #071324; color: #fcd34d; }
+#screen-shop .passive-name,
+#screen-shop .passive-desc { color: #e2e8f0; }
+.shop-actions { border-top-color: #2b4c7e; }
+/* ⑧ 主畫面殘留白條：燈燈招呼框＋戰績底部按鈕 */
+.title-guide {
+  background: rgba(10, 25, 46, .92);
+  border: 2px solid #38bdf8;
+  box-shadow: inset 2px 2px 0 rgba(43, 76, 126, .35), inset -2px -2px 0 rgba(2, 6, 12, .5);
+}
+.title-guide-text { color: #e2e8f0; }
+.meta-lane-progress.accordion-trigger {
+  background: #0e3a68;
+  border: 2px solid #facc15;
+  color: #fcd34d;
+}
+.meta-lane-progress.accordion-trigger:hover { background: #124885; }
+.accordion-trigger .acc-sign { color: #fcd34d; }
+
+/* ⑨ 標題畫面「覆蓋存檔」確認：全屏暗色遮罩＋中央深藍金框卡片 */
+body > #confirm-bar.confirm-overlay,
+body > #confirm-bar.confirm-overlay.is-entering,
+body > #confirm-bar.confirm-overlay.is-leaving {
+  position: fixed;
+  inset: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 16px;
+  margin: 0;
+  background: rgba(2, 6, 23, .75);
+  border: 0;
+  box-shadow: none;
+  transform: none;
+  animation: confirmBackdropIn .18s ease-out;
+  overflow: hidden;
+}
+@keyframes confirmBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.confirm-overlay .confirm-card {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+  max-width: 460px;
+  padding: 20px;
+  background: #0a192e;
+  border: 2px solid #facc15;
+  color: #f1f5f9;
+  --deck-drawer-x: 0;
+  transform-origin: 50% 50%;
+  /* 複用專案既有 CRT 彈窗展開動畫 */
+  animation: crtPopupIn var(--deck-drawer-in-duration, 220ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.confirm-overlay.is-leaving .confirm-card {
+  animation: crtPopupOut var(--deck-drawer-out-duration, 140ms) ease-in forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  body > #confirm-bar.confirm-overlay,
+  .confirm-overlay .confirm-card { animation: none; }
+}
+.confirm-overlay .confirm-card .cb-msg {
+  grid-column: 1 / -1;
+  display: block;
+  max-width: none;
+  margin: 0 0 6px;
+  color: #fcd34d;
+  font-size: 15px;
+  font-weight: bold;
+  line-height: 1.6;
+  text-align: center;
+}
+.confirm-overlay .confirm-card > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: bold;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 2px solid #38bdf8;
+  background: #124885;
+  color: #ffffff;
+}
+.confirm-overlay .confirm-card > button:first-of-type {
+  border-color: #facc15;
+  background: #c81e1e;
+  color: #ffffff;
+}
+@media (max-width: 639.98px) {
+  .confirm-overlay .confirm-card { grid-template-columns: 1fr; }
+}
+
+/* ============================================================
+ * 聖泉／燈燈營火：獨立全屏頁面（取代覆蓋式彈窗，與休息點／鍛造爐一致）
+ * ============================================================ */
+body:has(#shrine-offer) #screen-map,
+body:has(.lamp-campfire-page) #screen-map { visibility: hidden; }
+.shrine-page,
+.lamp-campfire-page {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 14px 16px;
+  overflow: hidden;
+  opacity: 1 !important;
+  pointer-events: auto;
+}
+.shrine-page {
+  background:
+    linear-gradient(180deg, #071324 0 46%, #0a1a33 46% 100%);
+}
+.lamp-campfire-page {
+  background:
+    radial-gradient(circle at 50% 12%, rgba(250, 204, 21, .14), transparent 42%),
+    linear-gradient(180deg, #1a1206 0, #0a1a33 46%, #071324 100%);
+}
+.shrine-page-status {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  padding: 6px 10px;
+  background: #0a192e;
+  border: 2px solid #2b4c7e;
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: bold;
+}
+.shrine-page-status .px-inline-icon { width: 1.15rem; height: 1.15rem; }
+.shrine-page .shrine-offer-panel,
+.lamp-campfire-page .lamp-campfire-panel {
+  flex: 1 1 auto;
+  width: min(880px, 100%);
+  max-width: 100%;
+  min-height: 0;
+  max-height: none;
+  margin: 0 auto;
+  padding: clamp(12px, 2.4vw, 22px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: rgba(10, 25, 46, .96);
+  border: 2px solid #facc15;
+  box-shadow: 6px 6px 0 #02060d;
+  color: #e2e8f0;
+  text-align: center;
+}
+.shrine-page .shrine-offer-title { color: #fcd34d; }
+.shrine-page .shrine-offer-options { align-content: start; }
+.shrine-page .shrine-offer-actions,
+.lamp-campfire-page .lamp-campfire-choices { flex-shrink: 0; }
+.shrine-page .shrine-offer-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 8px 0 0;
+}
+.shrine-page .shrine-offer-actions > button { width: 100%; }
+.shrine-page .shrine-offer-preview { border-left-color: #c81e1e; }
+@media (max-width: 639.98px) {
+  .shrine-page,
+  .lamp-campfire-page { padding: 10px 10px; gap: 6px; }
+  .shrine-page-status { font-size: 11px; gap: 2px 8px; padding: 4px 8px; }
+  .shrine-page .shrine-offer-actions { grid-template-columns: 1fr; }
+  .lamp-campfire-page .lamp-campfire-choices {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .lamp-campfire-page .lamp-campfire-choice { min-height: 64px; padding: 8px 12px; }
+}
+
+/* ============================================================
+ * 主畫面左欄對齊基準：招牌／燈燈框／主按鈕組／三按鈕列共用同一左右邊界
+ * ============================================================ */
+#screen-title .title-stage > .title-logo,
+#screen-title .title-stage .title-guide,
+#screen-title .title-stage .title-actions,
+#screen-title .title-stage .meta-home-actions {
+  width: 100%;
+  max-width: 520px;
+  margin-left: 0;
+  margin-right: 0;
+  box-sizing: border-box;
+}
+#screen-title .title-stage > .title-logo {
+  text-align: center;
+}
+/* 統一硬邊陰影偏移，消除 6px vs 3px 造成的左右視覺錯位 */
+#screen-title .title-stage > .title-logo,
+#screen-title .title-stage .title-guide,
+#screen-title .title-stage .title-actions > button,
+#screen-title .title-stage .meta-home-actions > button {
+  box-shadow: 4px 4px 0 #02060c;
+}
+
+/* ============================================================
+ * 商店：深藍暗金典藏統一商品卡片骨架（補給／聖物／服務三頁一致）
+ * ============================================================ */
+#screen-shop > h2 {
+  padding: 6px 18px;
+  background: #0a192e;
+  border: 2px solid #facc15;
+  color: #fcd34d;
+  box-shadow: 4px 4px 0 #02060d;
+}
+#screen-shop .shop-shelf,
+#screen-shop .shop-relic-shelf {
+  background: rgba(10, 25, 46, .96);
+  border: 2px solid #facc15;
+}
+#screen-shop :is(#shop-items, #shop-service-items, #shop-passives) .shop-item,
+#screen-shop .shop-item.passive {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-items: stretch;
+  gap: 6px;
+  padding: 10px;
+  margin: 0;
+  background: #071324;
+  border: 2px solid #2b4c7e;
+  color: #f1f5f9;
+  box-shadow: 3px 3px 0 #02060d;
+}
+#screen-shop :is(#shop-items, #shop-service-items, #shop-passives) .shop-item.is-selected {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, .35), 3px 3px 0 #02060d;
+}
+#screen-shop .shop-item-type {
+  align-self: flex-start;
+  padding: 1px 8px;
+  font-size: 10px;
+  font-weight: bold;
+  line-height: 1.4;
+  background: #0e3a68;
+  border: 1px solid #2b4c7e;
+  color: #fcd34d;
+}
+#screen-shop .shop-item > .card,
+#screen-shop .shop-item .passive-icon { align-self: center; }
+#screen-shop .shop-item-desc,
+#screen-shop .passive-desc {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #e2e8f0;
+  background: #0b1d36;
+  border: 1px solid rgba(56, 189, 248, .35);
+  text-align: left;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#screen-shop .passive-name { color: #ffffff; font-size: 14px; text-align: center; }
+#screen-shop .shop-item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+}
+#screen-shop .shop-item-foot .price { margin: 0; font-size: 12px; }
+#screen-shop .shop-item-foot > button {
+  min-height: 40px;
+  padding: 6px 14px;
+  font-weight: bold;
+  background: #c81e1e;
+  border: 2px solid #facc15;
+  color: #ffffff;
+}
+#screen-shop .shop-item button:disabled { opacity: .55; }
+.shop-detail-bar {
+  flex: 0 0 auto;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  background: #0b1d36;
+  border: 1px solid rgba(56, 189, 248, .35);
+  color: #e2e8f0;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 639.98px) {
+  #screen-shop .shop-item-foot { flex-wrap: wrap; }
+  #screen-shop .shop-item-foot > button { flex: 1 1 100%; }
+}
+
+/* ============================================================
+ * 觸控優化：隔離純滑鼠 hover（根治 Sticky Hover）＋統一按壓回饋
+ * ============================================================ */
+:where(button, [role="button"], [role="tab"], .card, .shop-item, .loadout-name,
+    .loadout-tile, .node, .lamp-campfire-choice, .compact-card-tile) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* 粗指標（手機／平板）：撤銷所有殘留 hover 位移與亮度變化 */
+@media (hover: none), (pointer: coarse) {
+  .card:hover,
+  .shop-item:hover,
+  .shop-item:hover .card,
+  .loadout-grid .loadout-tile:hover,
+  .loadout-grid .loadout-name:hover,
+  .meta-lane-progress.accordion-trigger:hover,
+  .title-command button:hover,
+  .shop-tabs button:hover {
+    transform: none;
+    filter: none;
+  }
+  .lamp-campfire-choice:hover:not(:disabled) {
+    background: #071324;
+    border-color: #2b4c7e;
+    color: #f8fafc;
+  }
+  .shrine-offer-overlay button:hover:not(:disabled) {
+    background: #124885;
+    border-color: #38bdf8;
+    color: #ffffff;
+  }
+  .rest-choices button:hover:not(:disabled) {
+    background: #0e3a68;
+    border-color: #2b4c7e;
+  }
+  .meta-lane-progress.accordion-trigger:hover { background: #0e3a68; }
+  /* 觸控按壓手感：縮放＋提亮，僅動合成層屬性 */
+  :where(button, [role="button"], [role="tab"], .card, .shop-item, .loadout-name,
+      .loadout-tile, .node, .lamp-campfire-choice, .compact-card-tile):active {
+    transform: scale(.96);
+    filter: brightness(1.12);
+    transition: transform .08s ease;
+  }
+}
+
+/* ============================================================
+ * 正方形卡牌字級分級：依 data-len（數字 1／2／3；卡名 short／mid／long）
+ * 以容器查詢 cqi 隨 66px 方格自適應，長卡名保持單行
+ * ============================================================ */
+.compact-card-tile { container-type: inline-size; }
+/* 純數字牌 */
+.compact-card-tile-number[data-len="1"] .compact-card-name {
+  font-size: clamp(22px, 38cqi, 28px);
+  font-weight: 900;
+  line-height: 1;
+}
+.compact-card-tile-number[data-len="2"] .compact-card-name {
+  font-size: clamp(16px, 28cqi, 21px);
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+.compact-card-tile-number[data-len="3"] .compact-card-name {
+  font-size: clamp(12px, 21cqi, 15px);
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+/* 效果／機制／功能卡名 */
+.compact-card-tile:not(.compact-card-tile-number)[data-len="short"] .compact-card-name {
+  font-size: clamp(15px, 24cqi, 16px);
+  font-weight: bold;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.compact-card-tile:not(.compact-card-tile-number)[data-len="mid"] .compact-card-name {
+  font-size: clamp(13px, 20cqi, 14px);
+  font-weight: bold;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.compact-card-tile:not(.compact-card-tile-number)[data-len="long"] .compact-card-name {
+  font-size: clamp(11.5px, 17cqi, 12px);
+  font-weight: bold;
+  line-height: 1.05;
+  white-space: nowrap;
+  letter-spacing: -0.5px;
+}
+/* 英文長卡名（≥ 8 字元）：10.5px、可斷字，避免 66px 方格貼邊裁切 */
+.compact-card-tile:not(.compact-card-tile-number)[data-len="xlong"] .compact-card-name {
+  font-size: 10.5px;
+  font-weight: bold;
+  line-height: 1.1;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  letter-spacing: -0.3px;
+  padding-inline: 1px;
+}
+
+/* ============================================================
+ * 手機／平板（< 1024px）流派選擇：深藍暗金同步、消除雙向捲軸、正方形牌組
+ * ============================================================ */
+@media (width < 1024px) {
+  #loadout-popup .loadout-grid {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+  #loadout-popup .loadout-roster {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    height: auto;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  #loadout-popup .loadout-roster::-webkit-scrollbar { display: none; }
+  #loadout-popup .loadout-roster .loadout-name {
+    flex: 0 0 clamp(148px, 42vw, 190px);
+    min-width: 0;
+    min-height: 68px;
+    scroll-snap-align: start;
+    background: rgba(10, 25, 46, .96);
+    border: 2px solid #facc15;
+    color: #f1f5f9;
+  }
+  #loadout-popup .loadout-roster .loadout-name[aria-pressed="true"] {
+    background: #d6253d;
+    border-color: #facc15;
+    color: #ffffff;
+  }
+  #loadout-popup .loadout-card {
+    background: rgba(10, 25, 46, .96);
+    border: 2px solid #facc15;
+    color: #f1f5f9;
+  }
+  #loadout-popup .loadout-file-head h2 {
+    color: #fcd34d;
+    background: #0e3a68;
+    border: 2px solid #facc15;
+    padding: 4px 10px;
+  }
+  #loadout-popup .loadout-stat {
+    color: #f8fafc;
+    background: rgba(11, 67, 117, .55);
+    border: 1px solid #facc15;
+  }
+  #loadout-popup .loadout-deck-pane {
+    background: rgba(7, 19, 36, .65);
+    border: 1px solid #2b4c7e;
+  }
+  #loadout-popup .loadout-deck-label { color: #fcd34d; }
+  #loadout-popup .loadout-deck {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #loadout-popup .loadout-grid .loadout-tile {
+    flex: 0 0 54px;
+    width: 54px;
+    height: 54px;
+    min-height: 0;
+    padding: 2px;
+  }
+  #loadout-popup .loadout-inspection {
+    border: 2px solid #facc15;
+    background: #071324;
+  }
+  #loadout-popup .loadout-inspect-half,
+  #loadout-popup .loadout-inspect-relic {
+    background: #071324;
+    border: 1px solid #2b4c7e;
+    color: #f1f5f9;
+  }
+  #loadout-popup .loadout-inspect-strip {
+    color: #fcd34d;
+    background: #0b4375;
+    border-bottom: 1px solid #facc15;
+  }
+  #loadout-popup .loadout-inspect-title { color: #f8fafc; }
+  #loadout-popup .loadout-inspect-half :is(p, div, span, small),
+  #loadout-popup .loadout-inspect-relic :is(p, div, span, small) { color: #e2e8f0; }
+  #loadout-popup .loadout-inspect-half :is(b, strong, h3, h4),
+  #loadout-popup .loadout-inspect-relic :is(b, strong, h3, h4) { color: #fcd34d; }
+  #loadout-popup #lamp-loadout-dialog {
+    background: rgba(10, 25, 46, .96);
+    border: 2px solid #facc15;
+    color: #f1f5f9;
+  }
+  #loadout-popup #lamp-loadout-dialog .lamp-dialog-name { color: #fcd34d; }
+}
+
+/* ============================================================
+ * 手機／平板（< 1024px）深淵戒律：頂部狀態欄優先、消除雙重捲軸、深藍暗金
+ * ============================================================ */
+@media (width < 1024px) {
+  #meta-prep-box {
+    display: flex !important;
+    flex-direction: column !important;
+    max-height: 94dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: rgba(10, 25, 46, .96);
+    border: 2px solid #facc15;
+    color: #f1f5f9;
+  }
+  #meta-prep-box .meta-prep-brief {
+    order: 1;
+    flex: 0 0 auto;
+    width: 100%;
+    position: static;
+    background: rgba(10, 25, 46, .98);
+    border-bottom: 2px solid #facc15;
+    max-height: none;
+    overflow: visible;
+  }
+  #meta-prep-box .meta-prep-header h2,
+  #meta-prep-box .meta-pure-toggle,
+  #meta-prep-box .meta-prep-reward,
+  #meta-prep-box #meta-edict-strength-note,
+  #meta-prep-box #meta-prep-clear-edicts {
+    background: #071324;
+    border-color: #2b4c7e;
+    color: #f1f5f9;
+  }
+  #meta-prep-box .meta-prep-header h2 { color: #fcd34d; border-color: #facc15; }
+  #meta-prep-box .meta-prep-brief-scroll,
+  #meta-prep-box .meta-prep-choices {
+    max-height: none;
+    overflow: visible;
+  }
+  #meta-prep-box .meta-prep-choices {
+    order: 2;
+    flex: 0 0 auto;
+    width: 100%;
+    position: static;
+  }
+  #meta-prep-box .meta-edict-groups {
+    max-height: none;
+    overflow: visible;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #meta-prep-box .meta-edict-group {
+    background: rgba(10, 25, 46, .96);
+    border: 2px solid #facc15;
+    color: #f1f5f9;
+  }
+  #meta-prep-box .meta-edict-group h3 {
+    background: #0e3a68;
+    color: #fcd34d;
+    border-bottom: 1px solid #facc15;
+  }
+  #meta-prep-box .meta-edict-option {
+    background: #071324;
+    border: 1px solid #2b4c7e;
+    color: #f1f5f9;
+  }
+  #meta-prep-box .meta-edict-option small { color: #cbd5e1; }
+  #meta-prep-box .meta-edict-option::after { color: #38bdf8; }
+  #meta-prep-box .meta-edict-option.selected,
+  #meta-prep-box.tier-0 .meta-edict-option.selected,
+  #meta-prep-box.tier-1 .meta-edict-option.selected {
+    background: #7f1d1d;
+    border-color: #facc15;
+    color: #ffffff;
+  }
+}
+@media (width < 640px) {
+  /* 覆蓋桌機頂部 padding、強制貼滿視口 */
+  #meta-prep-modal {
+    padding: 0 !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+  }
+  /* 覆蓋 @media (max-width: 767px) 的 height: auto，強制填滿 */
+  #meta-prep-modal:not(.hidden) .meta-modal-box#meta-prep-box,
+  #meta-prep-box {
+    display: flex !important;
+    flex-direction: column !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    flex: 1 1 auto !important;
+    box-sizing: border-box !important;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  #meta-prep-box .meta-edict-groups { grid-template-columns: 1fr; }
 }

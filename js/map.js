@@ -684,13 +684,14 @@ function fitScale() {
   const app = document.getElementById("app");
   if (!app || !app.offsetWidth || !app.offsetHeight) return;
   const fontFactor = FONT_SCALE_FACTORS[OPTIONS.fontScale] || 1;
-  const raw = Math.max(0.5, Math.min(
-    (window.innerWidth - 16) / app.offsetWidth,
-    (window.innerHeight - 16) / app.offsetHeight,
-    1.6 * fontFactor
-  ));
+  // 用可見視口量測（visualViewport 對縮放／軟鍵盤更準），並移除 0.5 下限：
+  // 下限會讓塞不下的視窗以 scale(0.5) 溢出被裁切；極窄視口改走 style.css 檔尾的流式版面
+  const vp = window.visualViewport;
+  const vw = (vp ? vp.width : window.innerWidth) - 16;
+  const vh = (vp ? vp.height : window.innerHeight) - 16;
+  const raw = Math.min(vw / app.offsetWidth, vh / app.offsetHeight, 1.6 * fontFactor);
   const s = Math.round(raw * 100) / 100;   // 量化到 0.01，濾掉 1~2px 的量測誤差
-  if (!Number.isFinite(s)) return;
+  if (!Number.isFinite(s) || s <= 0) return;
   const syncGuidePos = () => {
     const guideBox = document.getElementById("guide");
     if (guideBox && guideBox.classList && !guideBox.classList.contains("hidden")) {
@@ -1377,6 +1378,20 @@ function renderMap() {
             beginLiftLaunch(NODE_HOLD_MS);   // 戰鬥節點：停留期間電梯越升越快
           }
           el.classList.add("launching");
+          if (node.type === "boss") {
+            // BOSS 二次點擊確認：翻面同時疊加專屬震撼入場（紅色條帶警告＋爆發環＋電梯脈衝）
+            playLiftPulse("boss");
+            if (typeof document !== "undefined" && document.body && document.body.classList) {
+              document.body.classList.add("is-boss-lift");   // 轉場電梯套用暗紅警示光暈
+            }
+            if (typeof mountCoreStageEffect === "function") {
+              const warn = mountCoreStageEffect("core-boss-warning");
+              const banner = document.createElement("span");
+              banner.textContent = "WARNING // FLOOR BOSS";
+              warn.appendChild(banner);
+              if (typeof setTimeout === "function") setTimeout(() => { if (warn.remove) warn.remove(); }, 900);
+            }
+          }
           if (mapEl && mapEl.classList) mapEl.classList.add("map-launching");
           const allNodes = Object.values(mapNodeEls);
           allNodes.forEach(nodeEl => {
@@ -1393,6 +1408,9 @@ function renderMap() {
               if (nodeEl.classList) nodeEl.classList.remove("dimmed");
             });
             if (mapEl && mapEl.classList) mapEl.classList.remove("map-launching");
+            if (typeof document !== "undefined" && document.body && document.body.classList) {
+              document.body.classList.remove("is-boss-lift");
+            }
             clearMapArm();
             nodeLaunchBusy = false;
           };

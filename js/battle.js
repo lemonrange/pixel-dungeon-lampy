@@ -93,6 +93,42 @@ function ensureNumberCardFloor() {
   }
 }
 
+/* ============================================================
+ * 【機制卡保底】v1.9.x
+ *   每回合常規發牌完成後，若整手都是純數字牌（含未打出的餘牌），
+ *   從抽牌堆找 1 張機制卡（type !== "number"）補進手牌，並把手牌中
+ *   隨機 1 張數字牌放回抽牌堆重新洗牌（維持手牌張數不變）。
+ *   抽牌堆沒有、棄牌堆有 → 先重洗棄牌堆再找；整副牌都沒有機制卡
+ *   （特殊純數字挑戰）→ 安全跳過。教學關的固定發牌腳本不介入。
+ * ============================================================ */
+function ensureMechCardFloor() {
+  if (battle.tutorial) return;   // 新手教學固定發牌：不改寫腳本
+  if (!battle.hand || !battle.drawPile) return;
+  const hasMech = () => battle.hand.some(c => c && c.type !== "number");
+  if (hasMech()) return;
+  let idx = battle.drawPile.findIndex(c => c && c.type !== "number");
+  if (idx < 0) {
+    if (!battle.discardPile || !battle.discardPile.some(c => c && c.type !== "number")) return;
+    battle.drawPile = shuffle(battle.drawPile.concat(battle.discardPile));
+    battle.discardPile = [];
+    idx = battle.drawPile.findIndex(c => c && c.type !== "number");
+    if (idx < 0) return;   // 重洗後仍無機制卡：牌組本來就沒有，安全跳過
+  }
+  const mech = battle.drawPile.splice(idx, 1)[0];
+  battle.hand.push(processDrawnCard(mech));
+  // 隨機挑一張純數字牌回抽牌堆（先取索引再抽，避免換錯卡）
+  const numberIdx = [];
+  battle.hand.forEach((c, i) => { if (c && c.type === "number") numberIdx.push(i); });
+  if (numberIdx.length) {
+    const back = battle.hand.splice(numberIdx[rand(numberIdx.length)], 1)[0];
+    battle.drawPile.push(back);
+    battle.drawPile = shuffle(battle.drawPile);
+  }
+  battle.selectedHandIndex = -1;
+  battle.pendingDeal = true;
+  log("🎴 機制卡保底：本回合手牌至少保留 1 張機制／功能卡");
+}
+
 function newBoard() {
   return Array.from({ length: CONFIG.gridSize }, () => Array(CONFIG.gridSize).fill(null));
 }
@@ -283,6 +319,7 @@ function startBattle(nodeType) {
   drawCards(currentHandSize());
   refreshItemHand();
   ensureNumberCardFloor();
+  ensureMechCardFloor();
   document.getElementById("log").innerHTML = "";
   const itemCount = battle.hand.filter(c => c.type === "func").length;
   log(`⚔️ 戰鬥開始！（${NODE_NAMES[nodeType === "normal" ? "battle" : nodeType]}）手牌上限 ${currentHandSize()}` +
@@ -847,10 +884,12 @@ function onDropCell(r, c, src) {
   if (src.from === "hand") {
     // 以「被拖的那張卡」為準：DOM 上的 index 可能在拖曳途中因抽牌／融合／回手而位移，
     // 用舊 index 取牌會放下玩家根本沒選的另一張卡
-    const card = (src.card && battle.hand.indexOf(src.card) >= 0)
-      ? src.card
-      : battle.hand[src.index];
-    if (!card) { log("找不到這張手牌，請重新拖曳。"); return; }
+    const card = (src.card && battle.hand.indexOf(src.card) >= 0) ? src.card : null;
+    if (!card) {
+      log("這張卡已經不在手牌裡，請重新拖曳。");
+      errorShake(cellEl(r, c));
+      return;
+    }
     const chk = canPlaceAt(card, r, c);
     if (!chk.ok) {
       log(chk.msg);
@@ -876,6 +915,11 @@ function onDropCell(r, c, src) {
     const moving = battle.board[sr][sc];
     const target = battle.board[r][c];
     if (!moving) return;
+    if (battle.frozenCells && (battle.frozenCells.has(sr + "," + sc) || battle.frozenCells.has(r + "," + c))) {
+      log("凍結的格子不能換位。");
+      errorShake(cellEl(r, c));
+      return;
+    }
     // v1.5.0 敵方棋子格不能被換位佔用（敵棋不在 battle.board 裡，必須單獨擋）
     if (typeof enemyAt === "function" && enemyAt(r, c)) {
       log("敵方棋子佔據這一格，不能把卡換過去。");
@@ -919,25 +963,45 @@ function onDropHand(src) {
   const fuse = document.getElementById("battle-fusion-hints");
   const side = document.getElementById("battle-side");
   if (!tabs || !drawer || !view || !fuse || !side) return;
-  const fuseParent = fuse.parentNode, fuseNext = fuse.nextSibling;
-  const sideParent = side.parentNode, sideNext = side.nextSibling;
-  const mq = typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 1023.98px)") : null;
-  const isMobile = () => !mq || mq.matches;
-  const order = ["fuse", "trait", "relic", "mult"];
+  const left = fuse.parentNode;
+  const right = side.parentNode;
+  const shell = tabs.parentNode;
+  const center = view.querySelector(".battle-center-col");
+  const compactTurn = view.querySelector(".battle-compact-turn");
+  const turn = left.querySelector(".player-turn-banner");
+  const actions = right.querySelector(".battle-mobile-actions");
+  const mq = typeof window.matchMedia === "function" ? window.matchMedia("(width < 1024px)") : null;
+  const buttons = Array.from(tabs.querySelectorAll("[data-mtab]"));
+  const relicCard = document.getElementById("side-relic-card");
+  const damagePanel = document.getElementById("damage-panel");
   let activeTab = null;
   const syncPlacement = () => {
-    if (isMobile()) {
+    if (!mq || mq.matches) {
+      if (turn && compactTurn && turn.parentNode !== compactTurn) compactTurn.appendChild(turn);
       if (fuse.parentNode !== drawer) drawer.appendChild(fuse);
+      // 窄螢幕：聖物卡留在右側容器（整個容器移入抽屜），分頁機制完全照舊
+      if (relicCard && side && relicCard.parentNode !== side) {
+        side.insertBefore(relicCard, damagePanel && damagePanel.parentNode === side ? damagePanel : null);
+      }
       if (side.parentNode !== drawer) drawer.appendChild(side);
+      if (actions && center && actions.parentNode !== center) center.appendChild(actions);
     } else {
-      if (fuse.parentNode !== fuseParent) fuseParent.insertBefore(fuse, fuseNext);
-      if (side.parentNode !== sideParent) sideParent.insertBefore(side, sideNext);
+      if (turn && turn.parentNode !== left) left.prepend(turn);
+      if (fuse.parentNode !== left) left.appendChild(fuse);
+      // 桌機：聖物卡移到左欄「本回合可熔合」正下方
+      if (relicCard && left && relicCard.parentNode !== left) left.appendChild(relicCard);
+      if (side.parentNode !== right) right.prepend(side);
+      if (actions && actions.parentNode !== right) right.appendChild(actions);
     }
   };
   const apply = (tab) => {
     activeTab = tab;
-    order.forEach(key => view.classList.toggle("mtab-" + key, key === tab));
-    view.classList.toggle("mtab-open", !!tab);
+    for (const button of buttons) {
+      const key = button.getAttribute("data-mtab");
+      view.classList.toggle("mtab-" + key, key === tab);
+      button.setAttribute("aria-expanded", String(key === tab));
+    }
+    view.classList.toggle("mtab-open", Boolean(tab));
     // 離開「乘區·戰報」或收合抽屜時，強制收合戰鬥日誌，避免殘留在其他分頁。
     if (tab !== "mult") {
       const logWrap = document.getElementById("log-wrap");
@@ -950,21 +1014,33 @@ function onDropHand(src) {
       }
       if (logBtn) logBtn.setAttribute("aria-expanded", "false");
     }
-    const buttons = tabs.querySelectorAll("[data-mtab]");
-    for (let i = 0; i < buttons.length; i++) {
-      const on = buttons[i].getAttribute("data-mtab") === tab;
-      buttons[i].setAttribute("aria-selected", String(on));
-      buttons[i].tabIndex = on ? 0 : -1;
-    }
   };
   tabs.addEventListener("click", (event) => {
     const button = event.target && event.target.closest ? event.target.closest("[data-mtab]") : null;
     if (!button) return;
     const tab = button.getAttribute("data-mtab");
+    // 教學鎖定的分頁（battle.tutorialHoldTab）不接受「再點一次收合」，避免高亮目標消失
+    if (activeTab === tab && battle.tutorialHoldTab === tab) return;
+    battle.tutorialTabOpened = false;   // 玩家親自操作後，抽屜改回玩家掌控
     apply(activeTab === tab ? null : tab);   // 再點同一分頁即收合
+  });
+  document.addEventListener("pointerdown", event => {
+    // 教學把某個分頁鎖住時（battle.tutorialHoldTab），點擊抽屜外不自動收合，
+    // 否則玩家一碰棋盤，教學高亮的配方就被收起來。
+    if (battle.tutorialHoldTab && activeTab === battle.tutorialHoldTab) return;
+    if (activeTab && !shell.contains(event.target)) apply(null);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !activeTab) return;
+    if (battle.tutorialHoldTab === activeTab) return;   // 教學鎖定中，Esc 也不收合
+    const opener = buttons.find(button => button.getAttribute("data-mtab") === activeTab);
+    apply(null);
+    if (opener && view.getClientRects().length) opener.focus({ preventScroll: true });
   });
   syncPlacement();
   apply(null);
+  // 教學（js/tutorial.js）在窄螢幕需要真的切到 [熔合] 分頁，才能高亮抽屜內的配方
+  battle.mobileTabApply = apply;
   if (mq && mq.addEventListener) {
     mq.addEventListener("change", () => { syncPlacement(); apply(null); });
   }

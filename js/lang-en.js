@@ -381,7 +381,7 @@ const LANG_EN = {
     "戰鬥情報": "Battle Intel",
     "被冰霜法師凍結：本回合不能放卡": "Frozen by the Frost Mage: You can't place cards this turn.",
     "本回合累計": "Turn Total",
-    "怪物特性": "Monster Trait",
+    "怪物特性": "MONSTER TRAITS",
     /* 怪物特性分卡：精簡規則、破局對策與操作提示 */
     "無特殊機制": "No Special Mechanic",
     "按一般流程安排輸出與格擋。": "Plan damage and Block as usual.",
@@ -400,6 +400,8 @@ const LANG_EN = {
     "每回合隨機減半 1 張骰子牌": "Halves 1 Random Die per Turn",
     "預留第二張輸出牌，別把傷害全押在一張骰子。": "Keep a backup damage card instead of relying on one die.",
     "[點擊展開對策]": "[Click for Tip]",
+    "[點擊卡片展開對策]": "[Tap card to view tips]",
+    "[點擊卡片收合對策]": "[Tap card to hide tips]",
     "戰報": "Battle Log",
     "戰後商店": "Post-Battle Shop",
     "重新進貨": "Restock",
@@ -806,36 +808,38 @@ const LANG_EN = {
       "**DAMAGE** on the right is this turn's total; open the **Battle Log** at the top right to review. Blue and red cards stay on the board — and cards placed next to them can **Fuse** into an upgrade!",
     "第一步：點擊發光的 **藍色數字卡**，卡上的數字就是傷害！":
       "Step 1: tap the glowing **blue die card** — the number on it is the damage!",
-    "第二步：點 **白色空格** 放牌（**紫格**是敵人，現在放牌不會被偷襲）。按攻擊前都能隨時拖曳換位，或拖回下方手牌區收回！":
-      "Step 2: tap a **white empty cell** to place it (**purple cells** are enemies; placing now is safe). Before you confirm, drag to swap or drag back to the hand to take it back!",
+    "第二步：點 **空格** 放牌（**紫格**是敵人，現在放牌不會被偷襲）。按攻擊前都能隨時拖曳換位，或拖回下方手牌區收回！":
+      "Step 2: tap an **empty cell** to place it (**purple cells** are enemies; placing now is safe). Before you confirm, drag to swap or drag back to the hand to take it back!",
     "點選發光的 **紅色輔助卡**（放到棋盤才能繼續下一步）！它會讓 **上下左右** 相鄰的卡片傷害變高。":
       "Tap the glowing **red support card** (place it on the board to advance)! It raises the damage of cards **orthogonally adjacent** to it.",
-    "把 **紅色輔助卡** 放到藍卡 **上下左右** 相鄰的 **白色空格**（注意：它也會強化旁邊的敵人，請遠離 **紫格敵人**）！":
-      "Place the **red support card** on a **white empty cell** **orthogonally adjacent** to your blue card (careful — it buffs nearby enemies too, so keep away from **purple enemies**)!",
+    "把 **紅色輔助卡** 放到藍卡 **上下左右** 相鄰的 **空格**（注意：它也會強化旁邊的敵人，請遠離 **紫格敵人**）！":
+      "Place the **red support card** on an **empty cell** **orthogonally adjacent** to your blue card (careful — it buffs nearby enemies too, so keep away from **purple enemies**)!",
     "點選發光的 **白色「狙擊」物品卡**（放到棋盤才能繼續下一步）！放上場這回合全場總傷變 **×1.5**。":
       "Tap the glowing **white \"Snipe\" item card** (place it on the board to advance)! This turn's total damage becomes **×1.5**.",
-    "點棋盤任何 **白色空格** 放下「狙擊」物品卡（結算後會消耗並從牌組移除）！":
-      "Tap any **white empty cell** on the board to place the \"Snipe\" item (it is permanently removed after the attack resolves)!",
+    "點棋盤任何 **空格** 放下「狙擊」物品卡（結算後會消耗並從牌組移除）！":
+      "Tap any **empty cell** on the board to place the \"Snipe\" item (it is permanently removed after the attack resolves)!",
     "準備好了就按「**確認攻擊**」！每張卡會自動打離它最近的敵人，多出來的傷害會當場轉彎打下一隻怪！":
       "When ready, press **Confirm Attack**! Each card hits the nearest enemy automatically, and excess damage bends onto the next monster!",
     "敵人還沒死！把剩下的手牌補上去（兩張可**熔合**的卡放**上下左右**相鄰會合體變強，配方看左上角），再按「**確認攻擊**」！已使用的物品卡不會回到手牌。":
       "The enemy is still alive! Fill in the rest of your hand (two fusable cards placed **orthogonally adjacent** **Fuse** into a stronger card — see the recipe panel at the top left), then press **Confirm Attack** again to finish it! Used items do not return to your hand.",
     "**藍色**＝留場攻擊、**紅色**＝強化上下左右（小心照到敵人）、**白色**＝放盤生效後永久移除；相鄰同類卡放一起還能**熔合**變強！":
       "**Blue** = stays and attacks, **Red** = buffs orthogonal neighbors (mind the enemies), **White** = activates on the board and is permanently removed after use — and matching cards placed next to each other **Fuse** into something stronger!",
-    "左上角數字＝**AP（生命值）**，放牌不扣 AP，按確認結算與挨打才會扣；歸零前清場即過關！":
-      "The number at the **top left** is your **AP (HP)**. Placing cards costs nothing; only confirming the attack and taking hits spend it. Clear the board before it hits zero!",
+    "左上角數字＝**HP（生命值）**，放牌不扣 HP，按確認結算與挨打才會扣；歸零前清場即過關！":
+      "The number at the **top left** is your **HP**. Placing cards costs nothing; only confirming the attack and taking hits spend it. Clear the board before it hits zero!",
+    "頂部狀態欄紅心數字＝**HP（生命值）**，放牌不扣 HP，按確認結算與挨打才會扣；歸零前清場即過關！":
+      "The heart number in the **top status bar** is your **HP**. Placing cards costs nothing; only confirming the attack and taking hits spend it. Clear the board before it hits zero!",
     "第一戰過關！接下來進入**第二場教學戰**，燈燈教你把兩張卡**熔合**成更強的新卡！":
       "First battle cleared! Next up is a **second tutorial battle** where I'll show you how two cards **Fuse** into a stronger one!",
     "先看左上角！這裡會列出手牌的**可熔合配方**：兩張 **「7」** 相鄰就會合體升級！":
       "Look at the top left first! It lists your hand's **fusion recipe**: two **7**s placed adjacent will fuse and upgrade!",
     "先點選（或拖曳）發光的 **「7」數字卡**（本關先放這兩張可熔合卡）！":
       "Tap (or drag) a glowing **7 die card** first (this battle starts with these two fusable cards)!",
-    "把第一張 **「7」卡** 放到棋盤任何 **白色空格**！":
-      "Place the first **7 card** onto any **white empty cell** on the board!",
+    "把第一張 **「7」卡** 放到棋盤任何 **空格**！":
+      "Place the first **7 card** onto any **empty cell** on the board!",
     "再點選（或拖曳）第二張 **「7」卡**，準備放到剛才那張 **上下左右** 相鄰格！":
       "Now tap (or drag) the second **7 card** to place **orthogonally adjacent** to the first!",
-    "放到第一張「7」卡 **上下左右** 相鄰的 **白色空格**，看到合體預覽線就代表排對位置囉！":
-      "Place it on a **white empty cell** **orthogonally adjacent** to the first 7 — once you see the fusion preview line, you're set!",
+    "放到第一張「7」卡 **上下左右** 相鄰的 **空格**，看到合體預覽線就代表排對位置囉！":
+      "Place it on an **empty cell** **orthogonally adjacent** to the first 7 — once you see the fusion preview line, you're set!",
     "排好就按「**確認攻擊**」！結算時兩張卡先**熔合升級**，對敵方全體打出**合體瞬發濺射**（下限和＋樓層輪次微加成），再補超高傷害！":
       "When set, press **Confirm Attack**! The two cards **Fuse** first, splash **fusion burst** damage to every enemy (the sum of both cards' minimums, slightly boosted by floor, round and chained fusions), then follow up with huge damage!",
     "敵人還沒倒！把剩下的卡補上棋盤，再按一次「**確認攻擊**」收尾！":
@@ -844,6 +848,40 @@ const LANG_EN = {
       "A **fusion recipe** just lit up at the top left! Place those two cards **orthogonally adjacent** and press **Confirm Attack** to merge them into something stronger!",
     "歡迎來到地城地圖！點選相鄰節點前進：戰鬥、**精英**、商店、鍛造、**聖泉**、競技、休息，最後挑戰 **BOSS**！":
       "Welcome to the dungeon map! Pick an adjacent node to advance: Battle, **Elite**, Shop, Forge, **Shrine**, Arena, Rest — and finally the **BOSS**!",
+
+    /* v1.8.0：無游標觸控版（手機／平板）教學文案——與 js/tutorial.js TUTORIAL_TEXT_TOUCH 同步 */
+    "頂部狀態欄會顯示本回合總傷，點上方紅色「乘區·戰報」抽屜可回顧戰況。場上的藍、紅卡會**留在原地**，也能和相鄰新卡**熔合**升級！":
+      "The **top status bar** shows this turn's total damage — open the red **Multiplier · Log** drawer at the top to review. Blue and red cards **stay on the board**, and cards placed next to them can **Fuse** into an upgrade!",
+    "第一步：輕點下方發光的 **藍色數字卡**，卡上的數字就是傷害！":
+      "Step 1: tap the glowing **blue die card** at the bottom — the number on it is the damage!",
+    "第二步：點棋盤上的 **空格** 放牌（**紫格**是敵人，現在放牌不會被偷襲）。按攻擊前點已放卡牌可選取換位，或點手牌區收回！":
+      "Step 2: tap an **empty cell** on the board to place it (**purple cells** are enemies; placing now is safe). Before you confirm, tap a placed card to swap or tap hand to return it!",
+    "輕點下方發光的 **紅色輔助卡**（放到棋盤才能繼續下一步）！它會讓 **上下左右** 相鄰的卡片傷害變高。":
+      "Tap the glowing **red support card** at the bottom (place it on the board to advance)! It raises the damage of cards **orthogonally adjacent** to it.",
+    "點選藍卡 **上下左右** 相鄰的 **空格** 放下紅色輔助卡（注意：它也會強化旁邊的敵人，請遠離 **紫格敵人**）！":
+      "Tap an **empty cell** **orthogonally adjacent** to your blue card to place the red support card (careful — it buffs nearby enemies too, so keep away from **purple enemies**)!",
+    "輕點下方發光的 **白色「狙擊」物品卡**（放到棋盤才能繼續下一步）！放上場這回合全場總傷變 **×1.5**。":
+      "Tap the glowing **white \"Snipe\" item card** at the bottom (place it on the board to advance)! This turn's total damage becomes **×1.5**.",
+    "準備好了就點右下角「**確認攻擊**」！每張卡會自動打離它最近的敵人，多出來的傷害會當場轉彎打下一隻怪！":
+      "When ready, tap **Confirm Attack** at the bottom right! Each card hits the nearest enemy automatically, and excess damage bends onto the next monster!",
+    "敵人還沒死！把剩下的手牌補上去（兩張可**熔合**的卡放**上下左右**相鄰會合體變強，點上方「熔合」抽屜可看配方），再點「**確認攻擊**」！已使用的物品卡不會回到手牌。":
+      "The enemy is still alive! Fill in the rest of your hand (two fusable cards placed **orthogonally adjacent** **Fuse** into a stronger card — tap the **Fusion** drawer at the top to see the recipe), then tap **Confirm Attack** again! Used items do not return to your hand.",
+    "先看上方紅色「熔合」抽屜！這裡會列出手牌的**可熔合配方**：兩張 **「7」** 相鄰就會合體升級！":
+      "Look at the red **Fusion** drawer at the top first! It lists your hand's **fusion recipes**: two **7**s placed adjacent will fuse and upgrade!",
+    "先輕點下方發光的 **「7」數字卡**（本關先放這兩張可熔合卡）！":
+      "Tap a glowing **7 die card** at the bottom first (this battle starts with these two fusable cards)!",
+    "點棋盤任何 **空格**，放下第一張 **「7」卡**！":
+      "Tap any **empty cell** on the board to place the first **7 card**!",
+    "再輕點下方第二張 **「7」卡**，準備放到剛才那張 **上下左右** 相鄰格！":
+      "Now tap the second **7 card** at the bottom, ready to place it **orthogonally adjacent** to the first!",
+    "點第一張「7」卡 **上下左右** 相鄰的 **空格**，看到合體預覽線就代表排對位置囉！":
+      "Tap an **empty cell** **orthogonally adjacent** to the first 7 — once you see the fusion preview line, you're set!",
+    "排好就點「**確認攻擊**」！結算時兩張卡先**熔合升級**，對敵方全體打出**合體瞬發濺射**（下限和＋樓層輪次微加成），再補超高傷害！":
+      "When set, tap **Confirm Attack**! The two cards **Fuse** first, splash **fusion burst** damage to every enemy (the sum of both cards' minimums, slightly boosted by floor, round and chained fusions), then follow up with huge damage!",
+    "敵人還沒倒！把剩下的卡補上棋盤，再點一次「**確認攻擊**」收尾！":
+      "The enemy is still up! Fill the board with your remaining cards and tap **Confirm Attack** again to finish it!",
+    "上方「熔合」抽屜亮起**可熔合配方**囉！把這兩張卡放在**上下左右**相鄰格，點「**確認攻擊**」就會合體變強！":
+      "A **fusion recipe** just lit up in the **Fusion** drawer at the top! Place those two cards **orthogonally adjacent** and tap **Confirm Attack** to merge them into something stronger!",
 
     /* Confirmations, deck actions, and card previews */
     "確定": "Confirm",

@@ -44,6 +44,31 @@ function bindGuardedClick(id, handler, cooldownMs = 350) {
   });
 }
 
+let pendingConfirmWait = null;
+function onceCancelable(el, ev, ms) {
+  let timer = null, listener = null, settled = false, resolveWait;
+  const promise = new Promise(resolve => { resolveWait = resolve; });
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    if (timer) clearTimeout(timer);
+    if (el && listener && el.removeEventListener) el.removeEventListener(ev, listener);
+    resolveWait();
+  };
+  listener = e => {
+    if (e && e.target !== el) return;
+    if (ev === "transitionend" && e && e.propertyName && e.propertyName !== "transform" && e.propertyName !== "top") return;
+    finish();
+  };
+  const waitMs = Math.max(0, Number(ms) || 0);
+  if (!el || !el.addEventListener || waitMs === 0) finish();
+  else {
+    el.addEventListener(ev, listener);
+    timer = setTimeout(finish, waitMs);
+  }
+  return { promise, cancel: finish };
+}
+
 {
   document.getElementById("tech-mulligan-btn")?.addEventListener("click", performOpeningMulligan);
   const confirmBtn = document.getElementById("confirm-btn");
@@ -53,6 +78,7 @@ function bindGuardedClick(id, handler, cooldownMs = 350) {
     const placed = battle.board.flat().filter(Boolean).length;
     if (placed === 0) { log("請先放至少一張卡！"); return; }
     battle.phase = "SETTLING";
+    log("攻擊已受理，正在結算…");
     const wasDown = typeof isBoardDown === "function" && isBoardDown();
     setBoardLift(false);   // v1.5.2 確認攻擊 → 自動放下棋盤（交鋒舞台：敵棋跳出並排）
     if (wasDown) {
@@ -61,24 +87,15 @@ function bindGuardedClick(id, handler, cooldownMs = 350) {
     }
     const battleView = document.getElementById("battle-view");
     const stageEl = battleView && battleView.querySelector ? battleView.querySelector(".board-stage") : null;
-    let fired = false;
-    let fallbackTimer = null;
-    const onEnd = (e) => {
-      if (!e || e.target !== stageEl) return;
-      if (e.propertyName && e.propertyName !== "transform" && e.propertyName !== "top") return;
-      runAttack();
-    };
-    const runAttack = () => {
-      if (fired) return;
-      fired = true;
-      clearTimeout(fallbackTimer);
-      if (stageEl && stageEl.removeEventListener) stageEl.removeEventListener("transitionend", onEnd);
+    const skipWait = typeof OPTIONS !== "undefined" && (OPTIONS.settlement === "quick" || OPTIONS.reducedMotion);
+    if (pendingConfirmWait) pendingConfirmWait.cancel();
+    const wait = onceCancelable(stageEl, "transitionend", skipWait ? 0 : 470);
+    pendingConfirmWait = wait;
+    wait.promise.then(() => {
+      if (pendingConfirmWait !== wait) return;
+      pendingConfirmWait = null;
       confirmAttack();
-    };
-    if (stageEl && stageEl.addEventListener) {
-      stageEl.addEventListener("transitionend", onEnd);
-    }
-    fallbackTimer = setTimeout(runAttack, 470);
+    });
   });
 }
 // v1.5.2 棋盤拿起（佈陣）／放下（交鋒）視角切換鈕

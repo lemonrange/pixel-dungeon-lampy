@@ -196,3 +196,67 @@
   0%, 100% { opacity: .86; transform: scale(1); }
   50%      { opacity: 1; transform: scale(1.02); }
 }
+
+/* Battle Drop: keep sprites and every badge inside the space below the HUD. */
+#battle-view.is-gauntlet .cell.enemy-pawn .ep-fig .enemy-atk { border-radius: 0 !important; }
+#battle-view.is-gauntlet .cell.enemy-pawn .ep-fig.ep-hit { animation-name: epStageHitShakeX; }
+@keyframes epStageHitShakeX {
+  0%, 100% { transform: translate(var(--enemy-position-x), var(--enemy-position-y)) scale(var(--enemy-figure-scale, 1)); }
+  25% { transform: translate(calc(var(--enemy-position-x) - 4px), var(--enemy-position-y)) scale(var(--enemy-figure-scale, 1)); }
+  75% { transform: translate(calc(var(--enemy-position-x) + 4px), var(--enemy-position-y)) scale(var(--enemy-figure-scale, 1)); }
+}
+@media (min-width: 768px) {
+  #battle-view.is-gauntlet .board-stage {
+    transform: translateY(100px) perspective(1100px) rotateX(10deg) scale(.98);
+  }
+  #battle-view.is-gauntlet .cell.enemy-pawn .ep-fig {
+    --enemy-figure-scale: .85;
+    --enemy-position-x: var(--ep-dx, 0px);
+    --enemy-position-y: calc(var(--battle-enemy-lift) + 3px + var(--battle-board-gap));
+    align-items: flex-end;
+    transform: translate(var(--enemy-position-x), var(--enemy-position-y)) scale(var(--enemy-figure-scale));
+    transform-origin: center bottom;
+  }
+  #battle-view.is-gauntlet .cell.enemy-pawn .ep-fig > :is(svg, .px-icon) { width: 48px; height: 48px; }
+  #battle-view.is-gauntlet .cell.enemy-pawn .ep-fig .enemy-atk {
+    top: auto;
+    bottom: 48px;
+    border-radius: 0 !important;
+    transform: translateX(50%);
+  }
+  #battle-view.is-gauntlet .ep-fig .enemy-atk .ep-atk-main { padding: 3px 5px; font-size: 16px !important; }
+  #battle-view.is-gauntlet .ep-fig .enemy-atk .ep-atk-base { padding: 3px 4px; font-size: 9px !important; }
+  #battle-view.is-gauntlet .ep-fig .ep-status { top: auto; bottom: 76px; gap: 1px; margin: 0; }
+  #battle-view.is-gauntlet .ep-fig .ep-status-tag { padding: 0 2px; font-family: inherit; font-size: 9px; line-height: 1; }
+  #battle-view.is-gauntlet .ep-fig .ep-status-more { position: absolute; top: 0; right: -12px; }
+}
+
+@media (width < 768px) {
+  #battle-view.is-gauntlet:has(.ep-stage-row) .board-stage {
+    transform: translateY(58px) perspective(1100px) rotateX(8deg) scale(.98);
+  }
+  #battle-view.is-gauntlet .cell.enemy-pawn.ep-stage-row .ep-fig {
+    --enemy-figure-scale: .72;
+    --enemy-position-x: var(--ep-dx, 0px);
+    --enemy-position-y: calc(var(--battle-enemy-lift) + 3px + var(--battle-board-gap));
+    align-items: flex-end;
+    transform: translate(var(--enemy-position-x), var(--enemy-position-y)) scale(var(--enemy-figure-scale));
+    transform-origin: center bottom;
+  }
+  #battle-view.is-gauntlet .cell.enemy-pawn.ep-stage-row .ep-fig > :is(svg, .px-icon) { width: 32px; height: 32px; }
+  #battle-view.is-gauntlet .cell.enemy-pawn.ep-stage-row .ep-fig .enemy-atk {
+    top: auto;
+    bottom: 32px;
+    border-radius: 0 !important;
+    transform: translateX(50%);
+  }
+  #battle-view.is-gauntlet .cell.enemy-pawn.ep-stage-row .ep-fig .ep-status { top: auto; bottom: 54px; gap: 1px; margin: 0; }
+  #battle-view.is-gauntlet .ep-stage-row .ep-status-tag { padding: 0 2px; font-family: inherit; font-size: 8px; line-height: 1; }
+  #battle-view.is-gauntlet .ep-stage-row .ep-status-more { position: absolute; top: 0; right: -12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #battle-view.is-gauntlet .board-stage,
+  #battle-view.is-gauntlet .cell.enemy-pawn .ep-fig { transition: none; }
+  #battle-view.is-gauntlet .cell.enemy-pawn .ep-fig.ep-hit { animation: none; }
+}

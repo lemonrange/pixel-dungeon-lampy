@@ -30,16 +30,21 @@ function numberFaceHtml(card) {
   return fitNumberHtml(content, shown, 26, false, "number-face");
 }
 
-function fitNumberHtml(content, measureValue, baseSize, compact, className) {
+function fitNumberHtml(content, measureValue, baseSize, compact, className, onBoard = false) {
   const shown = compact ? formatBoardNumber(measureValue) : String(measureValue);
-  const fontSize = fitNumberFontSize(shown, baseSize);
-  return `<span class="${className}" style="font-size:${fontSize}px">${content}</span>`;
+  const fontSize = onBoard ? fitBoardNumberFontSize(shown, baseSize) : fitNumberFontSize(shown, baseSize) + "px";
+  return `<span class="${className}" style="font-size:${fontSize}">${content}</span>`;
 }
 
 function fitNumberFontSize(value, baseSize) {
   const shown = String(value);
   const length = Array.from(shown).length;
   return Math.max(8, Math.round(baseSize * Math.min(1, 4 / Math.max(4, length))));
+}
+
+function fitBoardNumberFontSize(value, baseSize = 22) {
+  const ratio = (fitNumberFontSize(value, baseSize) / 22).toFixed(3);
+  return `max(8px, calc(var(--board-number-size, 22px) * ${ratio}))`;
 }
 
 function formatBoardNumber(value) {
@@ -167,7 +172,18 @@ function cardPreviewHtml(card) {
   if (card.type !== "number") return cardHtml(card);
   const low = card.min ?? card.value ?? "?";
   const high = card.max ?? card.value ?? "?";
-  return cardHtml({ ...card, value: low === high ? low : `${low}~${high}` });
+  const text = String(low === high ? low : `${low}~${high}`);
+  const len = Array.from(text).length;
+  const lv = card.level ? `<span class="lvl">★${card.level}</span>` : "";
+  const hint = diceHintParts(card);
+  const mirror = ["mirror", "omni_mirror", "dimension_mirror"].includes(card.dice);
+  const content = mirror ? pxInlineIcon("mirror") : text;
+  // 非升級畫面的後備字級（升級畫面由 style.css 的容器自適應 clamp 覆寫）
+  const fallbackSize = fitNumberFontSize(text, 26);
+  const charge = chargeTagHtml(card);
+  const hasCorner = Boolean(lv || hint.iconHtml || charge);   // 有星級／骰圖示／蓄能才預留頂部安全區
+  return `<div class="card number big preview-number${hint.famClass}${len >= 4 ? " preview-long" : ""}${hasCorner ? " has-corner" : ""}" data-len="${len}">` +
+    `<span class="number-face preview-face" style="font-size:${fallbackSize}px">${content}</span>${lv}${hint.iconHtml}${charge}</div>`;
 }
 
 /* ============================================================
@@ -393,18 +409,11 @@ function _populateEnemyPawnCell(cell, epPiece, r, c) {
 
   if (cell.style && cell.style.setProperty) {
     cell.style.setProperty("--r", r);
+    cell.style.setProperty("--c", c);
     const alive = (typeof aliveEnemyPieces === "function") ? aliveEnemyPieces().slice() : [];
-    if (alive.length >= 2) {
-      alive.sort((a, b) => (a.c - b.c) || (a.r - b.r));
-      const idx = alive.indexOf(epPiece);
-      if (idx >= 0) {
-        const step = alive.length >= 5 ? 80 : alive.length === 4 ? 84 : alive.length === 3 ? 88 : 96;
-        const stageX = (idx - (alive.length - 1) / 2) * step;
-        const dx = Math.round((2 - c) * 54 + stageX);
-        cell.className += " ep-spread";
-        cell.style.setProperty("--ep-dx", dx + "px");
-      }
-    }
+    alive.sort((a, b) => (a.c - b.c) || (a.r - b.r));
+    const enemyIndex = Math.max(0, alive.indexOf(epPiece));
+    _setEnemyWingPlacement(cell, c, enemyIndex, alive.length);
   }
 
   const epCut = (truePreviewCache && truePreviewCache.splashEach > 0 &&
@@ -423,6 +432,19 @@ function _populateEnemyPawnCell(cell, epPiece, r, c) {
   cell.setAttribute("data-tip-grid", _enemyPawnTipGrid(epPiece, atk, auraHit, epCut, isLethal));
 }
 
+function _setEnemyWingPlacement(cell, c, index, count = 1) {
+  if (!cell || !cell.classList || !cell.style || !cell.style.setProperty) return;
+  const total = Math.max(1, count);
+  const slot = Math.min(total - 1, Math.max(0, Number(index) || 0));
+  const offset = 2 - c + (slot - (total - 1) / 2) * (5 / total);
+  cell.classList.add(total === 1 ? "ep-wing-left" : "ep-stage-row");
+  if (total > 1) cell.classList.add("ep-spread");
+  cell.style.setProperty("--ep-dx",
+    `calc(${offset} * (100% + 6px + var(--battle-board-gap)))`);
+  cell.style.setProperty("--ep-mobile-center-dx",
+    `calc((2 - ${c}) * (100% + 6px + var(--battle-board-gap)))`);
+}
+
 function _populatePlayerCell(cell, card, r, c, isAnchor, cellHint, effByCell, displayMode) {
   let liveDesc = "";
   if (cell.style) cell.style.fontSize = "";
@@ -438,17 +460,17 @@ function _populatePlayerCell(cell, card, r, c, isAnchor, cellHint, effByCell, di
         cell.classList.add("buffed");
         if (displayMode === "arrow") {
           const arrowValue = formatBoardNumber(raw) + "→" + formatBoardNumber(shown);
-          cell.innerHTML = cellHint.iconHtml + `<span class="val-arrow">${fitNumberHtml(arrowValue, arrowValue, 15, false, "val-arrow-text")}</span>`;
+          cell.innerHTML = cellHint.iconHtml + `<span class="val-arrow">${fitNumberHtml(arrowValue, arrowValue, 15, false, "val-arrow-text", true)}</span>`;
         } else if (displayMode === "plain") {
-          cell.style.fontSize = fitNumberFontSize(formatBoardNumber(shown), 22) + "px";
+          cell.style.fontSize = fitBoardNumberFontSize(formatBoardNumber(shown));
           if (cellHint.iconHtml) cell.innerHTML = cellHint.iconHtml + formatBoardNumber(shown);
           else cell.textContent = formatBoardNumber(shown);
         } else {
-          cell.innerHTML = cellHint.iconHtml + `<span class="val-eff">${fitNumberHtml(formatBoardNumber(shown), shown, 22, true, "board-number")}</span><span class="val-raw">${fitNumberHtml(formatBoardNumber(raw), raw, 9, true, "board-number")}</span>`;
+          cell.innerHTML = cellHint.iconHtml + `<span class="val-eff">${fitNumberHtml(formatBoardNumber(shown), shown, 22, true, "board-number", true)}</span><span class="val-raw">${fitNumberHtml(formatBoardNumber(raw), raw, 9, true, "board-number", true)}</span>`;
         }
         liveDesc = ` ／ 本回合實際 ${shown}`;
       } else {
-        cell.style.fontSize = fitNumberFontSize(formatBoardNumber(shown), 22) + "px";
+        cell.style.fontSize = fitBoardNumberFontSize(formatBoardNumber(shown));
         if (cellHint.iconHtml) cell.innerHTML = cellHint.iconHtml + formatBoardNumber(shown);
         else cell.textContent = formatBoardNumber(shown);
       }
@@ -509,7 +531,11 @@ function buildBoardCell(r, c, effByCell, displayMode) {
   if (card && card.owner === "enemy") {
     cell.className += " enemy-pawn";
     const atk = card.value != null ? formatBoardNumber(card.value) : "?";
-    if (cell.style && cell.style.setProperty) cell.style.setProperty("--r", r);
+    if (cell.style && cell.style.setProperty) {
+      cell.style.setProperty("--r", r);
+      cell.style.setProperty("--c", c);
+      _setEnemyWingPlacement(cell, c, c < 2 ? 0 : 1);
+    }
     cell.innerHTML = `<span class="ep-fig">${pxSvg(card.icon || "monster")}<span class="enemy-atk">${atk}</span></span>`;
     cell.setAttribute("data-desc",
       `${card.name || "敵方棋子"}：攻擊力 ${atk}（受機制卡無差別光環波及時數值會變）`);
@@ -599,9 +625,6 @@ let fieldFusePreviewKey = "";
 let fusionHintsRaf = 0;
 let battlePaintRaf = 0;
 let truePreviewCache = null;
-let multZonePref = null;
-let multZoneBound = false;
-const MULT_ZONE_KEY = "pd_mult_zone";
 let handElByIndex = {};
 let fuseHintGlowEls = [];
 let fuseHintPinEls = [];
@@ -736,9 +759,9 @@ function positionFieldFusePreview(x, y) {
   panel.style.transform = "translate3d(" + left + "px, " + top + "px, 0)";
 }
 
-function showFieldFusePreview(card, r, c, x, y) {
+function showFieldFusePreview(card, r, c, x, y, base) {
   if (battle.animating || battle.gameOver) { hideFieldFusePreview(); return; }
-  const info = previewFieldFusionAt(card, r, c);
+  const info = previewFieldFusionAt(card, r, c, base);
   if (!info) { hideFieldFusePreview(); return; }
   const key = r + "," + c + "|" + cardDesc(info.a) + "→" + cardDesc(info.res.card);
   if (fieldFusePreviewEl && fieldFusePreviewKey === key) {
@@ -864,55 +887,24 @@ function activeMultZones() {
   return out;
 }
 
-function multZoneEnabled() {
-  if (multZonePref !== null) return multZonePref;
-  let raw = "1";
-  try {
-    if (typeof localStorage !== "undefined" && localStorage) {
-      raw = localStorage.getItem(MULT_ZONE_KEY) || "1";
-    }
-  } catch (e) { raw = "1"; }
-  multZonePref = raw !== "0";
-  return multZonePref;
-}
-
-function setMultZoneEnabled(on) {
-  multZonePref = !!on;
-  try {
-    if (typeof localStorage !== "undefined" && localStorage) {
-      localStorage.setItem(MULT_ZONE_KEY, on ? "1" : "0");
-    }
-  } catch (e) { /* 沒有儲存權限就只在本次戰鬥內生效 */ }
-  paintMultZone();
-}
-
-function bindMultZoneToggle() {
-  if (multZoneBound) return;
-  const btn = document.getElementById("mult-zone-toggle");
-  if (!btn || !btn.addEventListener) return;
-  multZoneBound = true;
-  btn.addEventListener("click", () => setMultZoneEnabled(!multZoneEnabled()));
-}
-
 function paintMultZone() {
   const bar = document.getElementById("mult-zone-bar");
   if (!bar || !bar.classList) return;
   const T = (text) => typeof I18N !== "undefined" && I18N ? I18N.t(text) : text;
-  const on = multZoneEnabled();
   bar.classList.remove("hidden");
-  const btn = document.getElementById("mult-zone-toggle");
-  if (btn) btn.textContent = T(on ? "乘區：開" : "乘區：關");
   const chips = document.getElementById("mult-zone-chips");
   const list = document.getElementById("mult-zone-chip-list");
   if (!chips || !list) return;
-  if (on) {
-    const zones = activeMultZones();
-    const markup = zones.length
-      ? zones.map(z => `<span class="mult-chip is-on">${T(z.label)} <b>${z.val}</b></span>`).join("")
-      : `<span class="mult-chip">${T("無乘區")}</span>`;
-    if (list.innerHTML !== markup) list.innerHTML = markup;
-  }
-  setUiFoldOpen(chips, on, btn);
+  const zones = activeMultZones();
+  const markup = zones.length
+    ? zones.map(z => `<span class="mult-chip is-on">${T(z.label)} <b>${z.val}</b></span>`).join("")
+    : `<span class="mult-chip">${T("無乘區")}</span>`;
+  if (list.innerHTML !== markup) list.innerHTML = markup;
+  // 常駐展開：不再有開關狀態，明細永遠完整呈現
+  chips.classList.remove("collapsed");
+  chips.classList.add("expanded");
+  chips.removeAttribute("inert");
+  chips.setAttribute("aria-hidden", "false");
 }
 
 function paintPreBattleZones() {
@@ -1320,19 +1312,31 @@ function renderMonsterTraitBoard(preview) {
     (state ? ' trait-mini-' + state : '') + '">' + content + '</span>').join("");
 }
 
+function updateMonsterTraitHint(el) {
+  const title = document.querySelector("#side-trait-card .side-title");
+  if (!title) return;
+  let hint = title.querySelector(".trait-tap-hint");
+  if (!hint) {
+    hint = document.createElement("span");
+    hint.className = "trait-tap-hint";
+    title.appendChild(hint);
+  }
+  const hasTips = !!(el && el.querySelector(".trait-board-row button.trait-row-head"));
+  hint.hidden = !hasTips;
+  hint.textContent = hasTips && el.querySelector(".trait-board-row.expanded")
+    ? "[點擊卡片收合對策]"
+    : "[點擊卡片展開對策]";
+  if (typeof I18N !== "undefined" && I18N.apply) I18N.apply(hint);
+}
+
 function renderMonsterTrait(el, types) {
   el.classList.toggle("trait-motion-off", typeof feedbackMotionOff === "function" && feedbackMotionOff());
+  updateMonsterTraitHint(el);
   const signature = [run.cycle, run.layer, ...types].join("/");
   const current = el._monsterTraitLayout;
   if (current && current.run === run && current.battle === battle && current.signature === signature) return;
 
   const content = document.createDocumentFragment();
-  if (types.some(type => MONSTER_TRAIT_CARD_COPY[type])) {
-    const hint = document.createElement("span");
-    hint.className = "trait-tap-hint";
-    hint.textContent = "[點擊展開對策]";
-    content.appendChild(hint);
-  }
   types.forEach((type, index) => {
     const [rule, advice, preview] = MONSTER_TRAIT_CARD_COPY[type] || [MONSTER_TYPES[type].desc, "", ""];
     const row = document.createElement("span");
@@ -1352,7 +1356,7 @@ function renderMonsterTrait(el, types) {
       const caret = document.createElement("span");
       caret.className = "trait-caret";
       caret.setAttribute("aria-hidden", "true");
-      caret.textContent = "▸";
+      caret.textContent = "▶";
       head.appendChild(caret);
       head.type = "button";
       head.setAttribute("aria-expanded", "false");
@@ -1361,8 +1365,9 @@ function renderMonsterTrait(el, types) {
       row.onclick = () => {
         const expanded = row.classList.toggle("expanded");
         head.setAttribute("aria-expanded", String(expanded));
-        caret.textContent = expanded ? "▾" : "▸";
+        caret.textContent = expanded ? "▼" : "▶";
         tip.hidden = !expanded;
+        updateMonsterTraitHint(el);
       };
     }
     content.appendChild(row);
@@ -1591,24 +1596,16 @@ function renderBattleSide() {
   }
 }
 
-function fitHandRow(row) {
-  if (!row || !row.style || !row.style.setProperty) return;
-  const count = row.children ? row.children.length : 0;
-  if (!count) return;
-  const MAXW = 472;
-  const w = Math.max(44, Math.min(60, Math.floor((MAXW - 4 * (count - 1)) / count)));
-  row.style.setProperty("--cw", w + "px");
-  if (row.classList) row.classList.toggle("crowded", w < 60);
-}
-
 function _renderHandCards() {
   const blueRow = document.getElementById("hand-blue");
   const redRow = document.getElementById("hand-red");
   if (blueRow) blueRow.innerHTML = "";
   if (redRow) redRow.innerHTML = "";
   handElByIndex = {};
+  const totalSlots = Math.max(10, Math.ceil(battle.hand.length / 5) * 5);
   battle.hand.forEach((card, i) => {
     const div = document.createElement("div");
+    div.className = "hand-slot";
     const lv = card.level ? `<span class="lvl">★${card.level}</span>` : "";
     if (card.type === "number") {
       const hint = diceHintParts(card);
@@ -1636,9 +1633,14 @@ function _renderHandCards() {
     const row = card.type === "number" ? blueRow : redRow;
     if (row) row.appendChild(div);
   });
+  const slotHost = redRow || document.getElementById("hand");
+  for (let i = battle.hand.length; slotHost && i < totalSlots; i++) {
+    const slot = document.createElement("div");
+    slot.className = "empty-slot";
+    slot.setAttribute("aria-hidden", "true");
+    slotHost.appendChild(slot);
+  }
   battle.pendingDeal = false;
-  fitHandRow(blueRow);
-  fitHandRow(redRow);
   if (typeof updateHudDeck === "function") updateHudDeck();
 }
 
@@ -1650,7 +1652,6 @@ function renderBattle(opts) {
   renderMonsterInfo();
   const displayMode = (typeof OPTIONS !== "undefined" ? OPTIONS.display : "buffed");
   const boardEl = document.getElementById("board");
-  bindMultZoneToggle();
   if (o.handOnly) {
     refreshTargetableCells();
   } else {
@@ -1718,9 +1719,18 @@ function addDamageShown(amount, noteText) {
   if (noteText) battle.damageNote = noteText;
   renderDamagePanel();
   const total = document.getElementById("damage-total");
-  if (total && total.classList) {
-    total.classList.remove("bump");
-    void total.offsetWidth;
+  if (!total || !total.classList) return;
+  total.classList.remove("bump");
+  // 快速結算：只更新數字，不播 bump（低動效模式）
+  const quick = typeof OPTIONS !== "undefined" && OPTIONS.settlement === "quick";
+  if (typeof total.animate === "function" && !quick) {
+    if (total._bumpAnim) total._bumpAnim.cancel();   // 可取消的 transform 動畫：不再 void offsetWidth 強制重排
+    total._bumpAnim = total.animate(
+      [{ transform: "scale(1)" }, { transform: "scale(1.22)", color: "#d6253d", offset: 0.45 }, { transform: "scale(1)" }],
+      { duration: 220, easing: "ease-out" }
+    );
+  } else if (!quick) {
+    void total.offsetWidth;   // 舊瀏覽器後備：維持原 .bump class 行為
     total.classList.add("bump");
   }
 }

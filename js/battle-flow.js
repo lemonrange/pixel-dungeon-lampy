@@ -61,6 +61,7 @@ function settleMode() {
 }
 
 function animSleep(ms) {
+  if (typeof OPTIONS !== "undefined" && OPTIONS.reducedMotion) return Promise.resolve();
   const scaled = Math.max(0, Math.floor(ms * settleSpeedFactor()));
   if (scaled < 4) return Promise.resolve();
   return sleep(scaled);
@@ -90,8 +91,8 @@ function applyRollBoardDisplay(el, value) {
   if (floats.length && typeof el.appendChild === "function") {
     floats.forEach(node => el.appendChild(node));
   }
-  if (el.style && typeof fitNumberFontSize === "function") {
-    el.style.fontSize = fitNumberFontSize(text, 22) + "px";
+  if (el.style && typeof fitBoardNumberFontSize === "function") {
+    el.style.fontSize = fitBoardNumberFontSize(text);
   }
 }
 
@@ -716,34 +717,70 @@ function fieldMergePreviewPairs() {
   return out;
 }
 
-function previewFieldFusionAt(card, r, c) {
+/* 拖曳期間棋盤固定：先建一次「不含被拖卡」的基底配對快照，
+ * 之後每個懸停格只重算與被拖卡相鄰的配對（原實作每跨一格就整盤複製＋重掃）。 */
+function buildBasePairSnapshot() {
+  if (!battle.board) return null;
+  const N = CONFIG.gridSize;
+  const list = [];
+  for (let rr = 0; rr < N; rr++) {
+    for (let cc = 0; cc < N; cc++) {
+      for (let d = 0; d < 2; d++) {
+        const dr = d === 0 ? 0 : 1, dc = d === 0 ? 1 : 0;
+        const r2 = rr + dr, c2 = cc + dc;
+        if (r2 >= N || c2 >= N) { list.push(null); continue; }
+        const a = battle.board[rr][cc], b = battle.board[r2][c2];
+        if (!a || !b || a.owner === "enemy" || b.owner === "enemy") { list.push(null); continue; }
+        const res = findMerge(a, b);
+        const ok = res.ok && (res.kind === "recipe" || res.kind === "upgrade") &&
+          !(res.cost && ((res.cost.gold && run.gold < res.cost.gold) || (res.cost.act && run.act <= res.cost.act)));
+        list.push(ok ? { r: rr, c: cc, a, b, res } : null);
+      }
+    }
+  }
+  return { list };
+}
+
+function previewFieldFusionAt(card, r, c, base) {
   if (!card || battle.animating || battle.gameOver || !battle.board) return null;
   if (battle.phase === "SETTLING" || battle.fieldMergeUsed) return null;
   const chk = canPlaceAt(card, r, c);
   if (!chk.ok) return null;
   const N = CONFIG.gridSize;
-  const vb = [];
-  for (let rr = 0; rr < N; rr++) {
-    vb.push([]);
-    for (let cc = 0; cc < N; cc++) vb[rr].push(battle.board[rr][cc]);
-  }
-  shapeCells(card, r, c).forEach(p => { vb[p.r][p.c] = card; });
+  const near = new Set(shapeCells(card, r, c).map(p => p.r * N + p.c));
   const pairs = [];
+  const pushPair = (a, b, rr, cc) => {
+    if (!a || !b) return;
+    if (a.owner === "enemy" || b.owner === "enemy") return;
+    const res = findMerge(a, b);
+    if (!res.ok || (res.kind !== "recipe" && res.kind !== "upgrade")) return;
+    if (res.cost) {
+      if (res.cost.gold && run.gold < res.cost.gold) return;
+      if (res.cost.act && run.act <= res.cost.act) return;
+    }
+    pairs.push({ r: rr, c: cc, a, b, res });
+  };
   for (let rr = 0; rr < N; rr++) {
     for (let cc = 0; cc < N; cc++) {
-      for (const [dr, dc] of [[0, 1], [1, 0]]) {
+      for (let d = 0; d < 2; d++) {
+        const dr = d === 0 ? 0 : 1, dc = d === 0 ? 1 : 0;
         const r2 = rr + dr, c2 = cc + dc;
         if (r2 >= N || c2 >= N) continue;
-        const a = vb[rr][cc], b = vb[r2][c2];
-        if (!a || !b) continue;
-        if (a.owner === "enemy" || b.owner === "enemy") continue;
-        const res = findMerge(a, b);
-        if (!res.ok || (res.kind !== "recipe" && res.kind !== "upgrade")) continue;
-        if (res.cost) {
-          if (res.cost.gold && run.gold < res.cost.gold) continue;
-          if (res.cost.act && run.act <= res.cost.act) continue;
+        const n1 = near.has(rr * N + cc), n2 = near.has(r2 * N + c2);
+        if (!n1 && !n2) {
+          // 與被拖卡不相鄰的配對：拖曳期間棋盤不變，直接用快照結果
+          if (base) {
+            const cached = base.list[(rr * N + cc) * 2 + d];
+            if (cached) pairs.push(cached);
+          } else {
+            pushPair(battle.board[rr][cc], battle.board[r2][c2], rr, cc);
+          }
+          continue;
         }
-        pairs.push({ r: rr, c: cc, a, b, res });
+        if (n1 && n2) continue;   // 兩格都是被拖卡形狀格：近格原本必為空（canPlaceAt 保證），無既有配對
+        // 近格一側換成被拖卡，與原虛擬棋盤語意一致（n1 在前 → card 為 a）
+        if (n1) pushPair(card, battle.board[r2][c2], rr, cc);
+        else pushPair(battle.board[rr][cc], card, rr, cc);
       }
     }
   }
@@ -1569,6 +1606,39 @@ function _settlePostEffectsPhase(result) {
   }
 }
 
+function buildWavePlans(result, hitNumbers, effectiveNumber, extra, center) {
+  const waves = [{ det: null, sources: hitNumbers.map(n => ({ r: n.r, c: n.c, dmg: effectiveNumber(n) })) }];
+  if (extra > 0) waves[0].sources.push({ r: center, c: center, dmg: extra });
+  for (const det of (result.detonations || [])) {
+    waves.push({ det, sources: det.targets.map(t => ({ r: t.r, c: t.c, dmg: t.value })) });
+  }
+
+  // 模擬每波之間的存活血量，讓所有模式在任何演出前都得到相同的固定分配。
+  const simulated = (result.enemyPieces || []).filter(p => p.alive).map(p => ({
+    id: p.id, r: p.r, c: p.c, hp: p.hp,
+  }));
+  return waves.map(wave => {
+    const hits = [];
+    for (const source of wave.sources) {
+      let dmg = Math.max(0, Math.round(source.dmg));
+      while (dmg > 0) {
+        const alive = simulated.filter(p => p.hp > 0).sort((a, b) => {
+          const da = Math.abs(a.r - source.r) + Math.abs(a.c - source.c);
+          const db = Math.abs(b.r - source.r) + Math.abs(b.c - source.c);
+          return da - db || (a.r - b.r) || (a.c - b.c);
+        });
+        if (!alive.length) break;
+        const target = alive[0];
+        const applied = Math.min(dmg, target.hp);
+        target.hp -= applied;
+        hits.push({ pieceId: target.id, r: target.r, c: target.c, dmg: applied, srcR: source.r, srcC: source.c });
+        dmg -= applied;
+      }
+    }
+    return { det: wave.det, sources: wave.sources, hits };
+  });
+}
+
 async function _settlePlayerVolleyPhase(result, settleGen, mAvatar, pAvatar) {
   const boardEl = document.getElementById("board");
   const hitNumbers = result.numbers.filter(n => n.value > 0);
@@ -1580,19 +1650,68 @@ async function _settlePlayerVolleyPhase(result, settleGen, mAvatar, pAvatar) {
   const mode = settleMode();
   let dealt = 0, chainCount = 0, lastChainSource = null;
   const center = Math.floor(CONFIG.gridSize / 2);
+  const planningSnapshot = {
+    detonations: result.detonations,
+    enemyPieces: (battle.enemyPieces || []).map(p => ({ id: p.id, r: p.r, c: p.c, hp: p.hp, alive: p.alive })),
+  };
+  const plans = buildWavePlans(planningSnapshot, hitNumbers, effectiveNumber, extra, center);
 
   const volleyIntoPieces = async (plan) => {
+    const committed = plan.map(h => ({ ...h, dmg: h.dmg, applied: false }));
     const groups = new Map();
-    for (const h of plan) {
+    for (const h of committed) {
       if (!groups.has(h.pieceId)) groups.set(h.pieceId, []);
       groups.get(h.pieceId).push(h);
     }
-    for (const [pieceId, hits] of groups) {
+    // 先同步提交整波的數值；後續 DOM、舞台尺寸或光球來源不再影響傷害。
+    for (const h of committed) {
       if (battle.monsterHp <= 0) break;
-      const piece = (battle.enemyPieces || []).find(p => p.id === pieceId);
+      const piece = (battle.enemyPieces || []).find(p => p.id === h.pieceId);
       if (!piece || !piece.alive) continue;
+      const hpBefore = battle.monsterHp;
+      applyEnemyHpLoss(piece, h.dmg);
+      if (piece.hp <= 0) killEnemyPiece(piece);
+      syncMonsterHpFromPieces();
+      rememberLethalMonsterHud(hpBefore);
+      dealt += h.dmg;
+      addDamageShown(h.dmg);
+      h.applied = true;
+    }
+    updateBattleBars();
+
+    const appliedHits = committed.filter(h => h.applied);
+    const waveDamage = appliedHits.reduce((sum, h) => sum + h.dmg, 0);
+    if (!appliedHits.length || waveDamage <= 0) return;
+
+    if (mode === "single") {
+      const first = appliedHits[0];
+      const targetEl = cellEl(first.r, first.c) || mAvatar;
+      await flyOrb(boardEl, targetEl, { duration: 130, label: waveDamage, large: true });
+      floatNumber("monster-avatar", "-" + waveDamage, "damage");
+      sfx.play(waveDamage >= 15 ? "crit" : "hit");
+      if (targetEl && targetEl.classList) {
+        targetEl.classList.add("hit-react");
+        setTimeout(() => { if (targetEl.classList) targetEl.classList.remove("hit-react"); }, 240);
+      }
+      monsterHitReact(mAvatar, boardEl, waveDamage);
+      directionalShake(waveDamage, boardEl);
+      if (waveDamage >= 40) { hitstop(70); sfx.play("thump"); }
+      return;
+    }
+    if (mode !== "perCard") {
+      await animSleep(60);
+      floatNumber("monster-avatar", "-" + waveDamage, "damage");
+      sfx.play(waveDamage >= 15 ? "crit" : "hit");
+      return;
+    }
+
+    for (const [pieceId, hits] of groups) {
+      const groupHits = hits.filter(h => h.applied);
+      if (!groupHits.length) continue;
+      const piece = (battle.enemyPieces || []).find(p => p.id === pieceId);
+      if (!piece) continue;
       const pieceEl = cellEl(piece.r, piece.c);
-      const shots = hits.map(h => ({ el: cellEl(h.srcR, h.srcC), label: h.dmg, r: h.srcR, c: h.srcC }));
+      const shots = groupHits.map(h => ({ el: cellEl(h.srcR, h.srcC), label: h.dmg, r: h.srcR, c: h.srcC }));
       const last = shots.length - 1;
       const fx = beginBoardFx();
       await orbBarrage(shots, pieceEl || mAvatar, {
@@ -1601,24 +1720,15 @@ async function _settlePlayerVolleyPhase(result, settleGen, mAvatar, pAvatar) {
         speed: settleSpeedFactor(),
         onLand: (i) => {
           if (settleGen !== battle.animGen) return;
-          if (battle.monsterHp <= 0) return;
           const dmg = shots[i].label;
-          const hpBefore = battle.monsterHp;
-          applyEnemyHpLoss(piece, dmg);
-          if (piece.hp <= 0) killEnemyPiece(piece);
-          syncMonsterHpFromPieces();
-          rememberLethalMonsterHud(hpBefore);
-          dealt += dmg;
-          addDamageShown(dmg);
-          updateBattleBars();
-          if (pieceEl && pieceEl.classList) {
-            pieceEl.classList.add("hit-react");
-            setTimeout(() => { if (pieceEl.classList) pieceEl.classList.remove("hit-react"); }, 240);
-          }
           floatNumber("monster-avatar", "-" + dmg, "damage");
           chainCount++;
           sfx.play(dmg >= 15 ? "crit" : "hit", Math.min(1.6, 1 + Math.max(0, chainCount - 1) * 0.08));
           chainStep(chainCount, dmg >= 15);
+          if (pieceEl && pieceEl.classList) {
+            pieceEl.classList.add("hit-react");
+            setTimeout(() => { if (pieceEl.classList) pieceEl.classList.remove("hit-react"); }, 240);
+          }
           const sourceEl = shots[i].el;
           const priorSource = lastChainSource && lastChainSource.isConnected ? lastChainSource : null;
           lastChainSource = sourceEl;
@@ -1633,12 +1743,11 @@ async function _settlePlayerVolleyPhase(result, settleGen, mAvatar, pAvatar) {
             if (typeof floatBoardBadge === "function") floatBoardBadge(shots[i].r, shots[i].c, `連擊 ×${shownChain}`, "special");
             if (i === last) drawBoardFxPath(fx.svg, sourceEl, pieceEl || mAvatar, "board-fx-chain-beam", 0);
           }, i * 35);
-          if (i === last) clearBoardFx(fx, i * 35 + 420);
-          if (typeof monsterHitReact === "function" && pieceEl) monsterHitReact(pieceEl, shots[i].el, dmg);
+          if (typeof monsterHitReact === "function" && pieceEl) monsterHitReact(pieceEl, sourceEl, dmg);
           if (typeof applyHitForce === "function" && typeof forceTier === "function") {
             applyHitForce(forceTier(dmg, { maxHp: battle.monsterMaxHp }), document.getElementById("monster-hp-wrap"));
           }
-          directionalShake(dmg, shots[i].el);
+          directionalShake(dmg, sourceEl);
           if (dmg >= 40) { hitstop(70); sfx.play("thump"); }
           if (i === last && typeof fxImpact === "function") fxImpact(pieceEl || mAvatar, "berserk");
         },
@@ -1646,58 +1755,32 @@ async function _settlePlayerVolleyPhase(result, settleGen, mAvatar, pAvatar) {
       if (!piece.alive && typeof renderBoardCellsAt === "function") {
         renderBoardCellsAt(new Set([piece.r + "," + piece.c]));
       }
+      if (last >= 0) clearBoardFx(fx, last * 35 + 420);
       await animSleep(60);
     }
   };
 
-  if (mode === "perCard") {
-    const sources = hitNumbers.map(n => ({ r: n.r, c: n.c, dmg: effectiveNumber(n) }));
-    if (extra > 0) sources.push({ r: center, c: center, dmg: extra });
-    await volleyIntoPieces(planPieceHits(sources));
-    for (const det of (result.detonations || [])) {
-      if (battle.monsterHp <= 0) break;
-      det.sources.slice(0, 3).forEach(s => shockwave(cellEl(s.r, s.c), "berserk", 230));
-      const waveSources = det.targets.map(t => ({ r: t.r, c: t.c, dmg: t.value }));
-      const waveDmgSum = det.targets.reduce((s, t) => s + t.value, 0);
-      await volleyIntoPieces(planPieceHits(waveSources));
-      log(`第 ${det.wave} 波引爆：${det.targets.length} 張卡餘震，+${waveDmgSum} 傷害`);
-      await animSleep(200);
+  for (const plan of plans) {
+    if (battle.monsterHp <= 0) break;
+    if (plan.det && mode === "perCard") {
+      plan.det.sources.slice(0, 3).forEach(s => shockwave(cellEl(s.r, s.c), "berserk", 230));
     }
-  } else {
-    const sum = hitNumbers.reduce((s, n) => s + effectiveNumber(n), 0);
-    const oneHit = sum + extra + abyssNormalDamage(result.detonationDamage || 0);
-    if (oneHit > 0) {
-      const plan = planPieceHits([{ r: center, c: center, dmg: oneHit }]);
-      const first = plan[0];
-      const targetEl = (first && cellEl(first.r, first.c)) || mAvatar;
-      if (mode === "single") await flyOrb(boardEl, targetEl, { duration: 130, label: oneHit, large: true });
-      else await animSleep(60);
-      const hpBefore = battle.monsterHp;
-      applyPieceHits(plan);
-      rememberLethalMonsterHud(hpBefore);
-      dealt = oneHit;
-      addDamageShown(oneHit, "一次總結算");
-      updateBattleBars();
-      floatNumber("monster-avatar", "-" + oneHit, "damage");
-      sfx.play(oneHit >= 15 ? "crit" : "hit");
-      if (targetEl && targetEl.classList) {
-        targetEl.classList.add("hit-react");
-        setTimeout(() => { if (targetEl.classList) targetEl.classList.remove("hit-react"); }, 240);
-      }
-      monsterHitReact(mAvatar, boardEl, oneHit);
-      if (typeof applyHitForce === "function" && typeof forceTier === "function") {
-        applyHitForce(forceTier(oneHit, { maxHp: battle.monsterMaxHp, mult: battle.fusionMult }), document.getElementById("monster-hp-wrap"));
-      }
-      directionalShake(oneHit, boardEl);
-      if (oneHit >= 40) { hitstop(70); sfx.play("thump"); }
+    await volleyIntoPieces(plan.hits);
+    if (plan.det) {
+      const det = plan.det;
+      const waveDmgSum = det.targets.reduce((sum, t) => sum + t.value, 0);
+      log(`第 ${det.wave} 波引爆：${det.targets.length} 張卡餘震，+${waveDmgSum} 傷害`);
+      if (mode === "perCard") await animSleep(200);
+    } else if (mode === "single" && plan.hits.length) {
       await animSleep(180);
     }
+    if (battle.monsterHp <= 0) break;
   }
 
   if (reduction > 0 && dealt !== result.total) {
     log(`總計 ${dealt} 傷害（石像鬼減傷 -${reduction}/張）！怪物剩 ${battle.monsterHp} HP`);
   } else {
-    log(`總計 ${result.total} 傷害！怪物剩 ${battle.monsterHp} HP`);
+    log(`總計 ${dealt} 傷害！怪物剩 ${battle.monsterHp} HP`);
   }
   result.dealt = dealt;
   battle.damageNote = "本回合合計";
@@ -2034,6 +2117,7 @@ function _settleRoundCleanupAndRedraw(result) {
   drawCards(drawNeed);
   refreshItemHand();
   ensureNumberCardFloor();
+  ensureMechCardFloor();
   consumeChaosDrawPending();
   if (applyMonsterRoundStart()) return;
   relicsOnTurnStart();
@@ -2042,7 +2126,8 @@ function _settleRoundCleanupAndRedraw(result) {
   document.getElementById("confirm-btn").disabled = false;
   renderBattle();
   if (typeof checkpointBattle === "function") checkpointBattle();
-  showRoundBanner(battle.round + 1);
+  const instantBanner = typeof OPTIONS !== "undefined" && (OPTIONS.settlement === "quick" || OPTIONS.reducedMotion);
+  showRoundBanner(battle.round + 1, null, instantBanner ? 0 : undefined);
 }
 
 async function runAttackSettlement(result) {
@@ -2052,8 +2137,8 @@ async function runAttackSettlement(result) {
   battle.animating = true;
   setResolving(true);
 
-  await sleep(BOARD_DROP_MS);
-  await sleep(100);
+  await animSleep(BOARD_DROP_MS);
+  await animSleep(100);
   await playFieldMergeFx();
   await finalizeSplashFx();
 

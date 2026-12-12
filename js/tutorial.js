@@ -21,12 +21,12 @@ const TUTORIAL_TEXT = {
   stageTour: "右側 **DAMAGE** 是本回合總傷，右上**戰報**可往下滑回顧。" +
     "場上的藍、紅卡會**留在原地**，也能和相鄰新卡**熔合**升級！",
   pick: "第一步：點擊發光的 **藍色數字卡**，卡上的數字就是傷害！",
-  board: "第二步：點 **白色空格** 放牌（**紫格**是敵人，現在放牌不會被偷襲）。" +
+  board: "第二步：點 **空格** 放牌（**紫格**是敵人，現在放牌不會被偷襲）。" +
     "按攻擊前都能隨時拖曳換位，或拖回下方手牌區收回！",
   mech: "點選發光的 **紅色輔助卡**（放到棋盤才能繼續下一步）！它會讓 **上下左右** 相鄰的卡片傷害變高。",
-  mechBoard: "把 **紅色輔助卡** 放到藍卡 **上下左右** 相鄰的 **白色空格**（注意：它也會強化旁邊的敵人，請遠離 **紫格敵人**）！",
+  mechBoard: "把 **紅色輔助卡** 放到藍卡 **上下左右** 相鄰的 **空格**（注意：它也會強化旁邊的敵人，請遠離 **紫格敵人**）！",
   item: "點選發光的 **白色「狙擊」物品卡**（放到棋盤才能繼續下一步）！放上場這回合全場總傷變 **×1.5**。",
-  itemBoard: "點棋盤任何 **白色空格** 放下「狙擊」物品卡（結算後會消耗並從牌組移除）！",
+  itemBoard: "點棋盤任何 **空格** 放下「狙擊」物品卡（結算後會消耗並從牌組移除）！",
   confirm: "準備好了就按「**確認攻擊**」！每張卡會自動打離它最近的敵人，" +
     "多出來的傷害會當場轉彎打下一隻怪！",
   repeat: "敵人還沒死！把剩下的手牌補上去（兩張可**熔合**的卡放**上下左右**相鄰會合體變強，" +
@@ -35,9 +35,9 @@ const TUTORIAL_TEXT = {
   stage2Bridge: "第一戰過關！接下來進入**第二場教學戰**，燈燈教你把兩張卡**熔合**成更強的新卡！",
   s2Fuse1: "先看左上角！這裡會列出手牌的**可熔合配方**：兩張 **「7」** 相鄰就會合體升級！",
   s2Pick1: "先點選（或拖曳）發光的 **「7」數字卡**（本關先放這兩張可熔合卡）！",
-  s2Board1: "把第一張 **「7」卡** 放到棋盤任何 **白色空格**！",
+  s2Board1: "把第一張 **「7」卡** 放到棋盤任何 **空格**！",
   s2Pick2: "再點選（或拖曳）第二張 **「7」卡**，準備放到剛才那張 **上下左右** 相鄰格！",
-  s2Fuse2: "放到第一張「7」卡 **上下左右** 相鄰的 **白色空格**，看到合體預覽線就代表排對位置囉！",
+  s2Fuse2: "放到第一張「7」卡 **上下左右** 相鄰的 **空格**，看到合體預覽線就代表排對位置囉！",
   s2Fuse3: "排好就按「**確認攻擊**」！結算時兩張卡先**熔合升級**，對敵方全體打出**合體瞬發濺射**（下限和＋樓層輪次微加成），再補超高傷害！",
   s2Repeat: "敵人還沒倒！把剩下的卡補上棋盤，再按一次「**確認攻擊**」收尾！",
   fuseHint: "左上角亮起**可熔合配方**囉！把這兩張卡放在**上下左右**相鄰格，" +
@@ -45,6 +45,50 @@ const TUTORIAL_TEXT = {
   mapIntro: "歡迎來到地城地圖！點選相鄰節點前進：戰鬥、**精英**、商店、鍛造、" +
     "**聖泉**、競技、休息，最後挑戰 **BOSS**！",
 };
+
+/* v1.8.0：雙端自適應——有精準游標（桌機滑鼠）沿用原版文案；
+ *   無游標（手機／平板觸控）改寫成「輕點」動詞與頂部狀態欄／抽屜方位，
+ *   避免「拖曳」等無法用手指完成的指令。 */
+function tutorialHasFinePointer() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return true;
+  try {
+    return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  } catch (_) {
+    return true;
+  }
+}
+
+/* 觸控版僅列出與原版不同的步驟；未列出的（過場、地圖導覽、放白卡等）兩端一致。 */
+const TUTORIAL_TEXT_TOUCH = {
+  stageTour: "頂部狀態欄會顯示本回合總傷，點上方紅色「乘區·戰報」抽屜可回顧戰況。" +
+    "場上的藍、紅卡會**留在原地**，也能和相鄰新卡**熔合**升級！",
+  pick: "第一步：輕點下方發光的 **藍色數字卡**，卡上的數字就是傷害！",
+  board: "第二步：點棋盤上的 **空格** 放牌（**紫格**是敵人，現在放牌不會被偷襲）。" +
+    "按攻擊前點已放卡牌可選取換位，或點手牌區收回！",
+  mech: "輕點下方發光的 **紅色輔助卡**（放到棋盤才能繼續下一步）！它會讓 **上下左右** 相鄰的卡片傷害變高。",
+  mechBoard: "點選藍卡 **上下左右** 相鄰的 **空格** 放下紅色輔助卡（注意：它也會強化旁邊的敵人，請遠離 **紫格敵人**）！",
+  item: "輕點下方發光的 **白色「狙擊」物品卡**（放到棋盤才能繼續下一步）！放上場這回合全場總傷變 **×1.5**。",
+  confirm: "準備好了就點右下角「**確認攻擊**」！每張卡會自動打離它最近的敵人，" +
+    "多出來的傷害會當場轉彎打下一隻怪！",
+  repeat: "敵人還沒死！把剩下的手牌補上去（兩張可**熔合**的卡放**上下左右**相鄰會合體變強，" +
+    "點上方「熔合」抽屜可看配方），再點「**確認攻擊**」！已使用的物品卡不會回到手牌。",
+  s2Fuse1: "先看上方紅色「熔合」抽屜！這裡會列出手牌的**可熔合配方**：兩張 **「7」** 相鄰就會合體升級！",
+  s2Pick1: "先輕點下方發光的 **「7」數字卡**（本關先放這兩張可熔合卡）！",
+  s2Board1: "點棋盤任何 **空格**，放下第一張 **「7」卡**！",
+  s2Pick2: "再輕點下方第二張 **「7」卡**，準備放到剛才那張 **上下左右** 相鄰格！",
+  s2Fuse2: "點第一張「7」卡 **上下左右** 相鄰的 **空格**，看到合體預覽線就代表排對位置囉！",
+  s2Fuse3: "排好就點「**確認攻擊**」！結算時兩張卡先**熔合升級**，對敵方全體打出**合體瞬發濺射**（下限和＋樓層輪次微加成），再補超高傷害！",
+  s2Repeat: "敵人還沒倒！把剩下的卡補上棋盤，再點一次「**確認攻擊**」收尾！",
+  fuseHint: "上方「熔合」抽屜亮起**可熔合配方**囉！把這兩張卡放在**上下左右**相鄰格，" +
+    "點「**確認攻擊**」就會合體變強！",
+};
+
+function tutText(key) {
+  if (!tutorialHasFinePointer() && typeof TUTORIAL_TEXT_TOUCH[key] === "string") {
+    return TUTORIAL_TEXT_TOUCH[key];
+  }
+  return TUTORIAL_TEXT[key];
+}
 
 /* 提示框高亮：**關鍵字** → 亮色粗體；textContent 同步寫純文字當降級路徑 */
 function guidePlain(text) {
@@ -66,6 +110,7 @@ const TUTORIAL_SUMMARY = [
   },
   {
     text: "左上角數字＝**HP（生命值）**，放牌不扣 HP，按確認結算與挨打才會扣；歸零前清場即過關！",
+    textTouch: "頂部狀態欄紅心數字＝**HP（生命值）**，放牌不扣 HP，按確認結算與挨打才會扣；歸零前清場即過關！",
     focus: "player-hp-wrap",
   },
 ];
@@ -86,10 +131,160 @@ const tutorial = {
   summaryIndex: 0,    // 勝利後總結頁的頁碼
   flags: { number: false, mech: false, item: false },
   saved: null,
+  _savedSnapshot: null,
   focusEl: null,
 };
 
+// Replay isolation only snapshots gameplay data; preserve Set/Map, prototypes,
+// repeated references and cycles without serializing through JSON.
+function tutorialCloneState(value, seen = new WeakMap()) {
+  if (value === null || typeof value !== "object") return value;
+  if (seen.has(value)) return seen.get(value);
+  if (value instanceof Date) {
+    const copy = new Date(value.getTime());
+    seen.set(value, copy);
+    return copy;
+  }
+  if (value instanceof Set) {
+    const copy = new Set();
+    seen.set(value, copy);
+    value.forEach(item => copy.add(tutorialCloneState(item, seen)));
+    return copy;
+  }
+  if (value instanceof Map) {
+    const copy = new Map();
+    seen.set(value, copy);
+    value.forEach((item, key) => copy.set(tutorialCloneState(key, seen), tutorialCloneState(item, seen)));
+    return copy;
+  }
+  const copy = Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value));
+  seen.set(value, copy);
+  Reflect.ownKeys(value).forEach(key => {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (descriptor && Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+      descriptor.value = tutorialCloneState(descriptor.value, seen);
+    }
+    if (descriptor) Object.defineProperty(copy, key, descriptor);
+  });
+  return copy;
+}
+
+function tutorialTakeSnapshot(mode) {
+  const gameplay = tutorialCloneState({ run, battle });
+  const screen = typeof SCREENS !== "undefined"
+    ? SCREENS.find(name => document.getElementById("screen-" + name)?.classList.contains("active"))
+    : null;
+  const logEl = document.getElementById("log");
+  return {
+    mode,
+    run: gameplay.run,
+    battle: gameplay.battle,
+    uidSeq,
+    screen: screen || "title",
+    boardDown: !!document.getElementById("battle-view")?.classList.contains("is-gauntlet"),
+    logHtml: logEl ? logEl.innerHTML : "",
+  };
+}
+
+function tutorialRestoreSnapshot(snapshot) {
+  if (!snapshot || !snapshot.run || !snapshot.battle) return false;
+  if (typeof pendingConfirmWait !== "undefined" && pendingConfirmWait) {
+    pendingConfirmWait.cancel();
+    pendingConfirmWait = null;
+  }
+  if (typeof battleStartTimer !== "undefined" && battleStartTimer) {
+    clearTimeout(battleStartTimer);
+    battleStartTimer = null;
+  }
+  if (typeof roundBannerTimer !== "undefined" && roundBannerTimer) {
+    clearTimeout(roundBannerTimer);
+    roundBannerTimer = null;
+  }
+  hideGuide();
+  if (typeof clearBattleFx === "function") clearBattleFx({ resetFlip: true });
+  const nextAnimGen = Math.max(battle.animGen || 0, snapshot.battle.animGen || 0) + 1;
+  const nextFuseFxGen = Math.max(battle.fuseFxGen || 0, snapshot.battle.fuseFxGen || 0) + 1;
+  const gameplay = tutorialCloneState({ run: snapshot.run, battle: snapshot.battle });
+  const restoreObject = (target, source) => {
+    Reflect.ownKeys(target).forEach(key => { delete target[key]; });
+    Reflect.ownKeys(source).forEach(key => {
+      const descriptor = Object.getOwnPropertyDescriptor(source, key);
+      if (descriptor) Object.defineProperty(target, key, descriptor);
+    });
+  };
+  restoreObject(run, gameplay.run);
+  restoreObject(battle, gameplay.battle);
+  battle.animGen = nextAnimGen;
+  battle.fuseFxGen = nextFuseFxGen;
+  uidSeq = Math.max(uidSeq, snapshot.uidSeq || 1);
+  tutorial.active = false;
+  tutorial.introWait = false;
+  tutorial.done = false;
+  tutorial.tapAdvance = null;
+  tutorial.tapReady = false;
+  if (tutorial.tapArmTimer) clearTimeout(tutorial.tapArmTimer);
+  tutorial.tapArmTimer = null;
+  if (typeof activateScreen === "function") activateScreen(snapshot.screen);
+  if (snapshot.screen === "battle" && battle.active) {
+    if (typeof setBattleView === "function") setBattleView(battle.view || "play", { silent: true });
+    if (typeof renderBattle === "function") renderBattle();
+    if (typeof updateBattleBars === "function") updateBattleBars();
+    if (snapshot.boardDown && typeof setBoardLift === "function") setBoardLift(false);
+  } else if (snapshot.screen === "map" && typeof renderMap === "function") {
+    renderMap();
+  }
+  if (typeof updateHud === "function") updateHud();
+  if (typeof renderMetaProgression === "function") renderMetaProgression();
+  const logEl = document.getElementById("log");
+  if (logEl) logEl.innerHTML = snapshot.logHtml || "";
+  return true;
+}
+
+function tutorialUseIsolatedRun() {
+  if (!tutorial._savedSnapshot) return;
+  run.act = CONFIG.playerMaxAct;
+  run.slain = 0;
+  run.gold = 0;
+  run.cycle = 1;
+  run.passives = { hand: 0, recover: 0, shield: 0 };
+  run.relics = [];
+  run.shrineNextBattle = createShrinePending();
+  run.handBase = CONFIG.handSize;
+  run.playLimit = null;
+  run.layer = -1;
+  run.nodeIndex = -1;
+  run.path = [];
+  run.reachable = [];
+  run.metaDepth = 0;
+  run.metaEdicts = [];
+  battle.shield = 0;
+}
+
+function tutorialSetFixedHand(stage) {
+  const deck = run.deck || [];
+  const used = new Set();
+  const take = predicate => {
+    const card = deck.find(candidate => !used.has(candidate.uid) && predicate(candidate));
+    if (!card) return null;
+    used.add(card.uid);
+    const copy = { ...card };
+    return copy.type === "number" && typeof processDrawnCard === "function"
+      ? processDrawnCard(copy) : copy;
+  };
+  const opening = stage === 2
+    ? [take(c => c.type === "number" && c.min === 7), take(c => c.type === "number" && c.min === 7), take(c => c.type === "number" && c.min === 6)]
+    : [take(c => c.type === "number" && c.min === 5), take(c => c.type === "number" && c.min === 6),
+      take(c => c.type === "number" && c.dice === "supernova"), take(c => c.type === "mech" && c.mech === "berserk"),
+      take(c => c.type === "func" && c.func === "pierce")];
+  battle.hand = opening.filter(Boolean);
+  battle.drawPile = deck.filter(c => c.type === "number" && !used.has(c.uid)).map(c => ({ ...c }));
+  battle.discardPile = [];
+  battle.selectedHandIndex = -1;
+  battle.pendingDeal = true;
+}
+
 function startTutorial() {
+  if (!tutorial._savedSnapshot) tutorial._savedSnapshot = tutorialTakeSnapshot("initial");
   tutorial.active = true;
   tutorial.stage = 1;
   tutorial.s2Placed = 0;
@@ -114,6 +309,7 @@ function startTutorial() {
     reachable: run.reachable.map(n => ({ ...n })),
     map: run.map,
   };
+  tutorialUseIsolatedRun();
   // 教學牌組：兩張數字（藍）、一張機制（紅）、一張道具（白）＋超新星骰（名場面用）
   // 最後一擊的劇本：超新星骰貼著數字卡 → 齊射＋連鎖計數＋音調遞升＋引爆波收尾
   // v1.7.7：牌組尾端補「一組可熔合卡」（兩張同點 4 卡）——
@@ -129,6 +325,7 @@ function startTutorial() {
   ];
   battle.tutorial = true;
   startBattle("normal");
+  tutorialSetFixedHand(1);
   // 教學怪物：弱化史萊姆——1 顆棋子站上排中央（12 血、攻擊 2），照著指示打一定贏
   battle.monsterType = "slime";
   battle.enemyPieces = [{
@@ -165,20 +362,20 @@ function refreshGuide() {
     tutorial.step = 10 + Math.min(2, tutorial.s2Placed || 0);
     const pickedS2 = !!(selCard && tutorialAllowHandCard(selCard));
     if (tutorial.confirmed) {
-      showGuide(TUTORIAL_TEXT.s2Repeat, "hand");
+      showGuide(tutText("s2Repeat"), "hand");
     } else if ((tutorial.s2Placed || 0) <= 0 && !tutorial.s2RecipeAck) {
-      showGuide(TUTORIAL_TEXT.s2Fuse1, "battle-fusion-hints", "點擊任意處繼續", () => {
+      showGuide(tutText("s2Fuse1"), "battle-fusion-hints", "點擊任意處繼續", () => {
         tutorial.s2RecipeAck = true;
         refreshGuide();
       });
     } else if ((tutorial.s2Placed || 0) <= 0) {
-      showGuide(pickedS2 ? TUTORIAL_TEXT.s2Board1 : TUTORIAL_TEXT.s2Pick1,
+      showGuide(pickedS2 ? tutText("s2Board1") : tutText("s2Pick1"),
         pickedS2 ? "board" : "hand-s2");
     } else if ((tutorial.s2Placed || 0) === 1) {
-      showGuide(pickedS2 ? TUTORIAL_TEXT.s2Fuse2 : TUTORIAL_TEXT.s2Pick2,
+      showGuide(pickedS2 ? tutText("s2Fuse2") : tutText("s2Pick2"),
         pickedS2 ? "board" : "hand-s2");
     } else {
-      showGuide(TUTORIAL_TEXT.s2Fuse3, "confirm-btn");
+      showGuide(tutText("s2Fuse3"), "confirm-btn");
     }
     return;
   }
@@ -187,25 +384,25 @@ function refreshGuide() {
   // v1.5.0 一鏡到底：結算後第一次回到主戰場 → 導覽 DAMAGE 面板／敵方棋子（純介紹，點擊任意處繼續）
   if (battle.round > 0 && !tutorial.stageTourDone) {
     tutorial.stageTourDone = true;
-    showGuide(TUTORIAL_TEXT.stageTour, "damage-panel", "點擊任意處繼續", () => refreshGuide());
+    showGuide(tutText("stageTour"), "damage-panel", "點擊任意處繼續", () => refreshGuide());
     return;
   }
   if (!f.number) {
     const picked = battle.selectedHandIndex >= 0;
     tutorial.step = picked ? 1 : 0;
     // 正在說明的是「藍色數字卡」→ 金框＋箭頭對準藍色那排
-    showGuide(picked ? TUTORIAL_TEXT.board : TUTORIAL_TEXT.pick, picked ? "board" : "hand-blue");
+    showGuide(picked ? tutText("board") : tutText("pick"), picked ? "board" : "hand-blue");
   } else if (!f.mech) {
     const pickedMech = !!(selCard && selCard.type === "mech");
     tutorial.step = 2;
     // 先聚焦紅色機制卡本身；點選後切到棋盤＋綠色可放格，引導放進棋盤
-    showGuide(pickedMech ? TUTORIAL_TEXT.mechBoard : TUTORIAL_TEXT.mech,
+    showGuide(pickedMech ? tutText("mechBoard") : tutText("mech"),
       pickedMech ? "board" : "hand-mech");
   } else if (!f.item) {
     const pickedItem = !!(selCard && selCard.type === "func");
     tutorial.step = 3;
     // 先聚焦白色物品卡本身；點選後切到棋盤＋綠色可放格，引導放進棋盤
-    showGuide(pickedItem ? TUTORIAL_TEXT.itemBoard : TUTORIAL_TEXT.item,
+    showGuide(pickedItem ? tutText("itemBoard") : tutText("item"),
       pickedItem ? "board" : "hand-item");
   } else {
     tutorial.step = 4;
@@ -214,9 +411,9 @@ function refreshGuide() {
     const hasPair = (typeof fuseReadyCells === "function") &&
       !battle.fieldMergeUsed && fuseReadyCells().size > 0;
     if (tutorial.confirmed && hasPair) {
-      showGuide(TUTORIAL_TEXT.fuseHint, "battle-fusion-hints");
+      showGuide(tutText("fuseHint"), "battle-fusion-hints");
     } else {
-      showGuide(tutorial.confirmed ? TUTORIAL_TEXT.repeat : TUTORIAL_TEXT.confirm,
+      showGuide(tutorial.confirmed ? tutText("repeat") : tutText("confirm"),
         tutorial.confirmed ? "hand" : "confirm-btn");
     }
   }
@@ -328,7 +525,9 @@ function hideGuide() {
       box.classList.add("hidden");
     }
   }
-  setGuideFocus(null);
+  setGuideFocus(null);   // 內含清除聚光燈與解鎖手機分頁抽屜
+  const boxEl = document.getElementById("guide");
+  if (boxEl && boxEl.style) boxEl.style.top = "";
   setTutDropHints(false);   // v1.7.6：收起提示時一併關掉綠色可放格
 }
 
@@ -336,24 +535,54 @@ function hideGuide() {
 // v1.7.4：焦點解析——"hand-item" 指向手牌裡那張白色物品卡（找不到才退回紅色那排）
 function resolveFocusEl(id) {
   if (!id) return null;
+  // 窄螢幕左欄 .player-vitals-rails 與 .player-vital-stack 都是 display:none，
+  // 改用「哪個 HP 節點真的看得見」來決定（規格 D）：桌面 → 左欄 HP 膠囊；
+  // 平板／手機 → 敵我對比橫條的數字 #dual-player-hp-num。
+  if (id === "player-hp-wrap") {
+    const visible = (el) => !!(el && el.offsetParent !== null &&
+      !(el.classList && el.classList.contains("hidden")));
+    const dual = document.getElementById("dual-player-hp-num");
+    // 無游標觸控端（手機／平板）：HP 顯示在頂部對比橫條，優先指向該紅心數字
+    if (!tutorialHasFinePointer() && visible(dual)) return dual;
+    const label = document.getElementById("player-hp-label");
+    if (visible(label)) return label;
+    if (visible(dual)) return dual;
+    return document.getElementById("player-hp-wrap");
+  }
+  if (id === "hand-blue") {
+    const cardEl = (typeof document.querySelector === "function")
+      ? (document.querySelector("#hand .card.number:not(.tut-locked)") || document.querySelector("#hand .card.number")) : null;
+    if (cardEl && cardEl.classList && cardEl.classList.contains("card")) return cardEl;
+    return document.getElementById("hand");
+  }
   if (id === "hand-s2") {
     const cardEl = (typeof document.querySelector === "function")
       ? document.querySelector("#hand .card.number:not(.tut-locked)") : null;
     if (cardEl && cardEl.classList && cardEl.classList.contains("card")) return cardEl;
-    return document.getElementById("hand-blue") || document.getElementById("hand");
+    return document.getElementById("hand");
   }
   if (id === "hand-mech") {
     const cardEl = (typeof document.querySelector === "function")
       ? document.querySelector("#hand .card.mech") : null;
     if (cardEl && cardEl.classList && cardEl.classList.contains("card")) return cardEl;
-    return document.getElementById("hand-red") || document.getElementById("hand");
+    return document.getElementById("hand");
   }
   if (id === "hand-item") {
     const cardEl = (typeof document.querySelector === "function")
       ? document.querySelector("#hand .card.func") : null;
     // 只認真正的手牌卡節點（測試/空畫面會回傳空殼元素）
     if (cardEl && cardEl.classList && cardEl.classList.contains("card")) return cardEl;
-    return document.getElementById("hand-red") || document.getElementById("hand");
+    return document.getElementById("hand");
+  }
+  // 手機／平板觸控端：DAMAGE 總傷在「乘區·戰報」分頁抽屜內，展開後直接指向總傷面板；
+  // 面板仍量不到尺寸（抽屜被關）時退回該分頁鈕；桌機一律維持直接指向 #damage-panel。
+  if (id === "damage-panel" && (isTutorialNarrow() || !tutorialHasFinePointer())) {
+    const panel = document.getElementById("damage-panel");
+    if (panel && panel.offsetParent !== null) return panel;
+    const tabBtn = (typeof document.querySelector === "function")
+      ? document.querySelector('#battle-mobile-tabs [data-mtab="mult"]') : null;
+    if (tabBtn && tabBtn.offsetParent !== null) return tabBtn;
+    return panel;
   }
   return document.getElementById(id);
 }
@@ -425,10 +654,99 @@ function setTutDropHints(on) {
   }
 }
 
+// 手機版（嚴格 < 768px）：只有此斷點套用方案 4（深藍緊湊氣泡＋內嵌聚光燈＋上下避讓，
+//   以及把 HP／DAMAGE／熔合目標改指到手機分頁抽屜內看得見的節點）。
+//   平板（768～1023px）與電腦（>= 1024px）一律維持原本的桌面級教學對話框與高亮目標。
+function isTutorialNarrow() {
+  return typeof window !== "undefined" && window.innerWidth < 768;
+}
+
+function clearTutSpotlights() {
+  if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+  for (const el of document.querySelectorAll(".tutorial-spotlight")) {
+    if (el.classList) el.classList.remove("tutorial-spotlight");
+  }
+}
+
+// 窄螢幕量測：戰鬥時 #app 是 position:fixed inset:0 且 transform:none，
+//   直接用視口像素即可；不再除以 lastScale（那正是手機「下偏半格」的來源）。
+function tutViewRect(el) {
+  if (!el || typeof el.getBoundingClientRect !== "function") return null;
+  const r = el.getBoundingClientRect();
+  if (!r || (r.width === 0 && r.height === 0)) return null;
+  return r;
+}
+
+// 氣泡避讓（依規格 B）：目標在下半部 → 貼戰鬥舞台頂；目標在上半部／中央 → 貼手牌托盤上方。
+function placeGuideBubble() {
+  const box = document.getElementById("guide");
+  if (!box || !box.style) return;
+  // 只有戰鬥畫面 #app 是 fixed inset:0、未縮放，視口像素才等於 #guide 的 top 單位；
+  // 其他畫面（地圖／總結）維持 CSS 預設位置。
+  const battleActive = typeof document !== "undefined" &&
+    document.getElementById("screen-battle")?.classList?.contains("active");
+  if (!isTutorialNarrow() || !battleActive) {
+    box.style.top = "";
+    return;
+  }
+  const app = document.getElementById("app");
+  const target = measureFocusInApp(tutorial.focusEl, app);
+  if (!target) {
+    box.style.top = "8px";
+    return;
+  }
+  if ((tutorial.focusEl && tutorial.focusEl.id === "board") ||
+      target.top + target.h / 2 > target.appH * 0.55) {
+    // 目標為棋盤或下半部（手牌／底部按鈕）→ 氣泡停靠在棋盤上方（敵方血條與分頁區），確保 5×5 棋盤 100% 露出
+    box.style.top = "8px";
+    return;
+  }
+  // 目標在上半部／中央（棋盤、熔合抽屜、HP）→ 氣泡貼手牌托盤上方，不遮棋盤與抽屜
+  const boxH = box.offsetHeight || 0;
+  const tray = measureFocusInApp(document.getElementById("play-tray") || document.getElementById("hand"), app);
+  const top = tray ? Math.round(tray.top - boxH - 8) : 8;
+  box.style.top = Math.max(8, Math.min(top, target.appH - boxH - 8)) + "px";
+}
+
+// 熔合配方在手機版收在頂部 [熔合] 分頁抽屜內、DAMAGE 總傷收在 [乘區·戰報] 抽屜內，
+//   未展開時量不到尺寸，因此手機版需要先切到該分頁，高光框才貼得到目標；
+//   平板／電腦完全不動分頁狀態，維持原本桌面左欄常駐的可熔合配方面板。
+function tutSyncMobileTab(tab) {
+  if (typeof battle === "undefined") return;
+  if (!isTutorialNarrow()) {
+    // 桌機／平板：不接管分頁，僅在離開時解除先前的鎖定
+    battle.tutorialHoldTab = null;
+    return;
+  }
+  const view = document.getElementById("battle-view");
+  const canApply = typeof battle.mobileTabApply === "function";
+  if (!tab) {
+    battle.tutorialHoldTab = null;
+    if (battle.tutorialTabOpened && canApply && view && view.classList &&
+        view.classList.contains("mtab-open")) {
+      battle.mobileTabApply(null);
+    }
+    battle.tutorialTabOpened = false;
+    return;
+  }
+  battle.tutorialHoldTab = tab;
+  if (!canApply || !view || !view.classList) return;
+  if (view.classList.contains("mtab-" + tab)) return;   // 玩家自己開的，不搶也不記帳
+  battle.mobileTabApply(tab);
+  battle.tutorialTabOpened = true;
+}
+
+function tutSyncMobileFusion(needFusion) {
+  tutSyncMobileTab(needFusion ? "fuse" : null);
+}
+
 function setGuideFocus(id) {
   if (tutorial.focusEl && tutorial.focusEl.classList) {
     tutorial.focusEl.classList.remove("guide-focus", "tut-focus");
   }
+  // 觸控端：配方導覽自動展開上方紅色［熔合］抽屜；總傷導覽自動展開［乘區·戰報］抽屜
+  tutSyncMobileTab(id === "battle-fusion-hints" ? "fuse"
+    : id === "damage-panel" ? "mult" : null);
   tutorial.focusEl = resolveFocusEl(id);
   if (tutorial.focusEl && tutorial.focusEl.classList) {
     tutorial.focusEl.classList.add("guide-focus");
@@ -437,16 +755,59 @@ function setGuideFocus(id) {
   setTutDropHints(id === "board");
   updateGuideArrow();
   updateGuideSpotlight();
+  syncTutSpotlight();
 }
 
+// 窄螢幕改用內嵌聚光燈：清掉舊目標、掛到新目標上，並把氣泡擺到避讓位置
+function syncTutSpotlight() {
+  clearTutSpotlights();
+  const box = document.getElementById("guide");
+  if (!isTutorialNarrow()) {
+    // 回到桌面寬度：清掉手機版寫入的行內 top，還原 CSS 定位
+    if (box && box.style) box.style.top = "";
+    return;
+  }
+  if (!box || box.classList.contains("hidden")) return;
+  const el = tutorial.focusEl;
+  if (!el || !el.classList || el.id === "screen-map") return;
+  el.classList.add("tutorial-spotlight");
+  placeGuideBubble();
+}
+
+// 手機網址列伸縮只會觸發 resize——氣泡與聚光燈靠即時量測重擺，不做座標快取
+(function bindTutSpotlightViewport() {
+  if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+  let raf = 0;
+  const sync = () => {
+    syncTutSpotlight();
+    const box = document.getElementById("guide");
+    if (!box || box.classList.contains("hidden")) return;
+    updateGuideArrow();
+    updateGuideSpotlight();
+  };
+  const resync = () => {
+    if (typeof requestAnimationFrame !== "function") { sync(); return; }
+    if (raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; sync(); });
+  };
+  window.addEventListener("resize", resync);
+  window.addEventListener("orientationchange", resync);
+})();
+
 // 共用座標換算：將目標元素的外框從視口座標換算回 #app 本地設計座標
+//   transform:none 的戰鬥畫面直接使用像素差；其他畫面依實際縮放換算，
+//   避免 offsetWidth 的整數取整造成高光框隨距離累積偏移。
 function measureFocusInApp(el, app) {
   if (!el || !app || !el.getBoundingClientRect || !app.getBoundingClientRect) return null;
   if (el.classList && el.classList.contains("hidden")) return null;
   const appRect = app.getBoundingClientRect();
   const elRect = el.getBoundingClientRect();
   if (!appRect || !elRect || (elRect.width === 0 && elRect.height === 0)) return null;
-  const s = (typeof lastScale === "number" && lastScale > 0) ? lastScale : 1;
+  const transform = typeof getComputedStyle === "function" ? getComputedStyle(app).transform : null;
+  const untransformed = transform === "none";
+  const baseW = app.offsetWidth || 0;
+  let s = untransformed ? 1 : (baseW > 0 ? appRect.width / baseW : 1);
+  if (!Number.isFinite(s) || s <= 0) s = 1;
   return {
     left: (elRect.left - appRect.left) / s,
     top: (elRect.top - appRect.top) / s,
@@ -457,6 +818,7 @@ function measureFocusInApp(el, app) {
     appLeft: appRect.left,
     appTop: appRect.top,
     scale: s,
+    untransformed,
   };
 }
 
@@ -503,19 +865,26 @@ function updateGuideSpotlight() {
 
   const vpW = (typeof window !== "undefined" && window.innerWidth) ? window.innerWidth : m.appW * m.scale;
   const vpH = (typeof window !== "undefined" && window.innerHeight) ? window.innerHeight : m.appH * m.scale;
+  // 未縮放時 fixed 幕布以視窗為定位基準，不受戰鬥 #app 的 overflow:hidden 截斷。
+  // 縮放畫面仍留在 app 本地座標，與原版對話框保持相同縮放及層級。
+  spot.style.position = m.untransformed ? "fixed" : "absolute";
+  spot.style.width = m.untransformed ? "100vw" : "0px";
+  spot.style.height = m.untransformed ? "100vh" : "0px";
+  const originX = m.untransformed ? m.appLeft : 0;
+  const originY = m.untransformed ? m.appTop : 0;
   const bleed = 6;
-  const vx0 = (0 - m.appLeft) / m.scale - bleed;
-  const vy0 = (0 - m.appTop) / m.scale - bleed;
-  const vx1 = (vpW - m.appLeft) / m.scale + bleed;
-  const vy1 = (vpH - m.appTop) / m.scale + bleed;
+  const vx0 = (originX - m.appLeft) / m.scale - bleed;
+  const vy0 = (originY - m.appTop) / m.scale - bleed;
+  const vx1 = (vpW + originX - m.appLeft) / m.scale + bleed;
+  const vy1 = (vpH + originY - m.appTop) / m.scale + bleed;
   const vw = Math.max(2, vx1 - vx0);
   const vh = Math.max(2, vy1 - vy0);
 
   const pad = 6;
-  const x = Math.max(vx0, m.left - pad);
-  const y = Math.max(vy0, m.top - pad);
-  const x2 = Math.min(vx1, m.left + m.w + pad);
-  const y2 = Math.min(vy1, m.top + m.h + pad);
+  const x = Math.max(vx0, m.left + originX - pad);
+  const y = Math.max(vy0, m.top + originY - pad);
+  const x2 = Math.min(vx1, m.left + originX + m.w + pad);
+  const y2 = Math.min(vy1, m.top + originY + m.h + pad);
   const w = Math.max(2, x2 - x);
   const h = Math.max(2, y2 - y);
 
@@ -554,6 +923,11 @@ function updateGuideSpotlight() {
 function updateGuideArrow() {
   const arrow = document.getElementById("guide-arrow");
   if (!arrow || !arrow.classList) return;
+  // 窄螢幕的標註改由內嵌金框負責，箭頭不參與
+  if (isTutorialNarrow()) {
+    arrow.classList.add("hidden");
+    return;
+  }
   const m = measureFocusInApp(tutorial.focusEl, document.getElementById("app"));
   if (!m) {
     arrow.classList.add("hidden");
@@ -638,7 +1012,7 @@ function tutorialVictory() {
     };
     if (!tutorial.stageTourDone && typeof __test === "undefined") {
       tutorial.stageTourDone = true;
-      showGuide(TUTORIAL_TEXT.stageTour, "damage-panel", "點擊任意處繼續", showBridge);
+      showGuide(tutText("stageTour"), "damage-panel", "點擊任意處繼續", showBridge);
       return;
     }
     showBridge();
@@ -670,6 +1044,7 @@ function startTutorialStage2() {
   ];
   battle.tutorial = true;
   startBattle("normal");
+  tutorialSetFixedHand(2);
   battle.monsterType = "slime";
   battle.enemyPieces = [{
     id: "ep0", owner: "enemy", r: 0, c: 2,
@@ -693,7 +1068,8 @@ function showSummaryPage(i) {
   tutorial.summaryIndex = i;
   const last = TUTORIAL_SUMMARY.length - 1;
   const page = TUTORIAL_SUMMARY[i] || TUTORIAL_SUMMARY[last];
-  showGuide(page.text, page.focus, i >= last ? "完成教學，返回主畫面" : "下一步", () => tutorialNext());
+  const text = (!tutorialHasFinePointer() && page.textTouch) ? page.textTouch : page.text;
+  showGuide(text, page.focus, i >= last ? "完成教學，返回主畫面" : "下一步", () => tutorialNext());
 }
 
 // 總結翻頁（guide-btn 綁定在 main.js）：還沒翻完 → 下一頁；翻完 → 結束教學
@@ -714,6 +1090,19 @@ function finishTutorial() {
   battle.tutorial = false;
   hideGuide();
   markTutorialSeen();   // 跳過或完成都算看過：下次開啟不再自動彈出
+  const savedSnapshot = tutorial._savedSnapshot;
+  tutorial._savedSnapshot = null;
+  if (savedSnapshot && tutorialRestoreSnapshot(savedSnapshot)) {
+    tutorial.saved = null;
+    if (savedSnapshot.mode === "initial" && typeof metaLampLine === "function") {
+      const quotes = [
+        "教學完成！點「開始冒險」選擇標準模式或深淵戒律，再正式出征。",
+        "歡迎回來！燈燈已準備好，去選擇你的下一場挑戰吧。",
+      ];
+      metaLampLine(quotes[Math.floor(Math.random() * quotes.length)]);
+    }
+    return;
+  }
   const saved = tutorial.saved;
   tutorial.saved = null;
   if (saved) {
@@ -795,6 +1184,12 @@ function markTutorialSeen() {
 
 // 選項面板的「重看新手教學」：清掉記憶並立刻重播（正式進度由 startTutorial 存檔還原）
 function replayTutorial() {
+  if (tutorial.active) return;   // 已經在教學中就不要再疊一層
+  if (battle.active && (battle.animating || battle.phase === "SETTLING")) {
+    if (typeof log === "function") log("戰鬥正在結算，請稍後再重看教學。");
+    return;
+  }
+  tutorial._savedSnapshot = tutorialTakeSnapshot("replay");
   tutorialSeenThisPage = false;
   try {
     if (typeof localStorage !== "undefined" && localStorage) {
@@ -802,6 +1197,13 @@ function replayTutorial() {
     }
   } catch (e) { /* 忽略 */ }
   if (typeof closeOptions === "function") closeOptions();
-  if (tutorial.active) return;   // 已經在教學中就不要再疊一層
-  startTutorial();
+  try {
+    startTutorial();
+  } catch (err) {
+    const snapshot = tutorial._savedSnapshot;
+    tutorial._savedSnapshot = null;
+    tutorial.active = false;
+    tutorialRestoreSnapshot(snapshot);
+    throw err;
+  }
 }

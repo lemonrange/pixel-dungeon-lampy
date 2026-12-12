@@ -226,8 +226,8 @@ function renderLampTradeOffer(screen) {
     host.id = "lamp-trade-" + place;
     lampSetStyles(host, {
       display: "flex", alignItems: "center", gap: "10px", padding: "8px",
-      margin: "8px 0", background: "#fff9db", border: "2px solid #0b4375",
-      boxShadow: "3px 3px 0 #0b4375", borderRadius: "0", fontFamily: "inherit",
+      margin: "8px 0", background: "rgba(10, 25, 46, .95)", border: "2px solid #facc15",
+      boxShadow: "3px 3px 0 #071324", borderRadius: "0", fontFamily: "inherit",
     });
     const sprite = document.createElement("button");
     sprite.type = "button";
@@ -238,7 +238,7 @@ function renderLampTradeOffer(screen) {
       borderRadius: "0", cursor: "pointer", flex: "0 0 auto",
     });
     const copy = document.createElement("div");
-    lampSetStyles(copy, { flex: "1 1 auto", minWidth: "0", color: "#0b4375" });
+    lampSetStyles(copy, { flex: "1 1 auto", minWidth: "0", color: "#e2e8f0" });
     const head = document.createElement("div");
     lampSetStyles(head, { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" });
     const title = document.createElement("strong");
@@ -248,7 +248,7 @@ function renderLampTradeOffer(screen) {
     limitBadge.textContent = "本層限 1 次";
     lampSetStyles(limitBadge, {
       padding: "1px 6px", fontSize: "10px", fontWeight: "bold",
-      background: "#d6253d", color: "#ffffff", border: "1px solid #0b4375",
+      background: "#c81e1e", color: "#ffffff", border: "1px solid #facc15",
     });
     head.appendChild(title);
     head.appendChild(limitBadge);
@@ -260,8 +260,8 @@ function renderLampTradeOffer(screen) {
     tradeButton.type = "button";
     tradeButton.className = "lamp-trade-button";
     lampSetStyles(tradeButton, {
-      padding: "6px 8px", background: "#d6253d", color: "#fff", border: "2px solid #0b4375",
-      boxShadow: "2px 2px 0 #0b4375", borderRadius: "0", fontFamily: "inherit",
+      padding: "6px 8px", background: "#c81e1e", color: "#fff", border: "2px solid #facc15",
+      boxShadow: "2px 2px 0 #071324", borderRadius: "0", fontFamily: "inherit",
       fontWeight: "bold", cursor: "pointer", flex: "0 0 auto",
     });
     host.appendChild(sprite);
@@ -456,7 +456,15 @@ function openLampCampfire() {
   }
   const overlay = document.createElement("div");
   overlay.id = "lamp-campfire-overlay";
-  overlay.className = "lamp-campfire-overlay";
+  overlay.className = "lamp-campfire-overlay lamp-campfire-page";
+  // 獨立頁面頂部狀態列（層數／AP／金幣／牌組）
+  const statusBar = document.createElement("div");
+  statusBar.className = "shrine-page-status";
+  statusBar.innerHTML = `<span>樓層 ${(run.layer || 0) + 1}</span>` +
+    `<span>AP ${run.act ?? 0} / ${run.maxAct || CONFIG.playerMaxAct || 50}</span>` +
+    `<span>金幣 ${run.gold || 0} G</span>` +
+    `<span>牌組 ${run.deck.length} 張</span>`;
+  overlay.appendChild(statusBar);
   const panel = document.createElement("section");
   panel.className = "lamp-campfire-panel";
   const mascot = document.createElement("div");
